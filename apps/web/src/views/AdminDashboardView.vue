@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { getAdminStats } from '@/api/admin'
 import type { AdminStats } from '@/api/types'
+import AdminSystemStatus from '@/components/admin/AdminSystemStatus.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
@@ -164,6 +165,8 @@ onMounted(() => {
             <span v-if="card.detail" class="admin-dashboard__card-detail">{{ card.detail }}</span>
           </AppSurface>
         </div>
+
+        <AdminSystemStatus />
 
         <AppSurface v-if="canViewAudit" class="admin-dashboard__audit">
           <h2 class="admin-dashboard__section-title">最近审计</h2>
