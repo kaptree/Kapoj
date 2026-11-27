@@ -38,11 +38,11 @@ const routes = [
   { path: '/admin/judge', component: { template: '<div />' } },
 ]
 
-async function mountNav(path = '/admin') {
+async function mountNav(path = '/admin', props: Record<string, unknown> = {}) {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
   await router.isReady()
-  return mount(AdminNav, { global: { plugins: [router] } })
+  return mount(AdminNav, { props, global: { plugins: [router] } })
 }
 
 beforeEach(() => {
@@ -60,6 +60,15 @@ describe('AdminNav', () => {
     expect(wrapper.find('a[href="/admin"]').text()).toContain('概览')
     expect(wrapper.find('a[href="/"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/"]').text()).toContain('返回站点')
+  })
+
+  it('supports icon-only mode with accessible link labels', async () => {
+    const wrapper = await mountNav('/admin', { collapsed: true })
+
+    expect(wrapper.find('nav').classes()).toContain('admin-nav--collapsed')
+    const overview = wrapper.find('a[href="/admin"]')
+    expect(overview.attributes('title')).toBe('概览')
+    expect(overview.attributes('aria-label')).toBe('概览')
   })
 
   it('shows the gamification link only with a gamification manage permission', async () => {

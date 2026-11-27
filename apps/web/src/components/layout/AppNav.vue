@@ -20,6 +20,7 @@ interface NavGroup {
   items: NavItem[]
 }
 
+withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: false })
 const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
 const auth = useAuthStore()
@@ -76,7 +77,7 @@ function isActive(path: string): boolean {
 </script>
 
 <template>
-  <nav class="app-nav" aria-label="主导航">
+  <nav class="app-nav" :class="{ 'app-nav--collapsed': collapsed }" aria-label="主导航">
     <div
       v-for="group in groups"
       :key="group.key"
@@ -91,6 +92,8 @@ function isActive(path: string): boolean {
           class="app-nav__item"
           :class="{ 'is-active': isActive(item.path) }"
           :data-nav="item.key"
+          :title="collapsed ? item.label : undefined"
+          :aria-label="collapsed ? item.label : undefined"
           :aria-current="isActive(item.path) ? 'page' : undefined"
           @click="emit('navigate')"
         >
@@ -102,7 +105,8 @@ function isActive(path: string): boolean {
           class="app-nav__item app-nav__item--disabled"
           :data-nav="item.key"
           aria-disabled="true"
-          :title="`${item.milestone} 上线`"
+          :title="collapsed ? item.label : `${item.milestone} 上线`"
+          :aria-label="collapsed ? item.label : undefined"
         >
           <i class="app-nav__icon" :class="item.icon" aria-hidden="true" />
           <span class="app-nav__text">{{ item.label }}</span>
@@ -235,6 +239,26 @@ function isActive(path: string): boolean {
   background: transparent;
   border-color: transparent;
   opacity: 0.55;
+}
+
+.app-nav--collapsed .app-nav__label,
+.app-nav--collapsed .app-nav__text,
+.app-nav--collapsed .app-nav__soon {
+  display: none;
+}
+
+.app-nav--collapsed .app-nav__group {
+  gap: var(--kapoj-space-1);
+}
+
+.app-nav--collapsed .app-nav__group--admin {
+  margin-top: var(--kapoj-space-2);
+}
+
+.app-nav--collapsed .app-nav__item {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
