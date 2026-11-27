@@ -15,6 +15,7 @@ import type {
   AdminRolePermissionsInput,
   AdminRoleUpdateInput,
   AdminStats,
+  AdminSystemStatus,
   AdminUserBanInput,
   AdminUserDetail,
   AdminUserImportResult,
@@ -45,6 +46,9 @@ import type {
 
 /** Dashboard aggregate counters (admin.dashboard.view). */
 export const getAdminStats = () => http.get<AdminStats>('/admin/stats')
+
+/** Deployment server CPU/memory/disk status (admin.dashboard.view). */
+export const getAdminSystem = () => http.get<AdminSystemStatus>('/admin/system')
 
 /** Current rating settings together with the active season (rating.settings.manage). */
 export const getAdminRatingSettings = () => http.get<RatingSettingsView>('/admin/rating/settings')
