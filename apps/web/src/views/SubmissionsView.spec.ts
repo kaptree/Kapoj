@@ -195,9 +195,7 @@ describe('SubmissionsView', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ problemId: '42' })
-    expect(listSubmissions).toHaveBeenLastCalledWith(
-      expect.objectContaining({ problemId: 42 }),
-    )
+    expect(listSubmissions).toHaveBeenLastCalledWith(expect.objectContaining({ problemId: 42 }))
     wrapper.unmount()
   })
 

@@ -31,10 +31,7 @@ const points = computed<ChartPoint[]>(() => {
   const innerHeight = props.height - props.padding * 2
   return values.map((value, index) => ({
     x: props.padding + (index / (values.length - 1)) * innerWidth,
-    y:
-      span === 0
-        ? props.height / 2
-        : props.padding + (1 - (value - min) / span) * innerHeight,
+    y: span === 0 ? props.height / 2 : props.padding + (1 - (value - min) / span) * innerHeight,
   }))
 })
 

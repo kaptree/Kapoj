@@ -95,11 +95,7 @@ function meterClass(value: number | null): string {
     </header>
 
     <AppLoadingState v-if="loading && !system" label="正在加载系统状态" />
-    <AppErrorState
-      v-else-if="error && !system"
-      :description="error"
-      @retry="load"
-    />
+    <AppErrorState v-else-if="error && !system" :description="error" @retry="load" />
 
     <template v-else-if="system">
       <p v-if="error" class="admin-system__warning" role="status">{{ error }}</p>
@@ -122,9 +118,7 @@ function meterClass(value: number | null): string {
           >
             <span :style="{ width: meterWidth(system.cpu.usagePercent) }" />
           </div>
-          <p class="admin-system__detail">
-            {{ system.cpu.cores }} 核 · {{ loadText() }}
-          </p>
+          <p class="admin-system__detail">{{ system.cpu.cores }} 核 · {{ loadText() }}</p>
         </section>
 
         <section class="admin-system__metric" data-test="system-memory">
@@ -168,8 +162,8 @@ function meterClass(value: number | null): string {
             <span :style="{ width: meterWidth(system.disk.usagePercent) }" />
           </div>
           <p class="admin-system__detail">
-            已用 {{ bytesText(system.disk.usedBytes) }} /
-            {{ bytesText(system.disk.totalBytes) }} · {{ system.disk.path }}
+            已用 {{ bytesText(system.disk.usedBytes) }} / {{ bytesText(system.disk.totalBytes) }} ·
+            {{ system.disk.path }}
           </p>
         </section>
       </div>
