@@ -25,8 +25,8 @@ onMounted(() => {
 
 <template>
   <AppShell title-fallback="控制台" kicker="KAPOJ // CONSOLE" :show-user-menu="!isAuthRoute">
-    <template #nav="{ navigate }">
-      <AppNav @navigate="navigate" />
+    <template #nav="{ navigate, collapsed }">
+      <AppNav :collapsed="collapsed" @navigate="navigate" />
     </template>
     <p v-if="muted" class="companion-focus-chip">专注模式 · 伙伴已静默</p>
     <CompanionPageNote />

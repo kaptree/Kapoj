@@ -10,8 +10,8 @@ import AppShell from '@/components/layout/AppShell.vue'
     brand-badge="管理后台"
     sidebar-footer-text="管理控制台"
   >
-    <template #nav="{ navigate }">
-      <AdminNav @navigate="navigate" />
+    <template #nav="{ navigate, collapsed }">
+      <AdminNav :collapsed="collapsed" @navigate="navigate" />
     </template>
     <RouterView />
   </AppShell>

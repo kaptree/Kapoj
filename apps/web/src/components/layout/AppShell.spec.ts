@@ -17,14 +17,19 @@ async function mountShell(props: Record<string, unknown> = {}) {
   await router.push('/demo')
   await router.isReady()
   const wrapper = mount(AppShell, {
+    attachTo: document.body,
     props: {
       titleFallback: '控制台',
       kicker: 'KAPOJ // TEST',
       ...props,
     },
     slots: {
-      nav: ({ navigate }: { navigate: () => void }) =>
-        h('button', { id: 'nav-close', onClick: navigate }, '导航项'),
+      nav: ({ navigate, collapsed }: { navigate: () => void; collapsed: boolean }) =>
+        h(
+          'button',
+          { id: 'nav-close', 'data-collapsed': String(collapsed), onClick: navigate },
+          '导航项',
+        ),
       default: () => h('div', { class: 'shell-child' }, '内容'),
       footer: () => h('footer', { class: 'test-footer' }, '页脚'),
     },
@@ -38,6 +43,7 @@ async function mountShell(props: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  localStorage.clear()
 })
 
 describe('AppShell', () => {
@@ -84,12 +90,51 @@ describe('AppShell', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
     const mobileNav = document.body.querySelector('#app-mobile-nav')
     expect(mobileNav).toBeTruthy()
+    expect(mobileNav!.querySelector('#nav-close')?.getAttribute('data-collapsed')).toBe('false')
 
     const closeButton = mobileNav!.querySelector('#nav-close') as HTMLElement
     closeButton.click()
     await flushPromises()
 
     expect(toggle.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('collapses the sidebar to icons', async () => {
+    const { wrapper } = await mountShell()
+    expect(wrapper.find('.app-shell').classes()).toContain('app-shell--expanded')
+
+    await wrapper.find('.app-sidebar__toggle').trigger('click')
+
+    expect(wrapper.find('.app-shell').classes()).toContain('app-shell--collapsed')
+    expect(wrapper.find('#app-sidebar').exists()).toBe(true)
+    expect(wrapper.find('#app-sidebar-nav #nav-close').attributes('data-collapsed')).toBe('true')
+    expect(localStorage.getItem('kapoj.sidebar.mode')).toBe('collapsed')
+  })
+
+  it('hides the sidebar and restores it from the header', async () => {
+    const { wrapper } = await mountShell()
+
+    await wrapper.find('.app-sidebar__hide').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('#app-sidebar').exists()).toBe(false)
+    expect(wrapper.find('.app-sidebar-reveal').exists()).toBe(true)
+    expect(wrapper.find('.app-shell').classes()).toContain('app-shell--hidden')
+    expect(document.activeElement).toBe(wrapper.find('.app-sidebar-reveal').element)
+
+    await wrapper.find('.app-sidebar-reveal').trigger('click')
+
+    expect(wrapper.find('#app-sidebar').exists()).toBe(true)
+    expect(wrapper.find('.app-shell').classes()).toContain('app-shell--expanded')
+    expect(localStorage.getItem('kapoj.sidebar.mode')).toBe('expanded')
+  })
+
+  it('applies a persisted mode on mount', async () => {
+    localStorage.setItem('kapoj.sidebar.mode', 'collapsed')
+    const { wrapper } = await mountShell()
+
+    expect(wrapper.find('.app-shell').classes()).toContain('app-shell--collapsed')
+    expect(wrapper.find('#app-sidebar-nav #nav-close').attributes('data-collapsed')).toBe('true')
   })
 
   it('hides the user menu when showUserMenu is false', async () => {
