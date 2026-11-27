@@ -56,6 +56,7 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/submission"
 	"github.com/kaptree/kapoj/apps/server/internal/submissionapi"
 	"github.com/kaptree/kapoj/apps/server/internal/submissionevents"
+	"github.com/kaptree/kapoj/apps/server/internal/systeminfo"
 	"github.com/kaptree/kapoj/apps/server/internal/testcasegen"
 	"github.com/kaptree/kapoj/apps/server/internal/user"
 	"github.com/kaptree/kapoj/apps/server/internal/userapi"
@@ -176,6 +177,7 @@ func New(d Deps) *gin.Engine {
 			AIPlatform: d.AIPlatform, Agent: d.Agent,
 			ProblemImport: problemImportSettings,
 			JudgeSettings: judgeSettings,
+			System:        systeminfo.New(systeminfo.Options{}),
 		})
 	}
 	jobsapi.RegisterRoutes(api, d.Jobs, d.Difficulty, d.RBAC)

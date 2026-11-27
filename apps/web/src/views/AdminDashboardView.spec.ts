@@ -19,6 +19,7 @@ vi.mock('@/stores/auth', () => ({
 
 vi.mock('@/api/admin', () => ({
   getAdminStats: vi.fn(),
+  getAdminSystem: vi.fn(),
 }))
 
 const routes = [
@@ -66,7 +67,12 @@ async function mountPage() {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/admin')
   await router.isReady()
-  const wrapper = mount(AdminDashboardView, { global: { plugins: [router, PrimeVue] } })
+  const wrapper = mount(AdminDashboardView, {
+    global: {
+      plugins: [router, PrimeVue],
+      stubs: { AdminSystemStatus: true },
+    },
+  })
   await flushPromises()
   return wrapper
 }
@@ -104,6 +110,7 @@ describe('AdminDashboardView', () => {
     expect(wrapper.text()).toContain('6')
     expect(wrapper.text()).toContain('最近审计')
     expect(wrapper.text()).toContain('封禁用户 alice')
+    expect(wrapper.find('admin-system-status-stub').exists()).toBe(true)
   })
 
   it('without dashboard permission shows quick links and does not call stats', async () => {
@@ -119,6 +126,7 @@ describe('AdminDashboardView', () => {
     expect(wrapper.find('a[href="/admin/gamification"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/problems"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/contests"]').exists()).toBe(true)
+    expect(wrapper.find('admin-system-status-stub').exists()).toBe(false)
   })
 
   it('hides recent audit without the audit permission', async () => {

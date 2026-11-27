@@ -23,6 +23,7 @@ interface AdminNavGroup {
   items: AdminNavItem[]
 }
 
+withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: false })
 const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
 const auth = useAuthStore()
@@ -197,7 +198,7 @@ function isActive(path: string): boolean {
 </script>
 
 <template>
-  <nav class="admin-nav" aria-label="管理导航">
+  <nav class="admin-nav" :class="{ 'admin-nav--collapsed': collapsed }" aria-label="管理导航">
     <div v-for="group in groups" :key="group.key" class="admin-nav__group">
       <p class="admin-nav__label">{{ group.label }}</p>
       <RouterLink
@@ -207,6 +208,8 @@ function isActive(path: string): boolean {
         class="admin-nav__item"
         :class="{ 'is-active': isActive(item.path) }"
         :data-nav="item.key"
+        :title="collapsed ? item.label : undefined"
+        :aria-label="collapsed ? item.label : undefined"
         :aria-current="isActive(item.path) ? 'page' : undefined"
         @click="emit('navigate')"
       >
@@ -219,6 +222,8 @@ function isActive(path: string): boolean {
       to="/"
       class="admin-nav__item admin-nav__item--back"
       data-nav="back"
+      :title="collapsed ? '返回站点' : undefined"
+      :aria-label="collapsed ? '返回站点' : undefined"
       @click="emit('navigate')"
     >
       <i class="admin-nav__icon pi pi-arrow-left" aria-hidden="true" />
@@ -326,6 +331,21 @@ function isActive(path: string): boolean {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-nav--collapsed .admin-nav__label,
+.admin-nav--collapsed .admin-nav__text {
+  display: none;
+}
+
+.admin-nav--collapsed .admin-nav__group {
+  gap: var(--kapoj-space-1);
+}
+
+.admin-nav--collapsed .admin-nav__item {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

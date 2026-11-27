@@ -40,11 +40,11 @@ const routes = [
   { path: '/admin', component: { template: '<div />' } },
 ]
 
-async function mountNav(path = '/') {
+async function mountNav(path = '/', props: Record<string, unknown> = {}) {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
   await router.isReady()
-  return mount(AppNav, { global: { plugins: [router] } })
+  return mount(AppNav, { props, global: { plugins: [router] } })
 }
 
 beforeEach(() => {
@@ -67,6 +67,23 @@ describe('AppNav', () => {
     expect(wrapper.text()).not.toContain('成长')
     expect(wrapper.find('a[href="/achievements"]').exists()).toBe(false)
     expect(wrapper.find('nav').attributes('aria-label')).toBe('主导航')
+  })
+
+  it('supports icon-only mode with accessible link labels', async () => {
+    const wrapper = await mountNav('/', { collapsed: true })
+
+    expect(wrapper.find('nav').classes()).toContain('app-nav--collapsed')
+    const problems = wrapper.find('a[href="/problems"]')
+    expect(problems.attributes('title')).toBe('题库')
+    expect(problems.attributes('aria-label')).toBe('题库')
+  })
+
+  it('does not add tooltips in expanded mode', async () => {
+    const wrapper = await mountNav()
+
+    const problems = wrapper.find('a[href="/problems"]')
+    expect(problems.attributes('title')).toBeUndefined()
+    expect(problems.attributes('aria-label')).toBeUndefined()
   })
 
   it('shows the growth group without appearance for guests with guest.growth.view', async () => {

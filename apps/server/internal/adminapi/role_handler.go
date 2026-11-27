@@ -14,6 +14,7 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/problemimport"
 	"github.com/kaptree/kapoj/apps/server/internal/rating"
 	"github.com/kaptree/kapoj/apps/server/internal/rbac"
+	"github.com/kaptree/kapoj/apps/server/internal/systeminfo"
 	"github.com/kaptree/kapoj/apps/server/internal/userimport"
 )
 
@@ -33,9 +34,14 @@ func RegisterRoutes(api gin.IRouter, s *rbac.Service, opts ...Options) {
 		svc: s, game: o.Game, rating: o.Rating, ai: o.AI,
 		aiPlatform: o.AIPlatform, agentSvc: o.Agent,
 		problemImport: o.ProblemImport, judgeSettings: o.JudgeSettings,
+		system: o.System,
+	}
+	if h.system == nil {
+		h.system = systeminfo.New(systeminfo.Options{})
 	}
 
 	api.GET("/admin/stats", append(requirePermission(s, string(rbac.PermAdminDashboardView)), h.stats)...)
+	api.GET("/admin/system", append(requirePermission(s, string(rbac.PermAdminDashboardView)), h.systemStatus)...)
 	api.GET("/admin/audit", append(requirePermission(s, string(rbac.PermAdminAuditView)), h.listAudit)...)
 
 	api.GET("/admin/permissions", append(requirePermission(s, string(rbac.PermRoleRead)), h.listPermissions)...)
@@ -104,6 +110,7 @@ type handler struct {
 	userImport    *userimport.Service
 	problemImport *problemimport.SettingsService
 	judgeSettings *judgesettings.SettingsService
+	system        SystemReader
 }
 
 // roleUpdateRequest 是 PUT /admin/roles/:id 的请求体。Code 为可选字段：

@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { ApiError } from '@/api/http'
+import { listProblems } from '@/api/problems'
 import { getSubmission, listSubmissions, rejudgeSubmission } from '@/api/submissions'
 import type { SubmissionDetail, SubmissionListItem } from '@/api/types'
+import ProblemSearchInput from '@/components/ProblemSearchInput.vue'
 import RatingLevelName from '@/components/RatingLevelName.vue'
 import SubmissionsView from './SubmissionsView.vue'
 
@@ -23,6 +25,9 @@ vi.mock('@/api/submissions', () => ({
   listSubmissions: vi.fn(),
   getSubmission: vi.fn(),
   rejudgeSubmission: vi.fn(),
+}))
+vi.mock('@/api/problems', () => ({
+  listProblems: vi.fn(),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 
@@ -119,6 +124,8 @@ beforeEach(() => {
   vi.mocked(listSubmissions).mockReset()
   vi.mocked(getSubmission).mockReset()
   vi.mocked(rejudgeSubmission).mockReset()
+  vi.mocked(listProblems).mockReset()
+  vi.mocked(listProblems).mockResolvedValue({ total: 0, items: [] })
   vi.mocked(listSubmissions).mockResolvedValue({ total: 45, items: [item()] })
   vi.mocked(getSubmission).mockResolvedValue(detail())
 })
@@ -154,6 +161,57 @@ describe('SubmissionsView', () => {
     expect(wrapper.find('a[href="/users/7"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/problems/3"]').exists()).toBe(true)
     expect(wrapper.findComponent(RatingLevelName).props('level')!.key).toBe('cyan')
+    wrapper.unmount()
+  })
+
+  it('filters by a selected problem title', async () => {
+    const { wrapper, router } = await mountPage()
+
+    wrapper.findComponent(ProblemSearchInput).vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ problemId: '3' })
+    expect(listSubmissions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ problemId: 3, page: 1 }),
+    )
+    wrapper.unmount()
+  })
+
+  it('shows #id for a problem id from the route', async () => {
+    const { wrapper } = await mountPage('/submissions?problemId=1')
+
+    expect((wrapper.find('#filter-problem').element as HTMLInputElement).value).toBe('#1')
+    wrapper.unmount()
+  })
+
+  it('filters by a numeric problem id', async () => {
+    const { wrapper, router } = await mountPage()
+
+    wrapper.findComponent(ProblemSearchInput).vm.$emit('update:modelValue', 42)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ problemId: '42' })
+    expect(listSubmissions).toHaveBeenLastCalledWith(expect.objectContaining({ problemId: 42 }))
+    wrapper.unmount()
+  })
+
+  it('clears the problem draft when reset is clicked on a clean URL', async () => {
+    const { wrapper, router } = await mountPage()
+
+    wrapper.findComponent(ProblemSearchInput).vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    expect(wrapper.findComponent(ProblemSearchInput).props('modelValue')).toBe(3)
+
+    await findButton(wrapper, '重置')!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(wrapper.findComponent(ProblemSearchInput).props('modelValue')).toBeNull()
+    expect((wrapper.find('#filter-problem').element as HTMLInputElement).value).toBe('')
     wrapper.unmount()
   })
 

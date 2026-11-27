@@ -7,10 +7,12 @@ withDefaults(
   defineProps<{
     badge?: string
     drawer?: boolean
+    compact?: boolean
   }>(),
   {
     badge: '',
     drawer: false,
+    compact: false,
   },
 )
 
@@ -30,7 +32,7 @@ watch(
   <RouterLink
     to="/"
     class="app-brand"
-    :class="{ 'app-brand--drawer': drawer }"
+    :class="{ 'app-brand--drawer': drawer, 'app-brand--compact': compact }"
     aria-label="kapOJ 首页"
   >
     <img
@@ -79,6 +81,16 @@ watch(
 
 .app-brand--drawer .app-brand__logo {
   height: 34px;
+}
+
+.app-brand--compact .app-brand__logo {
+  max-width: 34px;
+  height: 34px;
+}
+
+.app-brand--compact .app-brand__name,
+.app-brand--compact .app-brand__badge {
+  display: none;
 }
 
 .app-brand__mark {

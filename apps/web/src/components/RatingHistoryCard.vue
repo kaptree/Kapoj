@@ -7,6 +7,7 @@ import Tag from 'primevue/tag'
 import { ApiError } from '@/api/http'
 import { getRatingHistory } from '@/api/leaderboard'
 import type { RatingHistoryItem } from '@/api/types'
+import RatingSparkline from '@/components/RatingSparkline.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
@@ -15,25 +16,11 @@ import { formatDateTime } from '@/utils/format'
 import { formatDelta } from '@/utils/rating'
 
 const PAGE_SIZE = 20
-const CHART_WIDTH = 320
-const CHART_HEIGHT = 80
-const CHART_PADDING = 10
 
 const props = defineProps<{
   userId: number
   rating?: number
 }>()
-
-interface ChartPoint {
-  x: number
-  y: number
-}
-
-interface ChartData {
-  points: ChartPoint[]
-  polyline: string
-  label: string
-}
 
 const items = ref<RatingHistoryItem[]>([])
 const loading = ref(false)
@@ -76,34 +63,13 @@ onBeforeUnmount(() => {
 
 // The API returns newest first; the chart reads left-to-right chronologically.
 const chronological = computed(() => [...items.value].reverse())
-
-const chartData = computed<ChartData | null>(() => {
-  const entries = chronological.value
-  if (entries.length < 2) return null
-
-  const ratings = entries.map((entry) => entry.ratingAfter)
-  const min = Math.min(...ratings)
-  const max = Math.max(...ratings)
-  const span = max - min
-  const innerWidth = CHART_WIDTH - CHART_PADDING * 2
-  const innerHeight = CHART_HEIGHT - CHART_PADDING * 2
-
-  const points: ChartPoint[] = entries.map((entry, index) => ({
-    x: CHART_PADDING + (index / (entries.length - 1)) * innerWidth,
-    y:
-      span === 0
-        ? CHART_HEIGHT / 2
-        : CHART_PADDING + (1 - (entry.ratingAfter - min) / span) * innerHeight,
-  }))
-
-  const first = entries[0].ratingAfter
-  const last = entries[entries.length - 1].ratingAfter
-  return {
-    points,
-    polyline: points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' '),
-    label: `Rating 历史曲线：共 ${entries.length} 条 Rating 变化，Rating 从 ${first} 到 ${last}。`,
-  }
-})
+const chartValues = computed(() => chronological.value.map((entry) => entry.ratingAfter))
+const chartLabel = computed(
+  () =>
+    `Rating 历史曲线：共 ${chartValues.value.length} 条 Rating 变化，Rating 从 ${
+      chartValues.value[0]
+    } 到 ${chartValues.value[chartValues.value.length - 1]}。`,
+)
 
 function deltaClass(delta: number): string {
   if (delta > 0) return 'delta--positive'
@@ -159,24 +125,8 @@ function kindSeverity(kind: RatingHistoryItem['kind']): string {
     />
 
     <template v-else>
-      <figure v-if="chartData" class="rating-history__chart">
-        <svg
-          class="rating-chart"
-          :viewBox="`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`"
-          role="img"
-          :aria-label="chartData.label"
-        >
-          <title>{{ chartData.label }}</title>
-          <polyline class="rating-chart__line" :points="chartData.polyline" fill="none" />
-          <circle
-            v-for="(point, index) in chartData.points"
-            :key="index"
-            class="rating-chart__dot"
-            :cx="point.x"
-            :cy="point.y"
-            r="2.5"
-          />
-        </svg>
+      <figure v-if="chartValues.length >= 2" class="rating-history__chart">
+        <RatingSparkline :values="chartValues" :label="chartLabel" />
       </figure>
 
       <div
@@ -291,24 +241,6 @@ function kindSeverity(kind: RatingHistoryItem['kind']): string {
   background: var(--kapoj-bg-elevated);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-md);
-}
-
-.rating-chart {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.rating-chart__line {
-  stroke: var(--kapoj-primary);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.rating-chart__dot {
-  fill: var(--kapoj-primary);
 }
 
 .rating-table-scroll {

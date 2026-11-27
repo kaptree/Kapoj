@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Drawer from 'primevue/drawer'
@@ -9,6 +9,7 @@ import NotificationBell from '@/components/layout/NotificationBell.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import AppThemeToggle from '@/components/ui/AppThemeToggle.vue'
 import { useLayoutDrawer, type LayoutMenuButtonHandle } from '@/composables/useLayoutDrawer'
+import { useSidebarState } from '@/composables/useSidebarState'
 
 const props = withDefaults(
   defineProps<{
@@ -33,15 +34,67 @@ const route = useRoute()
 const menuButton = ref<LayoutMenuButtonHandle | null>(null)
 const { menuOpen, openMenu, closeMenu, onDrawerHide } = useLayoutDrawer(menuButton)
 
+const { mode: sidebarMode, hide, expand, toggleCollapsed } = useSidebarState()
+const sidebarToggle = ref<LayoutMenuButtonHandle | null>(null)
+const sidebarReveal = ref<LayoutMenuButtonHandle | null>(null)
+const sidebarCollapsed = computed(() => sidebarMode.value === 'collapsed')
+
 const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
+
+function focusButton(target: LayoutMenuButtonHandle | null) {
+  const element = target?.$el
+  if (element instanceof HTMLElement) element.focus()
+}
+
+async function hideSidebar() {
+  hide()
+  await nextTick()
+  focusButton(sidebarReveal.value)
+}
+
+async function showSidebar() {
+  expand()
+  await nextTick()
+  focusButton(sidebarToggle.value)
+}
 </script>
 
 <template>
-  <div class="app-shell">
-    <aside class="app-sidebar">
-      <AppBrand :badge="brandBadge" />
+  <div class="app-shell" :class="`app-shell--${sidebarMode}`">
+    <aside
+      v-if="sidebarMode !== 'hidden'"
+      id="app-sidebar"
+      class="app-sidebar"
+      :class="{ 'app-sidebar--collapsed': sidebarCollapsed }"
+    >
+      <div class="app-sidebar__head">
+        <AppBrand :badge="brandBadge" :compact="sidebarCollapsed" />
+        <div class="app-sidebar__tools">
+          <Button
+            ref="sidebarToggle"
+            class="app-sidebar__toggle"
+            :icon="sidebarCollapsed ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'"
+            text
+            size="small"
+            :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            aria-controls="app-sidebar"
+            :aria-expanded="sidebarMode === 'expanded'"
+            @click="toggleCollapsed"
+          />
+          <Button
+            class="app-sidebar__hide"
+            icon="pi pi-eye-slash"
+            text
+            size="small"
+            aria-label="隐藏侧边栏"
+            title="隐藏侧边栏"
+            @click="hideSidebar"
+          />
+        </div>
+      </div>
       <div id="app-sidebar-nav" class="app-sidebar__nav">
-        <slot name="nav" :navigate="closeMenu" />
+        <slot name="nav" :navigate="closeMenu" :collapsed="sidebarCollapsed" />
       </div>
       <div class="app-sidebar__footer">
         <span class="app-sidebar__pulse" aria-hidden="true" />
@@ -52,6 +105,17 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
 
     <div class="app-frame" :inert="menuOpen" :aria-hidden="menuOpen ? 'true' : undefined">
       <header class="app-header">
+        <Button
+          v-if="sidebarMode === 'hidden'"
+          ref="sidebarReveal"
+          class="app-sidebar-reveal"
+          icon="pi pi-angle-double-right"
+          text
+          size="small"
+          aria-label="显示侧边栏"
+          title="显示侧边栏"
+          @click="showSidebar"
+        />
         <Button
           ref="menuButton"
           class="app-menu-toggle"
@@ -97,7 +161,7 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
         <AppBrand :badge="brandBadge" drawer @click="closeMenu()" />
       </template>
       <div id="app-mobile-nav" class="app-drawer__nav">
-        <slot name="nav" :navigate="closeMenu" />
+        <slot name="nav" :navigate="closeMenu" :collapsed="false" />
       </div>
     </Drawer>
   </div>
@@ -111,6 +175,14 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
   min-height: 100vh;
   background: var(--kapoj-bg);
   isolation: isolate;
+}
+
+.app-shell--collapsed {
+  grid-template-columns: var(--kapoj-sidebar-width-collapsed) minmax(0, 1fr);
+}
+
+.app-shell--hidden {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .app-shell::before {
@@ -139,6 +211,37 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
   overflow-y: auto;
   background: var(--kapoj-bg-elevated);
   border-right: 1px solid var(--kapoj-border);
+}
+
+.app-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kapoj-space-2);
+  min-width: 0;
+}
+
+.app-sidebar__tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.app-sidebar__tools :deep(.p-button),
+.app-sidebar__toggle,
+.app-sidebar__hide {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--kapoj-text-secondary);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.app-sidebar__tools :deep(.p-button:hover),
+.app-sidebar__toggle:hover,
+.app-sidebar__hide:hover {
+  color: var(--kapoj-primary);
+  background: var(--kapoj-primary-soft);
 }
 
 .app-sidebar__nav {
@@ -170,6 +273,28 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
 .app-sidebar__version {
   margin-left: auto;
   color: var(--kapoj-text-secondary);
+}
+
+.app-sidebar--collapsed {
+  gap: var(--kapoj-space-4);
+  padding: var(--kapoj-space-4) var(--kapoj-space-2);
+}
+
+.app-sidebar--collapsed .app-sidebar__head {
+  flex-direction: column;
+}
+
+.app-sidebar--collapsed .app-sidebar__footer {
+  justify-content: center;
+  padding: var(--kapoj-space-3) 0 0;
+}
+
+.app-sidebar--collapsed .app-sidebar__footer > :not(.app-sidebar__pulse) {
+  display: none;
+}
+
+.app-sidebar--collapsed .app-sidebar__version {
+  display: none;
 }
 
 .app-frame {
@@ -233,6 +358,25 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
   border-radius: var(--kapoj-radius-sm);
 }
 
+.app-sidebar-reveal {
+  display: none;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--kapoj-text-secondary);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.app-shell--hidden .app-sidebar-reveal {
+  display: inline-flex;
+}
+
+.app-sidebar-reveal:hover {
+  color: var(--kapoj-primary);
+  background: var(--kapoj-primary-soft);
+}
+
 .app-menu-toggle:hover {
   color: var(--kapoj-primary);
   background: var(--kapoj-primary-soft);
@@ -273,6 +417,10 @@ const pageTitle = computed(() => route.meta.title ?? props.titleFallback)
   .app-menu-toggle,
   .app-header__brand.app-brand {
     display: inline-flex;
+  }
+
+  .app-shell--hidden .app-sidebar-reveal {
+    display: none;
   }
 
   .app-header__context {

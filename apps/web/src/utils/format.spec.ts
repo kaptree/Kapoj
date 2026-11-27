@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatBytes, formatDateTime } from './format'
+import { formatBytes, formatDateTime, formatUptime } from './format'
 
 describe('formatBytes', () => {
   it('formats sizes with binary units', () => {
@@ -14,6 +14,23 @@ describe('formatBytes', () => {
   it('handles invalid input', () => {
     expect(formatBytes(-1)).toBe('-')
     expect(formatBytes(NaN)).toBe('-')
+  })
+
+  it('formats GiB and TiB', () => {
+    expect(formatBytes(1024 ** 3)).toBe('1.0 GiB')
+    expect(formatBytes(1.5 * 1024 ** 3)).toBe('1.5 GiB')
+    expect(formatBytes(1024 ** 4)).toBe('1.0 TiB')
+  })
+})
+
+describe('formatUptime', () => {
+  it('formats uptime in Chinese units', () => {
+    expect(formatUptime(null)).toBe('—')
+    expect(formatUptime(-1)).toBe('—')
+    expect(formatUptime(0)).toBe('0 秒')
+    expect(formatUptime(60)).toBe('1 分钟')
+    expect(formatUptime(3660)).toBe('1 小时 1 分钟')
+    expect(formatUptime(90061)).toBe('1 天 1 小时')
   })
 })
 

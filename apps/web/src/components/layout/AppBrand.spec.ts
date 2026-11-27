@@ -28,7 +28,7 @@ function siteView(logoUrl: string): SitePublicView {
   }
 }
 
-async function mountBrand(logoUrl = '') {
+async function mountBrand(logoUrl = '', compact = false) {
   const pinia = createPinia()
   setActivePinia(pinia)
   siteApi.getSite.mockResolvedValue(siteView(logoUrl))
@@ -40,7 +40,7 @@ async function mountBrand(logoUrl = '') {
   await router.push('/')
   await router.isReady()
   return mount(AppBrand, {
-    props: { badge: '管理后台' },
+    props: { badge: '管理后台', compact },
     global: { plugins: [router, pinia] },
   })
 }
@@ -70,6 +70,12 @@ describe('AppBrand', () => {
     expect(wrapper.find('.app-brand__mark').exists()).toBe(false)
     expect(wrapper.find('.app-brand__name').exists()).toBe(false)
     expect(wrapper.text()).toContain('管理后台')
+  })
+
+  it('marks the compact brand for the collapsed sidebar', async () => {
+    const wrapper = await mountBrand('', true)
+
+    expect(wrapper.classes()).toContain('app-brand--compact')
   })
 
   it('falls back to the text brand when the logo image fails to load', async () => {

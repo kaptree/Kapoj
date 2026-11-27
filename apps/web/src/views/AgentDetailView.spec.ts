@@ -111,7 +111,19 @@ async function mountPage(id = '11') {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(`/agents/${id}`)
   await router.isReady()
-  const wrapper = mount(AgentDetailView, { global: { plugins: [router, PrimeVue] } })
+  const wrapper = mount(AgentDetailView, {
+    global: {
+      plugins: [router, PrimeVue],
+      stubs: {
+        AgentRatingChart: {
+          name: 'AgentRatingChart',
+          props: ['agentId', 'rating'],
+          template:
+            '<div data-test="agent-rating-chart" :data-agent-id="agentId" :data-rating="rating" />',
+        },
+      },
+    },
+  })
   await flushPromises()
   return { wrapper, router }
 }
@@ -160,6 +172,23 @@ describe('AgentDetailView', () => {
     for (const forbidden of ['Token', '当前题目', '测试数据', '题解', '提交代码', '截止时间']) {
       expect(text).not.toContain(forbidden)
     }
+  })
+
+  it('places the rating chart between the profile and history cards', async () => {
+    const { wrapper } = await mountPage()
+
+    const chart = wrapper.find('[data-test="agent-rating-chart"]')
+    expect(chart.exists()).toBe(true)
+    expect(chart.attributes('data-agent-id')).toBe('11')
+    expect(chart.attributes('data-rating')).toBe('1532')
+
+    const html = wrapper.html()
+    expect(html.indexOf('agent-profile')).toBeLessThan(
+      html.indexOf('data-test="agent-rating-chart"'),
+    )
+    expect(html.indexOf('data-test="agent-rating-chart"')).toBeLessThan(
+      html.indexOf('history-surface'),
+    )
   })
 
   it('renders reset entries without a problem title', async () => {

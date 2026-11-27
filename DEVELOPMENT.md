@@ -1363,6 +1363,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 | 方法 | 路径 | 权限码 | 说明 |
 |------|------|--------|------|
 | GET | `/api/admin/stats` | `admin.dashboard.view` | 用户/题目/比赛/提交/角色计数；super 或 `admin.audit.view` 附带最近 10 条审计 |
+| GET | `/api/admin/system` | `admin.dashboard.view` | 部署服务器 CPU/内存/磁盘/负载/运行时长；有限 cgroup 内存限制优先，不可用指标为 `null`，结果缓存 5 秒 |
 | GET | `/api/admin/audit` | `admin.audit.view` | 审计日志分页/筛选（actorId/action/targetType/from/to） |
 | GET | `/api/admin/permissions` | `role.read` | 权限目录（按分组与排序） |
 | GET | `/api/admin/roles` | `role.read` | 角色列表（含权限、用户数） |
@@ -1403,7 +1404,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 **RBAC-D 管理后台前端（2026-11-07）**
 
 - 新增统一 `/admin` 管理壳 `AdminLayout.vue` 与 `AdminNav.vue`：独立于 `DefaultLayout`，桌面侧栏 + 移动 Drawer，菜单按权限过滤；`/admin` 父路由 `requiresAuth` + `anyPermission: ADMIN_ACCESS_PERMISSIONS`，子路由 `''`（概览）、`users`（`user.read`）、`roles`（`role.read`）、`audit`（`admin.audit.view`）、`gamification`（任一 `gamification.*.manage`）；系统组在具备对应权限时显示“评测设置”`/admin/judge`（`system.settings.manage`）。
-- 新增仪表盘 `AdminDashboardView`（`admin.dashboard.view` 才请求 `/admin/stats`，`admin.audit.view` 才显示最近审计）、用户管理 `AdminUsersView`（编辑/角色/封禁/金币，动作按权限显隐）、角色权限矩阵 `AdminRolesView`（系统角色保护、`super_admin` 权限不可改）、审计日志 `AdminAuditView`（actor/action/targetType/日期筛选与分页）。
+- 新增仪表盘 `AdminDashboardView`（`admin.dashboard.view` 才请求 `/admin/stats`，`admin.audit.view` 才显示最近审计；概览还展示 `AdminSystemStatus` 系统状态卡，每 10 秒轮询 `/admin/system`）、用户管理 `AdminUsersView`（编辑/角色/封禁/金币，动作按权限显隐）、角色权限矩阵 `AdminRolesView`（系统角色保护、`super_admin` 权限不可改）、审计日志 `AdminAuditView`（actor/action/targetType/日期筛选与分页）。
 - 权限基础：`apps/web/src/permissions.ts` 定义全部前端权限码常量与 `ADMIN_ACCESS_PERMISSIONS`；`auth.can/canAny/isSuperAdmin`；路由 meta 改为 `permission`/`anyPermission`（移除 `roles`）；守卫未登录跳登录、无权限跳 `/forbidden`。
 - 现有入口迁移：`AppNav`/`UserMenu` 的“管理后台”入口改为 `/admin`，显示条件 `auth.canAny(ADMIN_ACCESS_PERMISSIONS)`；题库/比赛/游戏化页面按钮与 tab 全部改用 `auth.can/canAny`；游戏化管理 `GamificationAdminView` 按四个 `gamification.*.manage` 权限生成 tab。
 - 权限即时性：登录/注册/资料保存后刷新 `/users/me` 并保留 `roles/permissions/isSuperAdmin`；角色/权限变更后刷新页面或重新拉取 `/users/me` 即生效，后端仍实时校验。

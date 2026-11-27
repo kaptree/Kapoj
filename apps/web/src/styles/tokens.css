@@ -105,6 +105,7 @@
   /* Layout */
   --kapoj-header-height: 60px;
   --kapoj-sidebar-width: 240px;
+  --kapoj-sidebar-width-collapsed: 76px;
   --kapoj-content-max: 1440px;
 
   /* Focus */
