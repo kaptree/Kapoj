@@ -33,6 +33,25 @@ describe('useSidebarState', () => {
     expect(mode.value).toBe('collapsed')
   })
 
+  it('falls back to memory when the global localStorage getter throws', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('blocked')
+      },
+    })
+    try {
+      const { mode, collapse } = useSidebarState()
+      expect(mode.value).toBe('expanded')
+      expect(() => collapse()).not.toThrow()
+      expect(mode.value).toBe('collapsed')
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original)
+      else Reflect.deleteProperty(window, 'localStorage')
+    }
+  })
+
   it('toggles between expanded and collapsed and restores from hidden', () => {
     const storage = {
       getItem: () => null,

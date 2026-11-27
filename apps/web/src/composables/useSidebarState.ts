@@ -11,7 +11,11 @@ const STORAGE_KEY = 'kapoj.sidebar.mode'
 const MODES: readonly SidebarMode[] = ['expanded', 'collapsed', 'hidden']
 
 function defaultStorage(): SidebarStorage | null {
-  return typeof localStorage === 'undefined' ? null : localStorage
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
 }
 
 function readMode(storage: SidebarStorage | null): SidebarMode {

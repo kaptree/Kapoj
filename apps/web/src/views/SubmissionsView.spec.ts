@@ -199,6 +199,22 @@ describe('SubmissionsView', () => {
     wrapper.unmount()
   })
 
+  it('clears the problem draft when reset is clicked on a clean URL', async () => {
+    const { wrapper, router } = await mountPage()
+
+    wrapper.findComponent(ProblemSearchInput).vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    expect(wrapper.findComponent(ProblemSearchInput).props('modelValue')).toBe(3)
+
+    await findButton(wrapper, '重置')!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(wrapper.findComponent(ProblemSearchInput).props('modelValue')).toBeNull()
+    expect((wrapper.find('#filter-problem').element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
+  })
+
   it('tags Agent submissions and shows the agent name', async () => {
     vi.mocked(listSubmissions).mockResolvedValue({
       total: 1,

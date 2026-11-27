@@ -143,6 +143,7 @@ function search() {
 }
 
 function reset() {
+  Object.assign(filters.value, emptyFilters())
   if (Object.keys(route.query).length === 0) {
     void load()
     return

@@ -102,6 +102,17 @@ describe('ProblemSearchInput', () => {
     wrapper.unmount()
   })
 
+  it('accepts #id syntax as a numeric problem id', async () => {
+    const wrapper = mountInput(3)
+    await flushPromises()
+
+    wrapper.findComponent(AutoComplete).vm.$emit('update:modelValue', '#34')
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([34])
+    wrapper.unmount()
+  })
+
   it('ignores stale responses', async () => {
     vi.useFakeTimers()
     let resolveFirst!: (value: Page<ProblemListItem>) => void

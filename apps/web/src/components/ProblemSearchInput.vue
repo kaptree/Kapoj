@@ -20,7 +20,7 @@ let externalSync = false
 function idOf(value: ProblemListItem | string | null): number | null {
   if (value && typeof value === 'object') return value.id
   if (typeof value !== 'string') return null
-  const text = value.trim()
+  const text = value.trim().replace(/^#/, '')
   return /^\d+$/.test(text) ? Number(text) : null
 }
 
@@ -67,7 +67,7 @@ watch(
 async function onComplete(event: AutoCompleteCompleteEvent) {
   const keyword = event.query.trim()
   const seq = ++latest
-  if (!keyword || /^\d+$/.test(keyword)) {
+  if (!keyword || /^\d+$/.test(keyword.replace(/^#/, ''))) {
     suggestions.value = []
     return
   }
