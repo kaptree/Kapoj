@@ -13,6 +13,7 @@ import Tag from 'primevue/tag'
 import { ApiError } from '@/api/http'
 import { listSubmissions } from '@/api/submissions'
 import type { SubmissionLanguage, SubmissionListItem, SubmissionStatus } from '@/api/types'
+import ProblemSearchInput from '@/components/ProblemSearchInput.vue'
 import SubmissionDetailDrawer from '@/components/SubmissionDetailDrawer.vue'
 import RatingLevelName from '@/components/RatingLevelName.vue'
 import UserIdentityName from '@/components/UserIdentityName.vue'
@@ -230,15 +231,8 @@ onBeforeUnmount(() => {
       <form class="filter-bar" role="search" @submit.prevent="search">
         <div class="filter-grid">
           <div class="filter-field">
-            <label for="filter-problem">题目 ID</label>
-            <InputNumber
-              v-model="filters.problemId"
-              input-id="filter-problem"
-              :min="0"
-              :show-buttons="false"
-              :use-grouping="false"
-              fluid
-            />
+            <label for="filter-problem">题目</label>
+            <ProblemSearchInput v-model="filters.problemId" />
           </div>
           <div class="filter-field">
             <label for="filter-contest">比赛 ID</label>
