@@ -120,6 +120,29 @@ describe('AdminSystemStatus', () => {
     expect(getAdminSystem).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the initial error visible while an automatic retry is pending', async () => {
+    vi.useFakeTimers()
+    vi.mocked(getAdminSystem).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountStatus()
+    expect(wrapper.text()).toContain('加载系统状态失败，请稍后再试')
+
+    let resolveRetry!: (value: AdminSystemStatus) => void
+    vi.mocked(getAdminSystem).mockReturnValueOnce(
+      new Promise<AdminSystemStatus>((resolve) => {
+        resolveRetry = resolve
+      }),
+    )
+    vi.advanceTimersByTime(10_000)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('加载系统状态失败，请稍后再试')
+    expect(wrapper.text()).not.toContain('正在加载系统状态')
+
+    resolveRetry(snapshot())
+    await flushPromises()
+    expect(wrapper.text()).toContain('kapoj-test')
+  })
+
   it('keeps stale data when a refresh fails', async () => {
     vi.useFakeTimers()
     const wrapper = await mountStatus()

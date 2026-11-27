@@ -94,7 +94,7 @@ function meterClass(value: number | null): string {
       />
     </header>
 
-    <AppLoadingState v-if="loading && !system" label="正在加载系统状态" />
+    <AppLoadingState v-if="loading && !system && !error" label="正在加载系统状态" />
     <AppErrorState v-else-if="error && !system" :description="error" @retry="load" />
 
     <template v-else-if="system">
