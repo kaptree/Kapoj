@@ -40,7 +40,7 @@ type fixture struct {
 	svc    *rbac.Service
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, opts ...adminapi.Options) *fixture {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	g := testutil.PG(t)
@@ -51,11 +51,15 @@ func newFixture(t *testing.T) *fixture {
 	r.Use(middleware.Authenticate(issuer))
 	svc := rbac.NewService(g)
 	userImportSvc := userimport.NewService(g)
-	adminapi.RegisterUserImportRoute(r.Group("/api"), svc, userImportSvc)
-	adminapi.RegisterRoutes(r.Group("/api"), svc, adminapi.Options{
+	options := adminapi.Options{
 		ProblemImport: problemimport.NewSettingsService(g),
 		JudgeSettings: judgesettings.NewSettingsService(g),
-	})
+	}
+	if len(opts) > 0 {
+		options.System = opts[0].System
+	}
+	adminapi.RegisterUserImportRoute(r.Group("/api"), svc, userImportSvc)
+	adminapi.RegisterRoutes(r.Group("/api"), svc, options)
 	return &fixture{t: t, engine: r, db: g, issuer: issuer, svc: svc}
 }
 

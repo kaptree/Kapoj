@@ -887,6 +887,22 @@ paths:
               schema: { $ref: '#/components/schemas/AdminStatsResponse' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /admin/system:
+    get:
+      summary: 部署服务器系统状态（admin.dashboard.view）
+      description: >-
+        读取后端实例所在 Linux 服务器的 CPU、内存、磁盘、负载与运行时长；
+        有限的 cgroup 内存限制优先于宿主机 /proc/meminfo；不可用指标为 null；
+        结果缓存 5 秒。
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 系统状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSystemStatusResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /admin/agents:
     get:
       summary: Agent 管理列表（agent.manage）
@@ -5713,6 +5729,46 @@ components:
           type: array
           description: 字段始终存在；仅 super 或拥有 admin.audit.view 时包含最近 10 条（按时间倒序），否则为空数组
           items: { $ref: '#/components/schemas/AdminAuditItem' }
+    AdminSystemStatus:
+      type: object
+      required: [hostname, os, arch, cpu, memory, disk, uptimeSeconds, collectedAt]
+      properties:
+        hostname: { type: string, description: 后端实例 hostname }
+        os: { type: string, description: Go runtime GOOS }
+        arch: { type: string, description: Go runtime GOARCH }
+        cpu:
+          type: object
+          required: [cores, usagePercent, load1, load5, load15]
+          properties:
+            cores: { type: integer, description: 逻辑 CPU 核心数 }
+            usagePercent: { type: number, format: float, nullable: true, description: 整体 CPU 使用率（0–100） }
+            load1: { type: number, format: float, nullable: true }
+            load5: { type: number, format: float, nullable: true }
+            load15: { type: number, format: float, nullable: true }
+        memory:
+          type: object
+          required: [totalBytes, usedBytes, usagePercent]
+          properties:
+            totalBytes: { type: integer, format: int64, nullable: true }
+            usedBytes: { type: integer, format: int64, nullable: true }
+            usagePercent: { type: number, format: float, nullable: true }
+        disk:
+          type: object
+          required: [path, totalBytes, usedBytes, usagePercent]
+          properties:
+            path: { type: string, description: 采集的挂载路径，默认 / }
+            totalBytes: { type: integer, format: int64, nullable: true }
+            usedBytes: { type: integer, format: int64, nullable: true }
+            usagePercent: { type: number, format: float, nullable: true }
+        uptimeSeconds: { type: integer, format: int64, nullable: true, description: 宿主机运行时长（秒） }
+        collectedAt: { type: string, format: date-time }
+    AdminSystemStatusResponse:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/AdminSystemStatus' }
     AdminPermissionListResponse:
       allOf:
         - $ref: '#/components/schemas/Envelope'

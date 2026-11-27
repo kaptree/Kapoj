@@ -25,6 +25,7 @@ type Options struct {
 	Agent         *agent.Service
 	ProblemImport *problemimport.SettingsService
 	JudgeSettings *judgesettings.SettingsService
+	System        SystemReader
 }
 
 // adjustCoins 处理 POST /admin/users/:id/coins，调整目标用户金币并在同一事务

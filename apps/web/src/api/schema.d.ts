@@ -2310,6 +2310,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 部署服务器系统状态（admin.dashboard.view）
+         * @description 读取后端实例所在 Linux 服务器的 CPU、内存、磁盘、负载与运行时长； 有限的 cgroup 内存限制优先于宿主机 /proc/meminfo；不可用指标为 null； 结果缓存 5 秒。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 系统状态 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminSystemStatusResponse"];
+                    };
+                };
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/agents": {
         parameters: {
             query?: never;
@@ -12273,6 +12314,57 @@ export interface components {
             roles: number;
             /** @description 字段始终存在；仅 super 或拥有 admin.audit.view 时包含最近 10 条（按时间倒序），否则为空数组 */
             recentAudit: components["schemas"]["AdminAuditItem"][];
+        };
+        AdminSystemStatus: {
+            /** @description 后端实例 hostname */
+            hostname: string;
+            /** @description Go runtime GOOS */
+            os: string;
+            /** @description Go runtime GOARCH */
+            arch: string;
+            cpu: {
+                /** @description 逻辑 CPU 核心数 */
+                cores: number;
+                /**
+                 * Format: float
+                 * @description 整体 CPU 使用率（0–100）
+                 */
+                usagePercent: number | null;
+                /** Format: float */
+                load1: number | null;
+                /** Format: float */
+                load5: number | null;
+                /** Format: float */
+                load15: number | null;
+            };
+            memory: {
+                /** Format: int64 */
+                totalBytes: number | null;
+                /** Format: int64 */
+                usedBytes: number | null;
+                /** Format: float */
+                usagePercent: number | null;
+            };
+            disk: {
+                /** @description 采集的挂载路径，默认 / */
+                path: string;
+                /** Format: int64 */
+                totalBytes: number | null;
+                /** Format: int64 */
+                usedBytes: number | null;
+                /** Format: float */
+                usagePercent: number | null;
+            };
+            /**
+             * Format: int64
+             * @description 宿主机运行时长（秒）
+             */
+            uptimeSeconds: number | null;
+            /** Format: date-time */
+            collectedAt: string;
+        };
+        AdminSystemStatusResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["AdminSystemStatus"];
         };
         AdminPermissionListResponse: components["schemas"]["Envelope"] & {
             data: components["schemas"]["AdminPermissionItem"][];

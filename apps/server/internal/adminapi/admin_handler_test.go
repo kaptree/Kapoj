@@ -30,7 +30,7 @@ func TestAdminRoutesRequirePermissions(t *testing.T) {
 	f := newFixture(t)
 
 	// 未登录 401。
-	for _, path := range []string{"/api/admin/audit", "/api/admin/stats"} {
+	for _, path := range []string{"/api/admin/audit", "/api/admin/stats", "/api/admin/system"} {
 		w, resp := f.do(http.MethodGet, path, "", "")
 		requireStatus(t, w, resp, http.StatusUnauthorized)
 		assert.EqualValues(t, 40100, resp["code"], path)
@@ -38,7 +38,7 @@ func TestAdminRoutesRequirePermissions(t *testing.T) {
 
 	// 无权限用户 403。
 	_, plainToken := f.user(t, "plain_audit_stats")
-	for _, path := range []string{"/api/admin/audit", "/api/admin/stats"} {
+	for _, path := range []string{"/api/admin/audit", "/api/admin/stats", "/api/admin/system"} {
 		w, resp := f.do(http.MethodGet, path, plainToken, "")
 		requireStatus(t, w, resp, http.StatusForbidden)
 		assert.EqualValues(t, 40300, resp["code"], path)
@@ -51,8 +51,10 @@ func TestAdminRoutesRequirePermissions(t *testing.T) {
 	assert.EqualValues(t, 40300, resp["code"])
 	w, resp = f.do(http.MethodGet, "/api/admin/stats", contentToken, "")
 	requireStatus(t, w, resp, http.StatusOK)
+	w, resp = f.do(http.MethodGet, "/api/admin/system", contentToken, "")
+	requireStatus(t, w, resp, http.StatusOK)
 
-	// 仅 audit.view 无 dashboard.view：audit 200，stats 403。
+	// 仅 audit.view 无 dashboard.view：audit 200，stats/system 403。
 	auditOnly, err := f.svc.CreateRole(context.Background(), rbac.AuditMeta{ActorID: 1}, rbac.RoleInput{
 		Code: "audit_only_role", Name: "仅审计", PermissionCodes: []string{"admin.audit.view"},
 	})
@@ -62,6 +64,8 @@ func TestAdminRoutesRequirePermissions(t *testing.T) {
 	requireStatus(t, w, resp, http.StatusOK)
 	w, resp = f.do(http.MethodGet, "/api/admin/stats", auditOnlyToken, "")
 	requireStatus(t, w, resp, http.StatusForbidden)
+	w, resp = f.do(http.MethodGet, "/api/admin/system", auditOnlyToken, "")
+	requireStatus(t, w, resp, http.StatusForbidden)
 
 	// 正确权限 200：auditor 拥有 dashboard.view + audit.view。
 	_, auditorToken := f.user(t, "auditor_stats_user", rbac.RoleCodeAuditor)
@@ -69,12 +73,16 @@ func TestAdminRoutesRequirePermissions(t *testing.T) {
 	requireStatus(t, w, resp, http.StatusOK)
 	w, resp = f.do(http.MethodGet, "/api/admin/stats", auditorToken, "")
 	requireStatus(t, w, resp, http.StatusOK)
+	w, resp = f.do(http.MethodGet, "/api/admin/system", auditorToken, "")
+	requireStatus(t, w, resp, http.StatusOK)
 
 	// super 200。
 	_, superToken := f.user(t, "super_stats_user", rbac.RoleCodeSuperAdmin)
 	w, resp = f.do(http.MethodGet, "/api/admin/audit", superToken, "")
 	requireStatus(t, w, resp, http.StatusOK)
 	w, resp = f.do(http.MethodGet, "/api/admin/stats", superToken, "")
+	requireStatus(t, w, resp, http.StatusOK)
+	w, resp = f.do(http.MethodGet, "/api/admin/system", superToken, "")
 	requireStatus(t, w, resp, http.StatusOK)
 }
 
