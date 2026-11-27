@@ -12,6 +12,7 @@ import { getAgent, getAgentRatingHistory } from '@/api/agents'
 import { ApiError } from '@/api/http'
 import type { AgentRatingKind, AgentRatingRow, AgentView } from '@/api/types'
 import MarkdownView from '@/components/MarkdownView.vue'
+import AgentRatingChart from '@/components/AgentRatingChart.vue'
 import SubmissionDetailDrawer from '@/components/SubmissionDetailDrawer.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
@@ -236,6 +237,8 @@ watch(
           </div>
         </dl>
       </AppSurface>
+
+      <AgentRatingChart :agent-id="currentId()" :rating="agent.rating" />
 
       <AppSurface as="section" padding="lg" class="history-surface">
         <header class="history-head">
