@@ -52,6 +52,14 @@ describe('useSidebarState', () => {
     }
   })
 
+  it('works in memory when no storage is available', () => {
+    const { mode, collapse } = useSidebarState(null)
+
+    expect(mode.value).toBe('expanded')
+    collapse()
+    expect(mode.value).toBe('collapsed')
+  })
+
   it('toggles between expanded and collapsed and restores from hidden', () => {
     const storage = {
       getItem: () => null,

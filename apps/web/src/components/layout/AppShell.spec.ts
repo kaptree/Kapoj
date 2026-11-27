@@ -123,10 +123,12 @@ describe('AppShell', () => {
     expect(document.activeElement).toBe(wrapper.find('.app-sidebar-reveal').element)
 
     await wrapper.find('.app-sidebar-reveal').trigger('click')
+    await flushPromises()
 
     expect(wrapper.find('#app-sidebar').exists()).toBe(true)
     expect(wrapper.find('.app-shell').classes()).toContain('app-shell--expanded')
     expect(localStorage.getItem('kapoj.sidebar.mode')).toBe('expanded')
+    expect(document.activeElement).toBe(wrapper.find('.app-sidebar__toggle').element)
   })
 
   it('applies a persisted mode on mount', async () => {

@@ -34,9 +34,9 @@
 
 ## Preflight: 独立 Worktree
 
-- [ ] 调用 `superpowers:using-git-worktrees` 技能，从 `main` 创建独立 worktree，建议分支 `feature/site-polish-2026-11-26`。
-- [ ] 在 worktree 根目录安装依赖：`corepack pnpm install --frozen-lockfile`（若已有可用依赖可跳过，但必须能运行前端测试）。
-- [ ] 确认基线：`git status --short` 干净；`corepack pnpm --filter web exec vitest run src/components/layout/AppShell.spec.ts` 通过。
+- [x] 调用 `superpowers:using-git-worktrees` 技能，从 `main` 创建独立 worktree，建议分支 `feature/site-polish-2026-11-26`。
+- [x] 在 worktree 根目录安装依赖：`corepack pnpm install --frozen-lockfile`（若已有可用依赖可跳过，但必须能运行前端测试）。
+- [x] 确认基线：`git status --short` 干净；`corepack pnpm --filter web exec vitest run src/components/layout/AppShell.spec.ts` 通过。
 
 ---
 
@@ -93,7 +93,7 @@
   func (c *Collector) Collect(ctx context.Context) Snapshot
   ```
 
-- [ ] **Step 1: 写失败测试覆盖解析与降级**
+- [x] **Step 1: 写失败测试覆盖解析与降级**
 
 在 `systeminfo_test.go`（包名 `systeminfo`，可直接测未导出函数）中加入：
 
@@ -172,12 +172,12 @@ func TestCollectorCache(t *testing.T) {
 
 另加 `TestParseLoadavg`、`TestParseUptime`，分别断言 `0.41/0.33/0.28` 与 `864000`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd apps/server && go test ./internal/systeminfo -run 'Test(CPUUsage|ParseMeminfo|CgroupMemory|Collector)' -count=1`
 Expected: FAIL，包内类型/函数未定义。
 
-- [ ] **Step 3: 实现类型与采集器**
+- [x] **Step 3: 实现类型与采集器**
 
 实现要点：
 
@@ -191,12 +191,12 @@ Expected: FAIL，包内类型/函数未定义。
 - 磁盘使用率按 `used/(used+available)`，与 `df` 一致；不可用返回 `DiskSnapshot{Path: path}`。
 - `disk_unix.go` 使用 `//go:build linux || darwin` 和 `syscall.Statfs`，把 `Bsize/Blocks/Bfree/Bavail` 转为 `uint64`；`disk_other.go` 使用 `//go:build !linux && !darwin` 返回不可用。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd apps/server && go test ./internal/systeminfo -count=1`
 Expected: PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add apps/server/internal/systeminfo
@@ -232,7 +232,7 @@ git commit -m "feat(server): add system status collector"
   ```
   `GET /api/admin/system` 返回 `AdminSystemStatusResponse`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `system_handler_test.go` 中：
 
@@ -266,12 +266,12 @@ func TestAdminSystemStatus(t *testing.T) {
 
 同时把 `/api/admin/system` 加入 `TestAdminRoutesRequirePermissions` 的三组路径列表；补充断言：content_admin 200、仅 `admin.audit.view` 的 audit-only 角色 403。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd apps/server && go test ./internal/adminapi -run 'TestAdminSystemStatus|TestAdminRoutesRequirePermissions' -count=1`
 Expected: FAIL，路由 404 / 选项字段不存在。
 
-- [ ] **Step 3: 实现 handler 与路由**
+- [x] **Step 3: 实现 handler 与路由**
 
 - `system_handler.go` 定义 `SystemReader` 与：
   ```go
@@ -288,7 +288,7 @@ Expected: FAIL，路由 404 / 选项字段不存在。
 - `router.go` 的 `adminapi.Options` 传入 `System: systeminfo.New(systeminfo.Options{})`。
 - `newFixture` 改为 `func newFixture(t *testing.T, opts ...adminapi.Options) *fixture`：默认仍设置 `ProblemImport`/`JudgeSettings`，若传入 options 则复制 `System`（其余字段保持默认）。
 
-- [ ] **Step 4: 更新 OpenAPI 并生成类型**
+- [x] **Step 4: 更新 OpenAPI 并生成类型**
 
 在 `packages/api/openapi.yaml` 新增：
 
@@ -316,7 +316,7 @@ Expected: FAIL，路由 404 / 选项字段不存在。
 Run: `corepack pnpm gen:api`
 Expected: `apps/web/src/api/schema.d.ts` 出现 `AdminSystemStatus`。
 
-- [ ] **Step 5: 运行测试与生成检查**
+- [x] **Step 5: 运行测试与生成检查**
 
 Run: `cd apps/server && go test ./internal/adminapi -run 'TestAdminSystemStatus|TestAdminRoutesRequirePermissions' -count=1`
 Expected: PASS。
@@ -324,7 +324,7 @@ Expected: PASS。
 Run: `corepack pnpm gen:api && git diff --exit-code apps/web/src/api/schema.d.ts`
 Expected: 第二次生成无差异（首次生成后需提交）。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add apps/server/internal/adminapi apps/server/internal/router/router.go packages/api/openapi.yaml apps/web/src/api/schema.d.ts
@@ -351,7 +351,7 @@ git commit -m "feat(server): expose admin system status endpoint"
   // formatBytes 扩展支持 GiB/TiB
   ```
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `format.spec.ts` 增加：
 
@@ -372,24 +372,24 @@ it('formats uptime in Chinese units', () => {
 })
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/utils/format.spec.ts`
 Expected: FAIL，`formatUptime` 未导出、GiB 格式不符。
 
-- [ ] **Step 3: 实现格式化与 API 类型**
+- [x] **Step 3: 实现格式化与 API 类型**
 
 - `formatBytes` 使用单位数组 `['B','KiB','MiB','GiB','TiB']`，循环除以 1024；0 字节仍为 `0 B`，无效/负数为 `-`。
 - `formatUptime` 按上表规则；秒数向下取整。
 - `types.ts` 增加 `export type AdminSystemStatus = Schemas['AdminSystemStatus']`。
 - `admin.ts` 增加 `getAdminSystem`，并在 import 列表加入 `AdminSystemStatus`。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/utils/format.spec.ts`
 Expected: PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add apps/web/src/utils/format.ts apps/web/src/utils/format.spec.ts apps/web/src/api/types.ts apps/web/src/api/admin.ts
@@ -410,7 +410,7 @@ git commit -m "feat(web): add system status types and formatting"
 - Consumes: `getAdminSystem()`、`AdminSystemStatus`、`formatBytes`、`formatUptime`、`AppSurface`、`AppLoadingState`、`AppErrorState`。
 - Produces: `AdminSystemStatus.vue`，无 props；内部 10 秒轮询。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `AdminSystemStatus.spec.ts` 使用 `vi.mock('@/api/admin', () => ({ getAdminSystem: vi.fn() }))`，构造完整快照并断言：
 
@@ -446,12 +446,12 @@ it('retries after an initial failure', async () => { /* reject once, click "重�
 - `mountPage` 加 `global.stubs: { AdminSystemStatus: true }`。
 - 有 dashboard 权限时断言 `wrapper.find('admin-system-status-stub').exists()` 为 true；无权限时 false。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/admin/AdminSystemStatus.spec.ts src/views/AdminDashboardView.spec.ts`
 Expected: FAIL，组件不存在。
 
-- [ ] **Step 3: 实现组件与接入**
+- [x] **Step 3: 实现组件与接入**
 
 组件要求：
 
@@ -466,12 +466,12 @@ Expected: FAIL，组件不存在。
 - 元信息显示 hostname、`linux/amd64`、`运行 1 天 1 小时`、`更新于 <formatDateTime>`。
 - `AdminDashboardView.vue` 在统计卡网格之后、`canViewAudit` 的「最近审计」之前插入 `<AdminSystemStatus />`，仅在 `stats` 已加载的 `template` 内。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/admin/AdminSystemStatus.spec.ts src/views/AdminDashboardView.spec.ts`
 Expected: PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add apps/web/src/components/admin/AdminSystemStatus.vue apps/web/src/components/admin/AdminSystemStatus.spec.ts apps/web/src/views/AdminDashboardView.vue apps/web/src/views/AdminDashboardView.spec.ts
@@ -498,7 +498,7 @@ git commit -m "feat(web): show system status on admin dashboard"
   ```
   内部 AutoComplete 模型允许 `ProblemListItem | string | null`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `ProblemSearchInput.spec.ts`：
 
@@ -551,12 +551,12 @@ it('ignores stale responses', async () => {
 - `/submissions?problemId=1` 时输入框值为 `#1`。
 - 纯数字 ID 输入后提交仍然生效。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/ProblemSearchInput.spec.ts src/views/SubmissionsView.spec.ts`
 Expected: FAIL，组件不存在/筛选仍为数字输入。
 
-- [ ] **Step 3: 实现 ProblemSearchInput**
+- [x] **Step 3: 实现 ProblemSearchInput**
 
 关键行为：
 
@@ -575,18 +575,18 @@ Expected: FAIL，组件不存在/筛选仍为数字输入。
   - 否则用 `externalSync` 标记把 model 设为 `#ID` 或空字符串。
 - `@clear` 或 model 变为空时 emit `null`。
 
-- [ ] **Step 4: 接入 SubmissionsView**
+- [x] **Step 4: 接入 SubmissionsView**
 
 - 删除题目 `InputNumber`；`InputNumber` 仍用于「比赛 ID」「用户 ID」，保留 import。
 - 用 `<ProblemSearchInput v-model="filters.problemId" />`，标签「题目」，`for="filter-problem"`。
 - `FilterState`、`queryFrom`、`listSubmissions` 不变。
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/ProblemSearchInput.spec.ts src/views/SubmissionsView.spec.ts`
 Expected: PASS，现有评测记录测试全部通过。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add apps/web/src/components/ProblemSearchInput.vue apps/web/src/components/ProblemSearchInput.spec.ts apps/web/src/views/SubmissionsView.vue apps/web/src/views/SubmissionsView.spec.ts
@@ -618,7 +618,7 @@ git commit -m "feat(web): search submissions by problem title"
   ```
   渲染 `svg.rating-chart`、`polyline.rating-chart__line`、`circle.rating-chart__dot`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `RatingSparkline.spec.ts`：
 
@@ -645,12 +645,12 @@ it('handles equal ratings without NaN', () => {
 })
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/RatingSparkline.spec.ts`
 Expected: FAIL，组件不存在。
 
-- [ ] **Step 3: 实现 RatingSparkline 并重构 RatingHistoryCard**
+- [x] **Step 3: 实现 RatingSparkline 并重构 RatingHistoryCard**
 
 - 将 `RatingHistoryCard.vue` 的 SVG 计算与样式迁移到 `RatingSparkline.vue`；数值全相同时 y 固定在 `height / 2`。
 - `RatingHistoryCard` 用：
@@ -662,12 +662,12 @@ Expected: FAIL，组件不存在。
 - 模板保留 `<figure v-if="chartValues.length >= 2" class="rating-history__chart"><RatingSparkline :values="chartValues" :label="chartLabel" /></figure>`。
 - 保留卡片原有标题、当前 Rating、表格、分页和空/错状态；现有测试中的 `svg.rating-chart`、`viewBox`、`polyline` 查询必须继续通过。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/RatingSparkline.spec.ts src/components/RatingHistoryCard.spec.ts`
 Expected: PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add apps/web/src/components/RatingSparkline.vue apps/web/src/components/RatingSparkline.spec.ts apps/web/src/components/RatingHistoryCard.vue
@@ -692,7 +692,7 @@ git commit -m "refactor(web): extract reusable rating sparkline"
   defineProps<{ agentId: string | number; rating: number }>()
   ```
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `AgentRatingChart.spec.ts`：
 
@@ -728,12 +728,12 @@ stubs: {
 
 断言资料卡、曲线、历史卡的 HTML 顺序，且曲线收到 `agentId="11"`、`rating="1532"`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/AgentRatingChart.spec.ts src/views/AgentDetailView.spec.ts`
 Expected: FAIL，组件不存在。
 
-- [ ] **Step 3: 实现 AgentRatingChart**
+- [x] **Step 3: 实现 AgentRatingChart**
 
 - `AppSurface as="section" padding="lg"`，`data-test="agent-rating-chart"`。
 - 标题「Rating 曲线」、副标题「最近 20 条 Rating 变化」、右侧「当前 Rating 1532」。
@@ -742,7 +742,7 @@ Expected: FAIL，组件不存在。
 - 请求序号 + `onBeforeUnmount` 防止过期响应。
 - 错误态独立，不显示「Rating 历史」表格的错误文案。
 
-- [ ] **Step 4: 接入 AgentDetailView**
+- [x] **Step 4: 接入 AgentDetailView**
 
 在资料卡 `</AppSurface>` 之后、`history-surface` 之前插入：
 
@@ -750,12 +750,12 @@ Expected: FAIL，组件不存在。
 <AgentRatingChart :agent-id="currentId()" :rating="agent.rating" />
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/AgentRatingChart.spec.ts src/views/AgentDetailView.spec.ts`
 Expected: PASS。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add apps/web/src/components/AgentRatingChart.vue apps/web/src/components/AgentRatingChart.spec.ts apps/web/src/views/AgentDetailView.vue apps/web/src/views/AgentDetailView.spec.ts
@@ -795,7 +795,7 @@ git commit -m "feat(web): add agent rating chart"
   ```
   `AppBrand` 新增 `compact?: boolean`；`AppNav`/`AdminNav` 新增 `collapsed?: boolean`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `useSidebarState.spec.ts`：
 
@@ -828,23 +828,23 @@ exportLink.attributes('title') === '题库'
 exportLink.attributes('aria-label') === '题库'
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/composables/useSidebarState.spec.ts src/components/layout/AppBrand.spec.ts src/components/layout/AppNav.spec.ts src/components/layout/AdminNav.spec.ts`
 Expected: FAIL，composable/props 不存在。
 
-- [ ] **Step 3: 实现 composable 与组件支持**
+- [x] **Step 3: 实现 composable 与组件支持**
 
 - `useSidebarState`：键 `kapoj.sidebar.mode`；读取时校验三值；写入用 try/catch；未注入 storage 时使用 `typeof localStorage !== 'undefined' ? localStorage : null`；`collapse()` 设为 `collapsed`，`expand()` 设为 `expanded`，`hide()` 设为 `hidden`，`toggleCollapsed()` 在 expanded/collapsed 间切换，hidden 时恢复 expanded。
 - `AppBrand`：`compact?: boolean`，根节点加 `app-brand--compact`；CSS 隐藏 `.app-brand__name`/`.app-brand__badge`，`.app-brand__logo` 最大宽度 34px。
 - `AppNav`/`AdminNav`：`withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: false })`；根节点加 `app-nav--collapsed`/`admin-nav--collapsed`；链接和禁用项在 collapsed 时设置 `title`/`aria-label`；CSS 隐藏 label/text/soon 并居中图标。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/composables/useSidebarState.spec.ts src/components/layout/AppBrand.spec.ts src/components/layout/AppNav.spec.ts src/components/layout/AdminNav.spec.ts`
 Expected: PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add apps/web/src/composables/useSidebarState.ts apps/web/src/composables/useSidebarState.spec.ts apps/web/src/components/layout/AppBrand.vue apps/web/src/components/layout/AppBrand.spec.ts apps/web/src/components/layout/AppNav.vue apps/web/src/components/layout/AppNav.spec.ts apps/web/src/components/layout/AdminNav.vue apps/web/src/components/layout/AdminNav.spec.ts
@@ -866,7 +866,7 @@ git commit -m "feat(web): add collapsible navigation primitives"
 - Consumes: `useSidebarState`、`AppBrand` 的 `compact`、`AppNav`/`AdminNav` 的 `collapsed`。
 - Produces: `AppShell` 根节点类 `app-shell--expanded|collapsed|hidden`；桌面 nav 插槽参数 `{ navigate, collapsed }`；移动 Drawer 始终 `collapsed: false`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `AppShell.spec.ts` 的 `beforeEach` 增加 `localStorage.clear()`。nav 插槽改为接收 `collapsed`：
 
@@ -915,12 +915,12 @@ it('applies a persisted mode on mount', async () => {
 
 现有移动 Drawer 测试增加断言：移动 nav 中 `data-collapsed` 为 `false`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/layout/AppShell.spec.ts`
 Expected: FAIL，类名/按钮不存在。
 
-- [ ] **Step 3: 实现 AppShell 与布局**
+- [x] **Step 3: 实现 AppShell 与布局**
 
 - `tokens.css` 增加 `--kapoj-sidebar-width-collapsed: 76px;`。
 - `AppShell` 引入 `useSidebarState` 与 `nextTick`，维护 `sidebarToggle`/`sidebarReveal` 模板 ref。
@@ -938,12 +938,12 @@ Expected: FAIL，类名/按钮不存在。
   - `.app-sidebar-reveal` 桌面 hidden 时显示；`max-width: 900px` 强制隐藏，保持汉堡按钮。
 - `DefaultLayout.vue` / `AdminLayout.vue`：插槽改为 `#nav="{ navigate, collapsed }"` 并传 `:collapsed="collapsed"`。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `corepack pnpm --filter web exec vitest run src/components/layout/AppShell.spec.ts src/layouts/DefaultLayout.spec.ts src/layouts/AdminLayout.spec.ts`
 Expected: PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add apps/web/src/components/layout/AppShell.vue apps/web/src/components/layout/AppShell.spec.ts apps/web/src/layouts/DefaultLayout.vue apps/web/src/layouts/AdminLayout.vue apps/web/src/styles/tokens.css
@@ -964,7 +964,7 @@ git commit -m "feat(web): add collapsible sidebar states"
 - Consumes: 前九个任务的全部产物。
 - Produces: 通过验证的功能分支，可合并到 `main`。
 
-- [ ] **Step 1: 运行前端全量测试与构建**
+- [x] **Step 1: 运行前端全量测试与构建**
 
 Run: `corepack pnpm --filter web exec vitest run`
 Expected: 全部 PASS。
@@ -975,7 +975,7 @@ Expected: `vue-tsc` 与 Vite 构建成功。
 Run: `corepack pnpm --filter web lint`
 Expected: ESLint 与 Prettier 检查通过。
 
-- [ ] **Step 2: 运行后端测试**
+- [x] **Step 2: 运行后端测试**
 
 Run: `cd apps/server && go test ./internal/systeminfo ./internal/adminapi -count=1`
 Expected: PASS。
@@ -983,12 +983,12 @@ Expected: PASS。
 Run: `cd apps/server && go test ./... -count=1`
 Expected: PASS；若受本机数据库/Redis 环境限制，记录失败项并确认与本变更无关。
 
-- [ ] **Step 3: 确认 OpenAPI 生成无漂移**
+- [x] **Step 3: 确认 OpenAPI 生成无漂移**
 
 Run: `corepack pnpm gen:api && git diff --exit-code apps/web/src/api/schema.d.ts`
 Expected: 无差异。
 
-- [ ] **Step 4: 更新项目文档**
+- [x] **Step 4: 更新项目文档**
 
 按 `skills/dev-docs-sync` 约定：
 
@@ -997,14 +997,14 @@ Expected: 无差异。
 - 若 `DEVELOPMENT.md` 有管理接口/监控章节，补充系统状态接口、权限、`null` 指标与 5 秒缓存说明。
 - 不修改本任务无关的本地文件。
 
-- [ ] **Step 5: 提交文档**
+- [x] **Step 5: 提交文档**
 
 ```bash
 git add docs/开发日志.md docs/任务清单.md DEVELOPMENT.md
 git commit -m "docs: record site polish and system status"
 ```
 
-- [ ] **Step 6: 合并、推送与本地栈验证**
+- [x] **Step 6: 合并、推送与本地栈验证**
 
 - 调用 `superpowers:finishing-a-development-branch` 技能；按用户既定流程本地合并到 `main`（不使用 PR）。
 - 推送 `main`：`git push origin main`。

@@ -107,6 +107,11 @@ func (c *Collector) Collect(ctx context.Context) Snapshot {
 	}
 
 	snap := c.collect(ctx, now)
+	if ctx.Err() != nil {
+		// A canceled sample can be degraded (for example CPU unavailable);
+		// do not serve that snapshot to other callers for the cache TTL.
+		return snap
+	}
 	c.cached = snap
 	c.cachedAt = now
 	c.hasCache = true

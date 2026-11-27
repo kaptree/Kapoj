@@ -52,6 +52,42 @@ func TestCgroupMemoryUnlimitedFallsBack(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestParseCPUStat(t *testing.T) {
+	times, ok := parseCPUStat([]byte("cpu  10 20 30 40 50 60 70 80 90 100\ncpu0 1 2 3 4 5 6 7 8\n"))
+	require.True(t, ok)
+	assert.EqualValues(t, 360, times.total)
+	assert.EqualValues(t, 90, times.idle)
+}
+
+func TestCgroupMemoryV1(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "memory"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "memory", "memory.limit_in_bytes"), []byte("1000\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "memory", "memory.usage_in_bytes"), []byte("400\n"), 0o644))
+
+	total, used, ok := readCgroupMemoryV1(dir)
+	require.True(t, ok)
+	assert.EqualValues(t, 1000, total)
+	assert.EqualValues(t, 400, used)
+}
+
+func TestCgroupMemoryV1Unlimited(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "memory"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "memory", "memory.limit_in_bytes"), []byte("9223372036854771712\n"), 0o644))
+	_, _, ok := readCgroupMemoryV1(dir)
+	assert.False(t, ok)
+}
+
+func TestStatDisk(t *testing.T) {
+	usage, ok := statDisk(t.TempDir())
+	if !ok {
+		t.Skip("statfs unavailable on this platform")
+	}
+	assert.Greater(t, usage.total, uint64(0))
+	assert.LessOrEqual(t, usage.used, usage.total)
+}
+
 func TestParseLoadavg(t *testing.T) {
 	one, five, fifteen, ok := parseLoadavg([]byte("0.41 0.33 0.28 1/234 5678\n"))
 	require.True(t, ok)
@@ -79,6 +115,28 @@ func TestCollectorUnavailableProc(t *testing.T) {
 	assert.Nil(t, snap.Memory.TotalBytes)
 	assert.Nil(t, snap.Disk.TotalBytes)
 	assert.Nil(t, snap.UptimeSeconds)
+}
+
+func TestCollectorDoesNotCacheCanceledContext(t *testing.T) {
+	first := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
+	second := first.Add(time.Minute)
+	dir := t.TempDir()
+	times := []time.Time{first, second}
+	calls := 0
+	c := New(Options{
+		ProcRoot: dir, CgroupRoot: dir, DiskPath: dir,
+		SampleInterval: time.Millisecond, CacheTTL: time.Hour,
+		Now: func() time.Time {
+			t := times[min(calls, len(times)-1)]
+			calls++
+			return t
+		},
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	assert.Equal(t, first, c.Collect(ctx).CollectedAt)
+	assert.Equal(t, second, c.Collect(context.Background()).CollectedAt)
 }
 
 func TestCollectorCache(t *testing.T) {
