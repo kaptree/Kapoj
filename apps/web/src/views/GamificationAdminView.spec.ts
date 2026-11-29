@@ -8,7 +8,6 @@ import { useAuthStore } from '@/stores/auth'
 import GamificationAdminView from './GamificationAdminView.vue'
 
 const ALL_GAMIFICATION = [
-  'gamification.achievement.manage',
   'gamification.task.manage',
   'gamification.badge.manage',
   'gamification.title.manage',
@@ -45,7 +44,6 @@ async function mountPage(permissions: string[], isSuperAdmin = false) {
     global: {
       plugins: [PrimeVue, pinia],
       stubs: {
-        AchievementAdminPanel: { template: '<div class="stub-achievements">成就面板</div>' },
         TaskAdminPanel: { template: '<div class="stub-tasks">任务面板</div>' },
         BadgeAdminPanel: { template: '<div class="stub-badges">徽章面板</div>' },
         TitleAdminPanel: { template: '<div class="stub-titles">称号面板</div>' },
@@ -76,28 +74,23 @@ describe('GamificationAdminView', () => {
     wrapper.unmount()
   })
 
-  it('shows the four admin tabs with lazy panels', async () => {
+  it('shows the three admin tabs with lazy panels', async () => {
     const { wrapper } = await mountPage(ALL_GAMIFICATION)
 
     expect(wrapper.text()).toContain('游戏化管理')
     expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
-      '成就',
       '任务',
       '徽章',
       '称号',
     ])
-    expect(wrapper.find('.stub-achievements').exists()).toBe(true)
-    expect(wrapper.find('.stub-tasks').exists()).toBe(false)
+    expect(wrapper.find('.stub-tasks').exists()).toBe(true)
+    expect(wrapper.find('.stub-badges').exists()).toBe(false)
 
     await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
     await flushPromises()
-    expect(wrapper.find('.stub-tasks').exists()).toBe(true)
-
-    await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
-    await flushPromises()
     expect(wrapper.find('.stub-badges').exists()).toBe(true)
 
-    await wrapper.findAll('[role="tab"]')[3]!.trigger('click')
+    await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
     await flushPromises()
     expect(wrapper.find('.stub-titles').exists()).toBe(true)
     wrapper.unmount()
@@ -106,7 +99,6 @@ describe('GamificationAdminView', () => {
   it('super admin sees every tab', async () => {
     const { wrapper } = await mountPage([], true)
     expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
-      '成就',
       '任务',
       '徽章',
       '称号',

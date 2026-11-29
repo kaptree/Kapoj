@@ -1,6 +1,5 @@
 import { http } from './client'
 import type {
-  AchievementInput,
   AchievementItem,
   BadgeInput,
   BadgeItem,
@@ -20,16 +19,7 @@ const includeInactive = (opts: IncludeInactiveOptions) => ({
   includeInactive: opts.includeInactive ? 'true' : undefined,
 })
 
-export const listAchievements = (opts: IncludeInactiveOptions = {}) =>
-  http.get<AchievementItem[]>('/achievements', { params: includeInactive(opts) })
-
-export const createAchievement = (input: AchievementInput) =>
-  http.post<AchievementItem>('/achievements', input)
-
-export const updateAchievement = (id: number | string, input: AchievementInput) =>
-  http.put<AchievementItem>(`/achievements/${id}`, input)
-
-export const deleteAchievement = (id: number | string) => http.delete<null>(`/achievements/${id}`)
+export const listAchievements = () => http.get<AchievementItem[]>('/achievements')
 
 export const listTasks = (opts: IncludeInactiveOptions = {}) =>
   http.get<TaskItem[]>('/tasks', { params: includeInactive(opts) })

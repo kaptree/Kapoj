@@ -51,20 +51,27 @@ function title(overrides: Partial<TitleItem> = {}): TitleItem {
 
 function achievement(): AchievementItem {
   return {
-    id: 1,
-    code: 'ac_100',
-    name: '百题斩',
-    description: '',
-    iconUrl: '',
-    conditionType: 'ac_count',
-    conditionConfig: { threshold: 100 },
-    rewardCoins: 0,
-    rewardBadgeId: null,
-    sortOrder: 1,
-    isActive: true,
+    id: 21,
+    code: 'solve.first',
+    name: '初次 AC',
+    description: '累计 AC 题数 ≥ 1',
+    category: 'solve',
+    categoryName: '刷题里程碑',
+    tier: 'bronze',
+    tierName: '铜',
+    icon: 'pi pi-check-circle',
+    rewardCoins: 2,
+    sortOrder: 21,
     unlocked: false,
     unlockedAt: null,
-    progress: [],
+    progress: {
+      label: '累计 AC 题数',
+      compare: 'gte',
+      current: 0,
+      target: 1,
+      done: false,
+      available: true,
+    },
   }
 }
 
@@ -121,7 +128,7 @@ beforeEach(() => {
       name: '成就收藏家',
       color: '#9333EA',
       unlockConditionType: 'achievement',
-      unlockConditionConfig: { achievementCode: 'ac_100' },
+      unlockConditionConfig: { achievementCode: 'solve.first' },
       priceCoins: 50,
       sortOrder: 3,
     }),
@@ -137,14 +144,14 @@ describe('TitleAdminPanel', () => {
     const wrapper = await mountPanel()
 
     expect(listTitles).toHaveBeenCalledWith({ includeInactive: true })
-    expect(listAchievements).toHaveBeenCalledWith({ includeInactive: true })
+    expect(listAchievements).toHaveBeenCalledWith()
     expect(wrapper.text()).toContain('共 3 个称号')
     expect(wrapper.text()).toContain('荣耀王者')
     expect(wrapper.text()).toContain('Rating ≥ 1600')
     expect(wrapper.text()).toContain('题海行者')
     expect(wrapper.text()).toContain('AC 题目数 ≥ 100')
     expect(wrapper.text()).toContain('成就收藏家')
-    expect(wrapper.text()).toContain('成就 ac_100（百题斩）')
+    expect(wrapper.text()).toContain('成就 solve.first（初次 AC）')
     expect(wrapper.text()).toContain('100 金币')
     expect(wrapper.text()).toContain('已上架')
     expect(wrapper.text()).toContain('已下线')
@@ -213,7 +220,7 @@ describe('TitleAdminPanel', () => {
       3,
       expect.objectContaining({
         unlockConditionType: 'achievement',
-        unlockConditionConfig: { achievementCode: 'ac_100' },
+        unlockConditionConfig: { achievementCode: 'solve.first' },
       }),
     )
     wrapper.unmount()

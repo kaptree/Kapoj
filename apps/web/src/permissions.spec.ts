@@ -9,9 +9,8 @@ import {
 } from './permissions'
 
 describe('permission catalog', () => {
-  it('defines the four gamification manage codes', () => {
+  it('defines the three gamification manage codes', () => {
     expect(GAMIFICATION_MANAGE_PERMISSIONS).toEqual([
-      'gamification.achievement.manage',
       'gamification.task.manage',
       'gamification.badge.manage',
       'gamification.title.manage',
@@ -99,7 +98,6 @@ describe('permission catalog', () => {
     expect(PERM.contest.delete).toBe('contest.delete')
     expect(PERM.contest.participant.read).toBe('contest.participant.read')
     expect(PERM.contest.announcement.manage).toBe('contest.announcement.manage')
-    expect(PERM.gamification.achievement.manage).toBe('gamification.achievement.manage')
     expect(PERM.site.settings.manage).toBe('site.settings.manage')
     expect(PERM.mail.settings.manage).toBe('mail.settings.manage')
     expect(PERM.agent.manage).toBe('agent.manage')

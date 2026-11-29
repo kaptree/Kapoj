@@ -1,12 +1,4 @@
-import type { AchievementConditionType, TaskStatus, TitleUnlockType } from '@/api/types'
-
-const ACHIEVEMENT_CONDITION_LABELS: Record<AchievementConditionType, string> = {
-  ac_count: 'AC 题目数',
-  contest_count: '参赛数',
-  login_streak: '连续登录',
-  created_contest: '创建比赛',
-  all_of: '组合条件',
-}
+import type { TaskStatus, TitleUnlockType } from '@/api/types'
 
 const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   upcoming: '未开始',
@@ -47,10 +39,6 @@ const COIN_REASON_LABELS: Record<string, string> = {
 }
 
 export const DEFAULT_TITLE_COLOR = '#303133'
-
-export function achievementConditionLabel(type: AchievementConditionType): string {
-  return ACHIEVEMENT_CONDITION_LABELS[type] ?? type
-}
 
 export function taskStatusLabel(status: TaskStatus): string {
   return TASK_STATUS_LABELS[status] ?? status
