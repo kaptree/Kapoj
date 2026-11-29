@@ -174,3 +174,180 @@ func mustValue(t *testing.T, stats *g.UserStats, m g.Metric, param string) int64
 	require.True(t, ok, "%s(%s)", m, param)
 	return v
 }
+
+func TestBuildUserStatsActivityAndAgentExclusion(t *testing.T) {
+	e := newStatsEnv(t)
+	now := time.Now()
+
+	// Additional users for solvers/followers/likes.
+	var otherIDs []int64
+	for i, name := range []string{"other-a", "other-b", "other-c"} {
+		var id int64
+		require.NoError(t, e.db.Raw(`INSERT INTO users (username,nickname,email,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?) RETURNING id`,
+			name, name, name+"@example.com", "x", now, now).Scan(&id).Error)
+		otherIDs = append(otherIDs, id)
+		_ = i
+	}
+
+	// Contests: two ICPC, one OI; two finished, one running.
+	var contestIDs []int64
+	for i, mode := range []string{"icpc", "icpc", "oi"} {
+		end := now.Add(-time.Hour)
+		if i == 2 {
+			end = now.Add(time.Hour)
+		}
+		var id int64
+		require.NoError(t, e.db.Raw(`INSERT INTO contests (title,description_md,start_time,end_time,mode,is_rated,is_public,created_by,created_at,updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id`, "c"+mode, "", now.Add(-2*time.Hour), end, mode, true, true, e.userID, now, now).Scan(&id).Error)
+		contestIDs = append(contestIDs, id)
+		require.NoError(t, e.db.Exec(`INSERT INTO contest_participants (contest_id,user_id,register_time) VALUES (?,?,?)`, id, e.userID, now).Error)
+	}
+
+	p := e.addProblem(t, "authored-problem", 80, true, []string{"图论"}, "traditional")
+	require.NoError(t, e.db.Exec(`UPDATE problems SET created_by=?, submit_count=10, accept_count=3 WHERE id=?`, e.userID, p).Error)
+	p2 := e.addProblem(t, "authored-problem-2", 40, false, []string{"基础"}, "traditional")
+	require.NoError(t, e.db.Exec(`UPDATE problems SET created_by=? WHERE id=?`, e.userID, p2).Error)
+	for _, other := range otherIDs {
+		e.addSubmission(t, other, p, "cpp", "accepted", now, 50, 10, 100, nil)
+	}
+
+	// Rated history: ranks 1, 3, 8.
+	require.NoError(t, e.db.Exec(`INSERT INTO rating_history (user_id,contest_id,kind,rank,rating_before,rating_after,created_at)
+		VALUES (?,?, 'contest',1,1500,1580,?),(?,?, 'contest',3,1580,1600,?),(?,?, 'contest',8,1600,1590,?)`,
+		e.userID, contestIDs[0], now.Add(-3*time.Hour),
+		e.userID, contestIDs[1], now.Add(-2*time.Hour),
+		e.userID, contestIDs[2], now.Add(-time.Hour)).Error)
+	require.NoError(t, e.db.Exec(`UPDATE users SET rating=1590, coins=200 WHERE id=?`, e.userID).Error)
+
+	// Contest problem/submission for max AC + OI partial/full.
+	require.NoError(t, e.db.Exec(`INSERT INTO contest_problems (contest_id,problem_id,display_id,sort_order,score) VALUES (?,?,?,?,100)`,
+		contestIDs[0], p, "A", 1).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO contest_problems (contest_id,problem_id,display_id,sort_order,score) VALUES (?,?,?,?,100)`,
+		contestIDs[2], p, "A", 1).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO submissions (user_id,problem_id,contest_id,language,code,status,score,created_at)
+		VALUES (?,?,?,?,?,?,?,?)`, e.userID, p, contestIDs[0], "cpp", "x", "accepted", 100, now).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO submissions (user_id,problem_id,contest_id,language,code,status,score,created_at)
+		VALUES (?,?,?,?,?,?,?,?)`, e.userID, p, contestIDs[2], "cpp", "x", "accepted", 40, now).Error)
+
+	// Social: 2 solution posts, 2 likes, 2 followers, 1 evaluation.
+	var postID int64
+	require.NoError(t, e.db.Raw(`INSERT INTO problem_solution_posts (problem_id,user_id,title,content_md,created_at,updated_at)
+		VALUES (?,?,?,?,?,?) RETURNING id`, p, e.userID, "t", "c", now, now).Scan(&postID).Error)
+	err := e.db.Exec(`INSERT INTO problem_solution_posts (problem_id,user_id,title,content_md,created_at,updated_at)
+		VALUES (?,?,?,?,?,?)`, p2, e.userID, "t2", "c2", now, now).Error
+	require.NoError(t, err)
+	for _, other := range otherIDs[:2] {
+		require.NoError(t, e.db.Exec(`INSERT INTO problem_solution_post_likes (user_id,post_id,created_at) VALUES (?,?,?)`, other, postID, now).Error)
+		require.NoError(t, e.db.Exec(`INSERT INTO user_follows (follower_id,followee_id,created_at) VALUES (?,?,?)`, other, e.userID, now).Error)
+	}
+	require.NoError(t, e.db.Exec(`INSERT INTO user_evaluations (target_user_id,author_user_id,content,created_at,updated_at) VALUES (?,?,?,?,?)`,
+		e.userID, otherIDs[0], "nice", now, now).Error)
+
+	// Learning: path1 fully completed official, path2 partially active, both purchased/recommended.
+	var path1, path2 int64
+	require.NoError(t, e.db.Raw(`INSERT INTO learning_paths (title,description_md,cover_url,is_official,is_public,is_active,created_by,sort_order,created_at,updated_at)
+		VALUES ('p1','','',true,true,true,?,0,?,?) RETURNING id`, e.userID, now, now).Scan(&path1).Error)
+	require.NoError(t, e.db.Raw(`INSERT INTO learning_paths (title,description_md,cover_url,is_official,is_public,is_active,created_by,sort_order,created_at,updated_at)
+		VALUES ('p2','','',false,true,true,?,0,?,?) RETURNING id`, e.userID, now, now).Scan(&path2).Error)
+	var n1, n2, n3 int64
+	require.NoError(t, e.db.Raw(`INSERT INTO learning_path_nodes (path_id,parent_id,title,description_md,problem_ids_json,sort_order,required_count,created_at,updated_at)
+		VALUES (?,NULL,'n1','','[]',0,1,?,?) RETURNING id`, path1, now, now).Scan(&n1).Error)
+	require.NoError(t, e.db.Raw(`INSERT INTO learning_path_nodes (path_id,parent_id,title,description_md,problem_ids_json,sort_order,required_count,created_at,updated_at)
+		VALUES (?,NULL,'n2','','[]',1,1,?,?) RETURNING id`, path1, now, now).Scan(&n2).Error)
+	require.NoError(t, e.db.Raw(`INSERT INTO learning_path_nodes (path_id,parent_id,title,description_md,problem_ids_json,sort_order,required_count,created_at,updated_at)
+		VALUES (?,NULL,'n3','','[]',0,1,?,?) RETURNING id`, path2, now, now).Scan(&n3).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO user_learning_progress (user_id,path_id,node_id,status,solved_count,completed_at,updated_at) VALUES
+		(?,?,?, 'completed',1,?,?),(?,?,?, 'completed',1,?,?),(?,?,?, 'active',0,NULL,?)`,
+		e.userID, path1, n1, now, now, e.userID, path1, n2, now, now, e.userID, path2, n3, now).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO learning_path_purchases (user_id,path_id,price_paid,created_at) VALUES (?,?,?,?)`, e.userID, path2, 10, now).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO learning_path_recommendations (user_id,path_id,created_at) VALUES (?,?,?)`, e.userID, path1, now).Error)
+
+	// Certificates: 2 approved, 2 types.
+	var ct1, ct2 int64
+	require.NoError(t, e.db.Raw(`INSERT INTO certificate_types (name,description,is_active,sort_order,created_at,updated_at) VALUES ('t1','',true,0,?,?) RETURNING id`, now, now).Scan(&ct1).Error)
+	require.NoError(t, e.db.Raw(`INSERT INTO certificate_types (name,description,is_active,sort_order,created_at,updated_at) VALUES ('t2','',true,1,?,?) RETURNING id`, now, now).Scan(&ct2).Error)
+	for _, ct := range []int64{ct1, ct2} {
+		require.NoError(t, e.db.Exec(`INSERT INTO certificates (user_id,certificate_type_id,certificate_type_name,level,image_key,image_content_type,status,submitted_at,created_at,updated_at)
+			VALUES (?,?,?,?,?,?, 'approved',?,?,?)`, e.userID, ct, "t", "A", "k", "image/png", now, now, now).Error)
+	}
+
+	// Agent and economy/companion.
+	require.NoError(t, e.db.Exec(`INSERT INTO agents (user_id,name,model_name,model_intro,status,rating,passed_count,attempted_count,avg_solve_time_ms,created_at,updated_at)
+		VALUES (?,?,?,?, 'active',1700,12,20,1000,?,?)`, e.userID, "agent", "m", "", now, now).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO coin_transactions (user_id,amount,type,reason,ref_type,ref_id,note,created_at) VALUES
+		(?,120,'earn','test','',0,'',?),(?,-50,'spend','test','',0,'',?)`, e.userID, now, e.userID, now).Error)
+	var badgeID int64
+	require.NoError(t, e.db.Raw(`INSERT INTO badges (name,description,image_url,price_coins,category,is_limited,stock,sort_order,is_active,created_at,updated_at)
+		VALUES ('b','','',0,'其他',false,0,0,true,?,?) RETURNING id`, now, now).Scan(&badgeID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO user_badges (user_id,badge_id,is_equipped,purchased_at) VALUES (?,?,false,?)`, e.userID, badgeID, now).Error)
+	var titleID int64
+	require.NoError(t, e.db.Raw(`INSERT INTO titles (name,color,unlock_condition_type,unlock_condition_json,price_coins,sort_order,is_active,created_at,updated_at)
+		VALUES ('t','#ffffff','rating','{}',0,0,true,?,?) RETURNING id`, now, now).Scan(&titleID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO user_titles (user_id,title_id,is_equipped,unlocked_at,purchased_at) VALUES (?,?,?,?,?)`, e.userID, titleID, true, now, now).Error)
+	var taskID int64
+	require.NoError(t, e.db.Raw(`INSERT INTO tasks (title,description_md,problem_ids_json,reward_coins,start_time,end_time,is_active,created_by,created_at,updated_at)
+		VALUES ('task','','[]',0,?,?,true,?,?,?) RETURNING id`, now.Add(-time.Hour), now.Add(time.Hour), e.userID, now, now).Scan(&taskID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO user_task_records (user_id,task_id,status,claimed_at,completed_at) VALUES (?,?, 'completed',?,?)`, e.userID, taskID, now, now).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO companion_states (user_id,bond,level,daily_gain,daily_date,activity_level,dock_enabled,public_profile,equipped_skin,unlocked_skins_json,last_pet_date,created_at,updated_at,personality_prompt,ai_dialogue_enabled,ai_daily_count,ai_daily_date)
+		VALUES (?,600,3,0,'', 'normal',true,false,'','[]','',?,?, '',true,0,'')`, e.userID, now, now).Error)
+
+	// Agent submission must not affect human code/speed/AC metrics.
+	agentID := int64(1)
+	e.addSubmission(t, e.userID, p, "go", "accepted", now, 1, 1, 1, &agentID)
+
+	stats, err := g.BuildUserStatsForTest(e.svc, context.Background(), e.userID)
+	require.NoError(t, err)
+
+	assert.EqualValues(t, 3, stats.ContestParticipations)
+	assert.EqualValues(t, 2, stats.ContestFinished)
+	assert.EqualValues(t, 2, stats.ContestModeParticipations["icpc"])
+	assert.EqualValues(t, 1, stats.ContestModeParticipations["oi"])
+	assert.EqualValues(t, 1, stats.ContestBestRank)
+	assert.EqualValues(t, 1, stats.ContestRank1Count)
+	assert.EqualValues(t, 2, stats.ContestRank3Count)
+	assert.EqualValues(t, 1, stats.ContestMaxAC)
+	assert.EqualValues(t, 1, stats.OIPartialScoreCount)
+	assert.EqualValues(t, 1, stats.ContestFullScoreCount)
+	assert.EqualValues(t, 1590, stats.RatingCurrent)
+	assert.EqualValues(t, 1600, stats.RatingPeak)
+	assert.EqualValues(t, 80, stats.RatingMaxGain)
+	assert.EqualValues(t, 3, stats.RatedContests)
+	assert.EqualValues(t, 2, stats.ProblemsCreated)
+	assert.EqualValues(t, 1, stats.PublicProblemsCreated)
+	assert.EqualValues(t, 10, stats.ProblemMaxSubmissions)
+	assert.EqualValues(t, 3, stats.ProblemMaxSolvers)
+	assert.EqualValues(t, 3, stats.ContestsCreated)
+	assert.EqualValues(t, 1, stats.ContestMaxParticipants)
+	assert.EqualValues(t, 2, stats.SolutionPosts)
+	assert.EqualValues(t, 2, stats.SolutionLikesReceived)
+	assert.EqualValues(t, 2, stats.Followers)
+	assert.EqualValues(t, 1, stats.EvaluationsWritten)
+	assert.EqualValues(t, 2, stats.LearningStarted)
+	assert.EqualValues(t, 2, stats.LearningNodesCompleted)
+	assert.EqualValues(t, 1, stats.LearningPathsCompleted)
+	assert.EqualValues(t, 1, stats.LearningOfficialCompleted)
+	assert.EqualValues(t, 1, stats.LearningPurchased)
+	assert.EqualValues(t, 1, stats.LearningRecommendations)
+	assert.EqualValues(t, 2, stats.CertificatesApproved)
+	assert.EqualValues(t, 2, stats.CertificateTypes)
+	assert.EqualValues(t, 1, stats.AgentCreated)
+	assert.EqualValues(t, 12, stats.AgentPassed)
+	assert.EqualValues(t, 20, stats.AgentAttempted)
+	assert.EqualValues(t, 1700, stats.AgentRating)
+	assert.EqualValues(t, 120, stats.CoinsEarned)
+	assert.EqualValues(t, 50, stats.CoinsSpent)
+	assert.EqualValues(t, 200, stats.CoinBalance)
+	assert.EqualValues(t, 1, stats.BadgesOwned)
+	assert.EqualValues(t, 1, stats.TitlesOwned)
+	assert.EqualValues(t, 1, stats.TitlesEquipped)
+	assert.EqualValues(t, 1, stats.TasksCompleted)
+	assert.EqualValues(t, 600, stats.CompanionBond)
+
+	// Human metrics must ignore the Agent's 1-byte / 1ms / 1KB submission.
+	assert.EqualValues(t, 0, stats.MaxCodeLength)
+	assert.EqualValues(t, 0, stats.AcceptedLanguages)
+	_, ok := stats.Value(g.MetricContestBestRank, "")
+	assert.True(t, ok)
+	assert.EqualValues(t, 1, mustValue(t, stats, g.MetricContestBestRank, ""))
+	assert.EqualValues(t, 3, mustValue(t, stats, g.MetricProblemMaxSolvers, ""))
+}

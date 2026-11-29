@@ -41,7 +41,60 @@ type UserStats struct {
 	SlowestACms       int64
 	MaxACMemoryKB     int64
 
-	hasAC bool
+	ContestParticipations     int64
+	ContestFinished           int64
+	ContestModeParticipations map[string]int64
+	ContestBestRank           int64
+	ContestRank1Count         int64
+	ContestRank3Count         int64
+	ContestMaxAC              int64
+	OIPartialScoreCount       int64
+	ContestFullScoreCount     int64
+
+	RatingCurrent int64
+	RatingPeak    int64
+	RatingMaxGain int64
+	RatedContests int64
+
+	ProblemsCreated        int64
+	PublicProblemsCreated  int64
+	ProblemMaxSubmissions  int64
+	ProblemMaxSolvers      int64
+	ContestsCreated        int64
+	ContestMaxParticipants int64
+
+	SolutionPosts         int64
+	SolutionLikesReceived int64
+	Followers             int64
+	EvaluationsWritten    int64
+
+	LearningStarted           int64
+	LearningNodesCompleted    int64
+	LearningPathsCompleted    int64
+	LearningOfficialCompleted int64
+	LearningPurchased         int64
+	LearningRecommendations   int64
+
+	CertificatesApproved int64
+	CertificateTypes     int64
+
+	AgentCreated   int64
+	AgentPassed    int64
+	AgentAttempted int64
+	AgentRating    int64
+
+	CoinsEarned    int64
+	CoinsSpent     int64
+	CoinBalance    int64
+	BadgesOwned    int64
+	TitlesOwned    int64
+	TitlesEquipped int64
+	TasksCompleted int64
+	CompanionBond  int64
+
+	hasAC           bool
+	hasRatedContest bool
+	hasAgent        bool
 }
 
 type rawSubmission struct {
@@ -122,8 +175,208 @@ func (s *Service) buildUserStats(ctx context.Context, userID int64) (*UserStats,
 		return nil, err
 	}
 	stats.consumeSolvedProblems(solved)
-
+	if err := s.loadActivityStats(ctx, userID, stats); err != nil {
+		return nil, err
+	}
 	return stats, nil
+}
+
+func (s *Service) loadActivityStats(ctx context.Context, userID int64, stats *UserStats) error {
+	db := s.repo.db.WithContext(ctx)
+	stats.ContestModeParticipations = map[string]int64{}
+
+	var contest struct {
+		Participations, Finished, ICPC, OI int64
+	}
+	if err := db.Raw(`
+		SELECT COUNT(*) AS participations,
+		       COUNT(*) FILTER (WHERE c.end_time < now()) AS finished,
+		       COUNT(*) FILTER (WHERE c.mode = 'icpc') AS icpc,
+		       COUNT(*) FILTER (WHERE c.mode = 'oi') AS oi
+		FROM contest_participants cp JOIN contests c ON c.id = cp.contest_id
+		WHERE cp.user_id = ?`, userID).Scan(&contest).Error; err != nil {
+		return err
+	}
+	stats.ContestParticipations = contest.Participations
+	stats.ContestFinished = contest.Finished
+	stats.ContestModeParticipations["icpc"] = contest.ICPC
+	stats.ContestModeParticipations["oi"] = contest.OI
+
+	var rating struct {
+		Current, Peak, MaxGain, Rated, BestRank, Rank1, Rank3 int64
+	}
+	if err := db.Raw(`
+		SELECT u.rating AS current,
+		       GREATEST(u.rating, COALESCE(MAX(rh.rating_after), 0)) AS peak,
+		       COALESCE(MAX(rh.rating_after - rh.rating_before), 0) AS max_gain,
+		       COUNT(*) FILTER (WHERE rh.kind = 'contest') AS rated,
+		       COALESCE(MIN(rh.rank) FILTER (WHERE rh.kind = 'contest' AND rh.rank > 0), 0) AS best_rank,
+		       COUNT(*) FILTER (WHERE rh.kind = 'contest' AND rh.rank = 1) AS rank1,
+		       COUNT(*) FILTER (WHERE rh.kind = 'contest' AND rh.rank BETWEEN 1 AND 3) AS rank3
+		FROM users u LEFT JOIN rating_history rh ON rh.user_id = u.id
+		WHERE u.id = ? GROUP BY u.id, u.rating`, userID).Scan(&rating).Error; err != nil {
+		return err
+	}
+	stats.RatingCurrent = rating.Current
+	stats.RatingPeak = rating.Peak
+	stats.RatingMaxGain = rating.MaxGain
+	stats.RatedContests = rating.Rated
+	stats.ContestBestRank = rating.BestRank
+	stats.ContestRank1Count = rating.Rank1
+	stats.ContestRank3Count = rating.Rank3
+	stats.hasRatedContest = rating.Rated > 0 && rating.BestRank > 0
+
+	var maxAC int64
+	if err := db.Raw(`
+		SELECT COALESCE(MAX(ac), 0) FROM (
+			SELECT COUNT(DISTINCT problem_id) FILTER (WHERE status = 'accepted') AS ac
+			FROM submissions
+			WHERE user_id = ? AND contest_id IS NOT NULL AND agent_id IS NULL
+			GROUP BY contest_id
+		) t`, userID).Scan(&maxAC).Error; err != nil {
+		return err
+	}
+	stats.ContestMaxAC = maxAC
+
+	var oi struct{ Partial, Full int64 }
+	if err := db.Raw(`
+		SELECT COUNT(*) FILTER (WHERE score > 0 AND score < max_score) AS partial,
+		       COUNT(*) FILTER (WHERE score > 0 AND score >= max_score) AS full
+		FROM (
+			SELECT DISTINCT s.contest_id, s.problem_id, s.score, cp.score AS max_score
+			FROM submissions s
+			JOIN contests c ON c.id = s.contest_id AND c.mode = 'oi'
+			JOIN contest_problems cp ON cp.contest_id = s.contest_id AND cp.problem_id = s.problem_id
+			WHERE s.user_id = ? AND s.agent_id IS NULL
+		) t`, userID).Scan(&oi).Error; err != nil {
+		return err
+	}
+	stats.OIPartialScoreCount = oi.Partial
+	stats.ContestFullScoreCount = oi.Full
+
+	var problemAuthor struct{ Created, Public, MaxSubmissions int64 }
+	if err := db.Raw(`
+		SELECT COUNT(*) AS created, COUNT(*) FILTER (WHERE is_public) AS public,
+		       COALESCE(MAX(submit_count), 0) AS max_submissions
+		FROM problems WHERE created_by = ?`, userID).Scan(&problemAuthor).Error; err != nil {
+		return err
+	}
+	var maxSolvers int64
+	if err := db.Raw(`
+		SELECT COALESCE(MAX(cnt), 0) FROM (
+			SELECT p.id, COUNT(DISTINCT s.user_id) AS cnt
+			FROM problems p
+			LEFT JOIN submissions s ON s.problem_id = p.id AND s.status = 'accepted' AND s.agent_id IS NULL
+			WHERE p.created_by = ?
+			GROUP BY p.id
+		) t`, userID).Scan(&maxSolvers).Error; err != nil {
+		return err
+	}
+	var contestAuthor struct{ Created, MaxParticipants int64 }
+	if err := db.Raw(`
+		SELECT COUNT(*) AS created, COALESCE(MAX(pc), 0) AS max_participants
+		FROM contests c
+		LEFT JOIN (SELECT contest_id, COUNT(*) AS pc FROM contest_participants GROUP BY contest_id) x
+		  ON x.contest_id = c.id
+		WHERE c.created_by = ?`, userID).Scan(&contestAuthor).Error; err != nil {
+		return err
+	}
+	stats.ProblemsCreated = problemAuthor.Created
+	stats.PublicProblemsCreated = problemAuthor.Public
+	stats.ProblemMaxSubmissions = problemAuthor.MaxSubmissions
+	stats.ProblemMaxSolvers = maxSolvers
+	stats.ContestsCreated = contestAuthor.Created
+	stats.ContestMaxParticipants = contestAuthor.MaxParticipants
+
+	var social struct{ Posts, Likes, Followers, Evaluations int64 }
+	if err := db.Raw(`
+		SELECT
+			(SELECT COUNT(*) FROM problem_solution_posts WHERE user_id = ? AND deleted_at IS NULL) AS posts,
+			(SELECT COUNT(*) FROM problem_solution_post_likes l JOIN problem_solution_posts p ON p.id = l.post_id
+			  WHERE p.user_id = ? AND p.deleted_at IS NULL) AS likes,
+			(SELECT COUNT(*) FROM user_follows WHERE followee_id = ?) AS followers,
+			(SELECT COUNT(*) FROM user_evaluations WHERE author_user_id = ?) AS evaluations`,
+		userID, userID, userID, userID).Scan(&social).Error; err != nil {
+		return err
+	}
+	stats.SolutionPosts = social.Posts
+	stats.SolutionLikesReceived = social.Likes
+	stats.Followers = social.Followers
+	stats.EvaluationsWritten = social.Evaluations
+
+	var learning struct{ Started, Nodes, Paths, Official, Purchased, Recommendations int64 }
+	if err := db.Raw(`
+		SELECT
+			(SELECT COUNT(DISTINCT path_id) FROM user_learning_progress
+			  WHERE user_id = ? AND (solved_count > 0 OR status = 'completed')) AS started,
+			(SELECT COUNT(*) FROM user_learning_progress WHERE user_id = ? AND status = 'completed') AS nodes,
+			(SELECT COUNT(*) FROM (
+				SELECT p.id FROM learning_paths p JOIN learning_path_nodes n ON n.path_id = p.id
+				LEFT JOIN user_learning_progress up ON up.node_id = n.id AND up.user_id = ?
+				GROUP BY p.id HAVING COUNT(n.id) > 0
+				  AND COUNT(up.id) FILTER (WHERE up.status = 'completed') = COUNT(n.id)
+			) x) AS paths,
+			(SELECT COUNT(*) FROM (
+				SELECT p.id FROM learning_paths p JOIN learning_path_nodes n ON n.path_id = p.id
+				LEFT JOIN user_learning_progress up ON up.node_id = n.id AND up.user_id = ?
+				WHERE p.is_official GROUP BY p.id HAVING COUNT(n.id) > 0
+				  AND COUNT(up.id) FILTER (WHERE up.status = 'completed') = COUNT(n.id)
+			) x) AS official,
+			(SELECT COUNT(*) FROM learning_path_purchases WHERE user_id = ?) AS purchased,
+			(SELECT COUNT(*) FROM learning_path_recommendations WHERE user_id = ?) AS recommendations`,
+		userID, userID, userID, userID, userID, userID).Scan(&learning).Error; err != nil {
+		return err
+	}
+	stats.LearningStarted = learning.Started
+	stats.LearningNodesCompleted = learning.Nodes
+	stats.LearningPathsCompleted = learning.Paths
+	stats.LearningOfficialCompleted = learning.Official
+	stats.LearningPurchased = learning.Purchased
+	stats.LearningRecommendations = learning.Recommendations
+
+	var cert struct{ Approved, Types int64 }
+	if err := db.Raw(`SELECT COUNT(*), COUNT(DISTINCT certificate_type_id) FROM certificates WHERE user_id = ? AND status = 'approved'`, userID).Scan(&cert).Error; err != nil {
+		return err
+	}
+	stats.CertificatesApproved = cert.Approved
+	stats.CertificateTypes = cert.Types
+
+	var agent struct{ Created, Passed, Attempted, Rating int64 }
+	if err := db.Raw(`SELECT COUNT(*), COALESCE(MAX(passed_count),0), COALESCE(MAX(attempted_count),0), COALESCE(MAX(rating),0) FROM agents WHERE user_id = ?`, userID).Scan(&agent).Error; err != nil {
+		return err
+	}
+	stats.AgentCreated = agent.Created
+	stats.AgentPassed = agent.Passed
+	stats.AgentAttempted = agent.Attempted
+	stats.AgentRating = agent.Rating
+	stats.hasAgent = agent.Created > 0
+
+	var economy struct {
+		Earned, Spent, Balance, Badges, TitlesOwned, TitlesEquipped, Tasks, Bond int64
+	}
+	if err := db.Raw(`
+		SELECT
+			COALESCE((SELECT SUM(amount) FROM coin_transactions WHERE user_id = ? AND type = 'earn' AND amount > 0), 0) AS earned,
+			COALESCE((SELECT -SUM(amount) FROM coin_transactions WHERE user_id = ? AND type = 'spend' AND amount < 0), 0) AS spent,
+			u.coins AS balance,
+			(SELECT COUNT(*) FROM user_badges WHERE user_id = ?) AS badges,
+			(SELECT COUNT(*) FROM user_titles WHERE user_id = ? AND purchased_at IS NOT NULL) AS titles_owned,
+			(SELECT COUNT(*) FROM user_titles WHERE user_id = ? AND is_equipped) AS titles_equipped,
+			(SELECT COUNT(*) FROM user_task_records WHERE user_id = ? AND status = 'completed') AS tasks,
+			COALESCE((SELECT bond FROM companion_states WHERE user_id = ?), 0) AS bond
+		FROM users u WHERE u.id = ?`,
+		userID, userID, userID, userID, userID, userID, userID, userID).Scan(&economy).Error; err != nil {
+		return err
+	}
+	stats.CoinsEarned = economy.Earned
+	stats.CoinsSpent = economy.Spent
+	stats.CoinBalance = economy.Balance
+	stats.BadgesOwned = economy.Badges
+	stats.TitlesOwned = economy.TitlesOwned
+	stats.TitlesEquipped = economy.TitlesEquipped
+	stats.TasksCompleted = economy.Tasks
+	stats.CompanionBond = economy.Bond
+	return nil
 }
 
 func maxLoginStreak(dates []time.Time) int64 {
@@ -328,6 +581,92 @@ func (s *UserStats) Value(m Metric, param string) (int64, bool) {
 		return s.SlowestACms, s.hasAC
 	case MetricMaxAcMemoryKb:
 		return s.MaxACMemoryKB, s.hasAC
+	case MetricContestParticipations:
+		return s.ContestParticipations, true
+	case MetricContestFinished:
+		return s.ContestFinished, true
+	case MetricContestModeParticipations:
+		return s.ContestModeParticipations[param], true
+	case MetricContestBestRank:
+		return s.ContestBestRank, s.hasRatedContest
+	case MetricContestRank1Count:
+		return s.ContestRank1Count, true
+	case MetricContestRank3Count:
+		return s.ContestRank3Count, true
+	case MetricContestMaxAc:
+		return s.ContestMaxAC, true
+	case MetricOiPartialScoreCount:
+		return s.OIPartialScoreCount, true
+	case MetricContestFullScoreCount:
+		return s.ContestFullScoreCount, true
+	case MetricRatingCurrent:
+		return s.RatingCurrent, true
+	case MetricRatingPeak:
+		return s.RatingPeak, true
+	case MetricRatingMaxGain:
+		return s.RatingMaxGain, true
+	case MetricRatedContests:
+		return s.RatedContests, true
+	case MetricProblemsCreated:
+		return s.ProblemsCreated, true
+	case MetricPublicProblemsCreated:
+		return s.PublicProblemsCreated, true
+	case MetricProblemMaxSubmissions:
+		return s.ProblemMaxSubmissions, true
+	case MetricProblemMaxSolvers:
+		return s.ProblemMaxSolvers, true
+	case MetricContestsCreated:
+		return s.ContestsCreated, true
+	case MetricContestMaxParticipants:
+		return s.ContestMaxParticipants, true
+	case MetricSolutionPosts:
+		return s.SolutionPosts, true
+	case MetricSolutionLikesReceived:
+		return s.SolutionLikesReceived, true
+	case MetricFollowers:
+		return s.Followers, true
+	case MetricEvaluationsWritten:
+		return s.EvaluationsWritten, true
+	case MetricLearningStarted:
+		return s.LearningStarted, true
+	case MetricLearningNodesCompleted:
+		return s.LearningNodesCompleted, true
+	case MetricLearningPathsCompleted:
+		return s.LearningPathsCompleted, true
+	case MetricLearningOfficialCompleted:
+		return s.LearningOfficialCompleted, true
+	case MetricLearningPurchased:
+		return s.LearningPurchased, true
+	case MetricLearningRecommendations:
+		return s.LearningRecommendations, true
+	case MetricCertificatesApproved:
+		return s.CertificatesApproved, true
+	case MetricCertificateTypes:
+		return s.CertificateTypes, true
+	case MetricAgentCreated:
+		return s.AgentCreated, true
+	case MetricAgentPassed:
+		return s.AgentPassed, true
+	case MetricAgentAttempted:
+		return s.AgentAttempted, true
+	case MetricAgentRating:
+		return s.AgentRating, s.hasAgent
+	case MetricCoinsEarned:
+		return s.CoinsEarned, true
+	case MetricCoinsSpent:
+		return s.CoinsSpent, true
+	case MetricCoinBalance:
+		return s.CoinBalance, true
+	case MetricBadgesOwned:
+		return s.BadgesOwned, true
+	case MetricTitlesOwned:
+		return s.TitlesOwned, true
+	case MetricTitlesEquipped:
+		return s.TitlesEquipped, true
+	case MetricTasksCompleted:
+		return s.TasksCompleted, true
+	case MetricCompanionBond:
+		return s.CompanionBond, true
 	default:
 		return 0, false
 	}
