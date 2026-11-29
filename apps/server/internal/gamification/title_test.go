@@ -122,7 +122,7 @@ func TestTitleUnlockConditions(t *testing.T) {
 	))
 	achTitle := e.createTitle(t, titleInput(
 		"首次 AC 称号", "#059669",
-		gamification.TitleUnlockAchievement, gamification.TitleUnlockConfig{AchievementCode: "first-ac"}, 0,
+		gamification.TitleUnlockAchievement, gamification.TitleUnlockConfig{AchievementCode: "solve.first"}, 0,
 	))
 
 	require.NoError(t, e.svc.EvaluateUser(ctx, e.user.ID))
@@ -144,7 +144,7 @@ func TestTitleUnlockConditions(t *testing.T) {
 	assert.EqualValues(t, 0, acItem.Progress.Current)
 	assert.EqualValues(t, 1, acItem.Progress.Target)
 	achItem := findTitleItem(t, items, achTitle.ID)
-	assert.Equal(t, "first-ac", achItem.Progress.AchievementCode)
+	assert.Equal(t, "solve.first", achItem.Progress.AchievementCode)
 	assert.EqualValues(t, 0, achItem.Progress.Current)
 	assert.EqualValues(t, 1, achItem.Progress.Target)
 
@@ -169,11 +169,6 @@ func TestTitleUnlockConditions(t *testing.T) {
 	require.NoError(t, e.db.Model(&user.User{}).Where("id = ?", e.user.ID).
 		Update("rating", 1600).Error)
 	e.addAcceptedProblem(t, "title-rating-problem")
-	_, err = e.svc.CreateAchievement(ctx, adminViewer(e.admin.ID), achievementInput(
-		"first-ac", "首次 AC",
-		gamification.ConditionACCount, gamification.ConditionConfig{Threshold: 1}, 0,
-	))
-	require.NoError(t, err)
 
 	require.NoError(t, e.svc.EvaluateUser(ctx, e.user.ID))
 	items, err = e.svc.ListTitles(ctx, gamification.Viewer{UserID: e.user.ID}, false)
@@ -195,7 +190,7 @@ func TestTitleUnlockConditions(t *testing.T) {
 
 	achItem = findTitleItem(t, items, achTitle.ID)
 	assert.True(t, achItem.Unlocked)
-	assert.Equal(t, "first-ac", achItem.Progress.AchievementCode)
+	assert.Equal(t, "solve.first", achItem.Progress.AchievementCode)
 	assert.EqualValues(t, 1, achItem.Progress.Current)
 	assert.True(t, achItem.Progress.Done)
 

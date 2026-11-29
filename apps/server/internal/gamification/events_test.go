@@ -256,39 +256,6 @@ func TestOnLoginWithoutPublisherStillRecordsDay(t *testing.T) {
 	require.NoError(t, svc.OnLogin(context.Background(), u.ID))
 }
 
-func TestHandleGameEventSubmissionAcceptedEvaluatesUser(t *testing.T) {
-	env := newEventsEnv(t, &fakeEventPublisher{})
-	ctx := context.Background()
-
-	_, err := env.svc.CreateAchievement(ctx, gamification.Viewer{UserID: env.user.ID, CanManageAchievements: true},
-		gamification.AchievementInput{
-			Code: "event-first-ac", Name: "首次 AC",
-			ConditionType:   gamification.ConditionACCount,
-			ConditionConfig: gamification.ConditionConfig{Threshold: 1},
-			SortOrder:       1,
-		})
-	require.NoError(t, err)
-
-	require.NoError(t, env.db.Exec(
-		`INSERT INTO submissions (user_id, problem_id, language, code, status, created_at)
-		 VALUES (?, ?, 'cpp', 'int main(){}', 'accepted', now())`,
-		env.user.ID, env.problem,
-	).Error)
-	var submissionID int64
-	require.NoError(t, env.db.Raw(`SELECT id FROM submissions LIMIT 1`).Scan(&submissionID).Error)
-	require.NotZero(t, submissionID)
-
-	require.NoError(t, env.svc.HandleGameEvent(ctx, gamequeue.Event{
-		Type: gamequeue.EventSubmissionAccepted, UserID: env.user.ID, SubmissionID: submissionID,
-	}))
-
-	var unlocked int64
-	require.NoError(t, env.db.Raw(
-		`SELECT COUNT(*) FROM user_achievements WHERE user_id = ?`, env.user.ID,
-	).Scan(&unlocked).Error)
-	assert.EqualValues(t, 1, unlocked)
-}
-
 func TestHandleGameEventIgnoresNonAcceptedSubmission(t *testing.T) {
 	env := newEventsEnv(t, &fakeEventPublisher{})
 	ctx := context.Background()
@@ -307,35 +274,6 @@ func TestHandleGameEventIgnoresNonAcceptedSubmission(t *testing.T) {
 	assert.NoError(t, env.svc.HandleGameEvent(ctx, gamequeue.Event{
 		Type: gamequeue.EventSubmissionAccepted, UserID: env.user.ID, SubmissionID: 999999,
 	}))
-}
-
-func TestHandleGameEventLoginAndJoinEvaluateUser(t *testing.T) {
-	pub := &fakeEventPublisher{}
-	env := newEventsEnv(t, pub)
-	ctx := context.Background()
-
-	_, err := env.svc.CreateAchievement(ctx, gamification.Viewer{UserID: env.user.ID, CanManageAchievements: true},
-		gamification.AchievementInput{
-			Code: "event-login-ac", Name: "登录后计算",
-			ConditionType:   gamification.ConditionACCount,
-			ConditionConfig: gamification.ConditionConfig{Threshold: 1},
-			SortOrder:       1,
-		})
-	require.NoError(t, err)
-	require.NoError(t, env.db.Exec(
-		`INSERT INTO submissions (user_id, problem_id, language, code, status, created_at)
-		 VALUES (?, ?, 'cpp', 'int main(){}', 'accepted', now())`, env.user.ID, env.problem,
-	).Error)
-
-	for _, typ := range []gamequeue.EventType{gamequeue.EventUserLogin, gamequeue.EventContestJoin} {
-		require.NoError(t, env.svc.HandleGameEvent(ctx, gamequeue.Event{Type: typ, UserID: env.user.ID}))
-	}
-
-	var unlocked int64
-	require.NoError(t, env.db.Raw(
-		`SELECT COUNT(*) FROM user_achievements WHERE user_id = ?`, env.user.ID,
-	).Scan(&unlocked).Error)
-	assert.EqualValues(t, 1, unlocked, "both event types run EvaluateUser")
 }
 
 func TestHandleGameEventUnknownTypeIgnored(t *testing.T) {

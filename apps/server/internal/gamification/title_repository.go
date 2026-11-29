@@ -122,13 +122,11 @@ func (r *Repository) UserRating(ctx context.Context, userID int64) (int64, error
 }
 
 // UserHasAchievementCode 判断用户已解锁的成就中是否存在指定 code。
-// 已下线的成就仍保留记录，因此同样参与判定。
 func (r *Repository) UserHasAchievementCode(ctx context.Context, userID int64, code string) (bool, error) {
 	var count int64
 	err := r.db.WithContext(ctx).
-		Table("user_achievements AS ua").
-		Joins("JOIN achievements AS a ON a.id = ua.achievement_id").
-		Where("ua.user_id = ? AND a.code = ?", userID, code).
+		Model(&UserAchievement{}).
+		Where("user_id = ? AND achievement_code = ?", userID, code).
 		Count(&count).Error
 	return count > 0, err
 }
