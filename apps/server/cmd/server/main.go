@@ -357,6 +357,7 @@ func run() error {
 	go backupSvc.RunScheduler(workCtx, 30*time.Second)
 	go jobsSvc.RunScheduler(workCtx, 30*time.Second)
 	go runSimilaritySweeper(workCtx, similarityRepo)
+	go gameSvc.RunAchievementBackfill(workCtx)
 	go agentSvc.RunSettler(workCtx, 30*time.Second)
 	go agentSvc.RunSweeper(workCtx, time.Minute)
 
