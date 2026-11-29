@@ -181,22 +181,6 @@ func (f *fx) legacyOnlyToken(role string) string {
 	return tok
 }
 
-func achievementBody(code, name, conditionType string, cfg map[string]any, reward int64) map[string]any {
-	return map[string]any{
-		"code": code, "name": name, "description": "测试成就", "iconUrl": "",
-		"conditionType": conditionType, "conditionConfig": cfg,
-		"rewardCoins": reward, "sortOrder": 1,
-	}
-}
-
-func cloneBody(in map[string]any) map[string]any {
-	out := make(map[string]any, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
-}
-
 func itemsOf(t *testing.T, resp map[string]any) []any {
 	t.Helper()
 	items, ok := resp["data"].([]any)
@@ -216,6 +200,18 @@ func itemByID(t *testing.T, items []any, id int64) map[string]any {
 	return nil
 }
 
+func itemByCode(t *testing.T, items []any, code string) map[string]any {
+	t.Helper()
+	for _, raw := range items {
+		item := raw.(map[string]any)
+		if item["code"] == code {
+			return item
+		}
+	}
+	t.Fatalf("achievement %s not found", code)
+	return nil
+}
+
 func (f *fx) addAcceptedSubmission(t *testing.T, userID int64, slug string) {
 	t.Helper()
 	p := &problem.Problem{Title: slug, Slug: slug}
@@ -227,114 +223,55 @@ func (f *fx) addAcceptedSubmission(t *testing.T, userID int64, slug string) {
 	).Error)
 }
 
-func TestAchievementPermissionsAndList(t *testing.T) {
+func TestSystemAchievementListAndNoAdminEditing(t *testing.T) {
 	f := newFx(t)
 	userToken := f.token("user")
 	adminToken := f.token("super_admin")
 	userID := f.ids["user"]
 
+	// 游客可读取完整目录，但没有进度。
 	w, resp := f.do(http.MethodGet, "/api/achievements", "", nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Empty(t, itemsOf(t, resp))
+	items := itemsOf(t, resp)
+	require.Len(t, items, 200)
+	first := itemByCode(t, items, "solve.first")
+	assert.Equal(t, false, first["unlocked"])
+	progress := first["progress"].(map[string]any)
+	assert.Equal(t, false, progress["available"])
+	assert.Nil(t, progress["current"])
 
-	firstBody := achievementBody("first-ac", "首次 AC", "ac_count", map[string]any{"threshold": 1}, 50)
-	w, _ = f.do(http.MethodPost, "/api/achievements", userToken, firstBody)
-	assert.Equal(t, http.StatusForbidden, w.Code)
-
-	w, resp = f.do(http.MethodPost, "/api/achievements", adminToken, firstBody)
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	first := resp["data"].(map[string]any)
-	firstID := int64(first["id"].(float64))
-	assert.Equal(t, true, first["isActive"], "isActive 缺省应为 true")
-	assert.EqualValues(t, 50, first["rewardCoins"])
-	cfg := first["conditionConfig"].(map[string]any)
-	assert.EqualValues(t, 1, cfg["threshold"])
-	assert.NotContains(t, cfg, "conditions")
-
-	secondBody := achievementBody("hundred-ac", "百题斩", "ac_count", map[string]any{"threshold": 100}, 0)
-	w, resp = f.do(http.MethodPost, "/api/achievements", adminToken, secondBody)
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	secondID := int64(resp["data"].(map[string]any)["id"].(float64))
+	// 成就写接口已移除，任何角色都返回 404。
+	for _, tok := range []string{"", userToken, adminToken} {
+		w, _ = f.do(http.MethodPost, "/api/achievements", tok, map[string]any{"code": "x"})
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		w, _ = f.do(http.MethodPut, "/api/achievements/1", tok, map[string]any{"code": "x"})
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		w, _ = f.do(http.MethodDelete, "/api/achievements/1", tok, nil)
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	}
 
 	f.addAcceptedSubmission(t, userID, "api-ac-problem")
 
-	// 登录用户读取会补算并解锁第一个成就。
+	// 登录用户读取会补算并解锁 solve.first。
 	w, resp = f.do(http.MethodGet, "/api/achievements", userToken, nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	items := itemsOf(t, resp)
-	require.Len(t, items, 2)
-	firstItem := itemByID(t, items, firstID)
-	assert.Equal(t, true, firstItem["unlocked"])
-	assert.NotNil(t, firstItem["unlockedAt"])
-	assert.Equal(t, float64(1), firstItem["progress"].([]any)[0].(map[string]any)["target"])
-	assert.Equal(t, true, firstItem["progress"].([]any)[0].(map[string]any)["done"])
-
-	w, _ = f.do(http.MethodGet, "/api/achievements?includeInactive=true", userToken, nil)
-	assert.Equal(t, http.StatusForbidden, w.Code)
-
-	w, _ = f.do(http.MethodPut, fmt.Sprintf("/api/achievements/%d", secondID), adminToken,
-		func() map[string]any { b := cloneBody(secondBody); b["isActive"] = false; return b }())
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	w, _ = f.do(http.MethodPut, fmt.Sprintf("/api/achievements/%d", firstID), adminToken,
-		func() map[string]any { b := cloneBody(firstBody); b["isActive"] = false; return b }())
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-
-	// 已解锁的成就下线后仍对本人可见；未解锁且下线的不可见。
-	w, resp = f.do(http.MethodGet, "/api/achievements", userToken, nil)
-	require.Equal(t, http.StatusOK, w.Code)
 	items = itemsOf(t, resp)
-	require.Len(t, items, 1)
-	assert.Equal(t, firstID, int64(items[0].(map[string]any)["id"].(float64)))
-	assert.Equal(t, true, items[0].(map[string]any)["unlocked"])
-	assert.Equal(t, false, items[0].(map[string]any)["isActive"])
-
-	w, resp = f.do(http.MethodGet, "/api/achievements", "", nil)
-	require.Equal(t, http.StatusOK, w.Code)
-	assert.Empty(t, itemsOf(t, resp))
-
-	w, resp = f.do(http.MethodGet, "/api/achievements?includeInactive=true", adminToken, nil)
-	require.Equal(t, http.StatusOK, w.Code)
-	assert.Len(t, itemsOf(t, resp), 2)
-
-	w, resp = f.do(http.MethodGet, "/api/achievements", adminToken, nil)
-	require.Equal(t, http.StatusOK, w.Code)
-	assert.Empty(t, itemsOf(t, resp), "管理员默认列表也只含上架或自己已解锁的成就")
+	require.Len(t, items, 200)
+	first = itemByCode(t, items, "solve.first")
+	assert.Equal(t, true, first["unlocked"])
+	assert.NotNil(t, first["unlockedAt"])
+	assert.EqualValues(t, 2, first["rewardCoins"])
+	progress = first["progress"].(map[string]any)
+	assert.Equal(t, true, progress["available"])
+	assert.EqualValues(t, 1, progress["current"])
+	assert.EqualValues(t, 1, progress["target"])
+	assert.Equal(t, true, progress["done"])
 
 	w, _ = f.do(http.MethodGet, "/api/users/me/achievements", "", nil)
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
 	w, resp = f.do(http.MethodGet, "/api/users/me/achievements", userToken, nil)
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Len(t, itemsOf(t, resp), 1)
-
-	w, resp = f.do(http.MethodPut, fmt.Sprintf("/api/achievements/%d", firstID), adminToken,
-		func() map[string]any { b := cloneBody(firstBody); b["code"] = "renamed-code"; return b }())
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.EqualValues(t, 40001, resp["code"])
-
-	badgeBody := achievementBody("badge-reward", "徽章奖励", "ac_count", map[string]any{"threshold": 1}, 0)
-	badgeBody["rewardBadgeId"] = 999999
-	w, resp = f.do(http.MethodPost, "/api/achievements", adminToken, badgeBody)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.EqualValues(t, 40001, resp["code"])
-	assert.Contains(t, resp["message"], "徽章")
-
-	badgeCreate := map[string]any{
-		"name": "成就回馈徽章", "description": "", "imageUrl": "",
-		"category": "成就", "priceCoins": 0, "isLimited": false, "stock": 0, "sortOrder": 1,
-	}
-	w, resp = f.do(http.MethodPost, "/api/badges", adminToken, badgeCreate)
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	rewardBadgeID := int64(resp["data"].(map[string]any)["id"].(float64))
-
-	badgeBody["rewardBadgeId"] = rewardBadgeID
-	w, resp = f.do(http.MethodPost, "/api/achievements", adminToken, badgeBody)
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.EqualValues(t, rewardBadgeID, resp["data"].(map[string]any)["rewardBadgeId"])
-
-	w, _ = f.do(http.MethodDelete, fmt.Sprintf("/api/achievements/%d", firstID), userToken, nil)
-	assert.Equal(t, http.StatusForbidden, w.Code)
-	w, _ = f.do(http.MethodDelete, fmt.Sprintf("/api/achievements/%d", secondID), adminToken, nil)
-	assert.Equal(t, http.StatusOK, w.Code)
+	require.Len(t, itemsOf(t, resp), 200)
 }
 
 func taskBody(title string, problemIDs []int64, reward int64, start, end time.Time) map[string]any {

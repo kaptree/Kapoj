@@ -5,12 +5,11 @@ import "time"
 // Viewer 是游戏化读取接口的调用者；游客 UserID 为 0。各管理能力字段由
 // 权限解析派生，授权判断必须使用具体字段而非组合字段。
 type Viewer struct {
-	UserID                int64
-	CanManageAchievements bool
-	CanManageTasks        bool
-	CanManageBadges       bool
-	CanManageTitles       bool
-	CanAdjustCoins        bool
+	UserID          int64
+	CanManageTasks  bool
+	CanManageBadges bool
+	CanManageTitles bool
+	CanAdjustCoins  bool
 }
 
 // AchievementProgress 是单个成就的当前进度。

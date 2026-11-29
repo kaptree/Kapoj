@@ -21,10 +21,9 @@ type Options struct {
 }
 
 const (
-	auditTargetAchievement = "gamification_achievement"
-	auditTargetTask        = "gamification_task"
-	auditTargetBadge       = "gamification_badge"
-	auditTargetTitle       = "gamification_title"
+	auditTargetTask  = "gamification_task"
+	auditTargetBadge = "gamification_badge"
+	auditTargetTitle = "gamification_title"
 )
 
 // RegisterRoutes 挂载游戏化公开/登录/管理员接口；路由组需已运行
@@ -58,9 +57,6 @@ func RegisterRoutes(r gin.IRouter, uploads gin.IRouter, s *gamification.Service,
 
 	r.GET("/achievements", load, h.listAchievements)
 	r.GET("/users/me/achievements", middleware.RequireAuth(), h.myAchievements)
-	r.POST("/achievements", manage(string(rbac.PermGamificationAchievementManage), auditTargetAchievement, h.createAchievement)...)
-	r.PUT("/achievements/:id", manage(string(rbac.PermGamificationAchievementManage), auditTargetAchievement, h.updateAchievement)...)
-	r.DELETE("/achievements/:id", manage(string(rbac.PermGamificationAchievementManage), auditTargetAchievement, h.deleteAchievement)...)
 	r.GET("/coins/transactions", middleware.RequireAuth(), h.coinTransactions)
 	r.GET("/tasks", load, h.listTasks)
 	r.POST("/tasks", manage(string(rbac.PermGamificationTaskManage), auditTargetTask, h.createTask)...)
@@ -101,12 +97,11 @@ func viewer(c *gin.Context) gamification.Viewer {
 	access, ok := middleware.CurrentAccess(c)
 	if ok && access != nil {
 		return gamification.Viewer{
-			UserID:                access.UserID,
-			CanManageAchievements: access.Has(string(rbac.PermGamificationAchievementManage)),
-			CanManageTasks:        access.Has(string(rbac.PermGamificationTaskManage)),
-			CanManageBadges:       access.Has(string(rbac.PermGamificationBadgeManage)),
-			CanManageTitles:       access.Has(string(rbac.PermGamificationTitleManage)),
-			CanAdjustCoins:        access.Has(string(rbac.PermUserCoinsAdjust)),
+			UserID:          access.UserID,
+			CanManageTasks:  access.Has(string(rbac.PermGamificationTaskManage)),
+			CanManageBadges: access.Has(string(rbac.PermGamificationBadgeManage)),
+			CanManageTitles: access.Has(string(rbac.PermGamificationTitleManage)),
+			CanAdjustCoins:  access.Has(string(rbac.PermUserCoinsAdjust)),
 		}
 	}
 	if claims, ok := middleware.CurrentClaims(c); ok {
@@ -125,9 +120,7 @@ func pathID(c *gin.Context) (int64, bool) {
 }
 
 func (h *handler) listAchievements(c *gin.Context) {
-	items, err := h.svc.ListAchievements(
-		c.Request.Context(), viewer(c), c.Query("includeInactive") == "true",
-	)
+	items, err := h.svc.ListAchievements(c.Request.Context(), viewer(c))
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -136,54 +129,12 @@ func (h *handler) listAchievements(c *gin.Context) {
 }
 
 func (h *handler) myAchievements(c *gin.Context) {
-	items, err := h.svc.ListAchievements(c.Request.Context(), viewer(c), false)
+	items, err := h.svc.ListAchievements(c.Request.Context(), viewer(c))
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
 	httpx.OK(c, items)
-}
-
-func (h *handler) createAchievement(c *gin.Context) {
-	in, ok := httpx.BindJSON[gamification.AchievementInput](c)
-	if !ok {
-		return
-	}
-	a, err := h.svc.CreateAchievement(c.Request.Context(), viewer(c), in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.Created(c, gamification.AchievementItemFromModel(*a))
-}
-
-func (h *handler) updateAchievement(c *gin.Context) {
-	id, ok := pathID(c)
-	if !ok {
-		return
-	}
-	in, ok := httpx.BindJSON[gamification.AchievementInput](c)
-	if !ok {
-		return
-	}
-	a, err := h.svc.UpdateAchievement(c.Request.Context(), viewer(c), id, in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, gamification.AchievementItemFromModel(*a))
-}
-
-func (h *handler) deleteAchievement(c *gin.Context) {
-	id, ok := pathID(c)
-	if !ok {
-		return
-	}
-	if err := h.svc.DeleteAchievement(c.Request.Context(), viewer(c), id); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, nil)
 }
 
 func (h *handler) coinTransactions(c *gin.Context) {

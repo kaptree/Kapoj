@@ -7389,16 +7389,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 成就列表；游客可访问，登录用户含解锁状态与条件进度
-         * @description 游客只看到上架成就；登录用户读取时会先补算解锁与奖励，并额外看到自己已解锁但已下线的成就。
-         *     includeInactive=true 需要 gamification.achievement.manage 权限，否则返回 40300。
+         * 200 项系统成就目录；游客可访问
+         * @description 成就由代码目录定义，不提供创建、编辑与删除接口。游客看到完整目录但没有进度；
+         *     登录用户读取时会先补算解锁与奖励，并返回每项成就的当前进度。
+         *     compare 为 lte 且无数据时 available=false，current=null。
          */
         get: {
             parameters: {
-                query?: {
-                    /** @description 需要 gamification.achievement.manage 权限；true 时包含已下线成就 */
-                    includeInactive?: boolean;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -7414,119 +7412,11 @@ export interface paths {
                         "application/json": components["schemas"]["AchievementListResponse"];
                     };
                 };
-                401: components["responses"]["Error"];
-                403: components["responses"]["Error"];
             };
         };
         put?: never;
-        /**
-         * 创建成就（gamification.achievement.manage）
-         * @description code 必须唯一且符合格式；条件配置非法或奖励金币为负时返回 40001。rewardBadgeId 非空时徽章必须存在且上架，否则返回 40001。
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["AchievementInput"];
-                };
-            };
-            responses: {
-                /** @description 创建成功 */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AchievementResponse"];
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Error"];
-                403: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/achievements/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * 更新成就（gamification.achievement.manage；整体替换，code 创建后不可修改）
-         * @description code 留空表示保持原值；尝试修改 code 或条件配置非法时返回 40001。rewardBadgeId 为 null 时保持原奖励徽章不变，非空时徽章必须存在且上架。
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["AchievementInput"];
-                };
-            };
-            responses: {
-                /** @description 更新后的成就；不含当前用户的解锁信息与进度 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AchievementResponse"];
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Error"];
-                403: components["responses"]["Error"];
-                404: components["responses"]["Error"];
-            };
-        };
         post?: never;
-        /** 软删除成就（gamification.achievement.manage；保留已解锁记录与金币流水） */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 已下线 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["EmptyResponse"];
-                    };
-                };
-                401: components["responses"]["Error"];
-                403: components["responses"]["Error"];
-                404: components["responses"]["Error"];
-            };
-        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -13080,58 +12970,48 @@ export interface components {
             /** @description 已装备称号；无装备时为 null */
             equippedTitle: components["schemas"]["EquippedTitle"] | null;
         };
+        /** @enum {string} */
+        AchievementCategory: "start" | "solve" | "difficulty" | "language" | "judge" | "contest" | "rating" | "author" | "learning" | "extra";
+        /** @enum {string} */
+        AchievementTier: "bronze" | "silver" | "gold" | "platinum" | "diamond";
         /**
-         * @description 成就条件类型；all_of 组合 2–8 个非 all_of 的子条件，不允许嵌套。
+         * @description gte 表示进度越大越好；lte 表示越小越好。
          * @enum {string}
          */
-        AchievementConditionType: "ac_count" | "contest_count" | "login_streak" | "created_contest" | "all_of";
-        /** @description all_of 中的子条件；type 不能为 all_of。 */
-        AchievementCondition: {
-            /** @description 不能为 all_of，避免嵌套。 */
-            type: components["schemas"]["AchievementConditionType"];
-            /** Format: int64 */
-            threshold: number;
-        };
-        /** @description 单条件提交 threshold；all_of 提交 conditions。响应只返回实际使用的一种字段。 */
-        AchievementConditionConfig: {
+        AchievementCompare: "gte" | "lte";
+        AchievementProgress: {
+            /** @description 进度说明 */
+            label: string;
+            compare: components["schemas"]["AchievementCompare"];
             /**
              * Format: int64
-             * @description 单条件阈值，必须为正整数
+             * @description 当前值；available=false 时为 null
              */
-            threshold?: number;
-            /** @description all_of 的子条件列表 */
-            conditions?: components["schemas"]["AchievementCondition"][];
-        };
-        AchievementConditionProgress: {
-            type: components["schemas"]["AchievementConditionType"];
-            /**
-             * Format: int64
-             * @description 当前值；all_of 会拆成逐项进度
-             */
-            current: number;
+            current: number | null;
             /** Format: int64 */
             target: number;
             done: boolean;
+            /** @description false 表示当前指标无数据，不代表已达成 */
+            available: boolean;
         };
         AchievementItem: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 1–200
+             */
             id: number;
             code: string;
             name: string;
             description: string;
-            iconUrl: string;
-            conditionType: components["schemas"]["AchievementConditionType"];
-            conditionConfig: components["schemas"]["AchievementConditionConfig"];
+            category: components["schemas"]["AchievementCategory"];
+            categoryName: string;
+            tier: components["schemas"]["AchievementTier"];
+            tierName: string;
+            /** @description PrimeIcons 类名 */
+            icon: string;
             /** Format: int64 */
             rewardCoins: number;
-            /**
-             * Format: int64
-             * @description 奖励徽章 id；null 表示未配置。发放时直接写入用户徽章，不占用商城库存
-             */
-            rewardBadgeId: number | null;
             sortOrder: number;
-            /** @description false 表示已下线（软删除） */
-            isActive: boolean;
             /** @description 当前用户是否已解锁；游客恒为 false */
             unlocked: boolean;
             /**
@@ -13139,27 +13019,7 @@ export interface components {
              * @description 未解锁时为 null
              */
             unlockedAt: string | null;
-            progress: components["schemas"]["AchievementConditionProgress"][];
-        };
-        /** @description 创建时 code 必填；更新为整体替换，code 留空表示保持原值且不可修改。 */
-        AchievementInput: {
-            /** @description 创建时必填；创建后不可修改 */
-            code?: string;
-            name: string;
-            description?: string;
-            iconUrl?: string;
-            conditionType: components["schemas"]["AchievementConditionType"];
-            conditionConfig: components["schemas"]["AchievementConditionConfig"];
-            /** Format: int64 */
-            rewardCoins?: number;
-            /**
-             * Format: int64
-             * @description 奖励徽章 id；徽章必须存在且上架，否则返回 40001。奖励发放不占用商城库存；更新时 null 表示保持原值
-             */
-            rewardBadgeId?: number | null;
-            sortOrder?: number;
-            /** @description 创建时缺省为 true；更新时缺省保持原值 */
-            isActive?: boolean;
+            progress: components["schemas"]["AchievementProgress"];
         };
         /**
          * @description 任务对当前用户的展示状态：upcoming 未开始、active 可领取、claimed 已领取进行中、
@@ -13226,9 +13086,6 @@ export interface components {
         };
         AchievementListResponse: components["schemas"]["Envelope"] & {
             data: components["schemas"]["AchievementItem"][];
-        };
-        AchievementResponse: components["schemas"]["Envelope"] & {
-            data: components["schemas"]["AchievementItem"];
         };
         TaskListResponse: components["schemas"]["Envelope"] & {
             data: components["schemas"]["TaskItem"][];

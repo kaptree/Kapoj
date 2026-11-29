@@ -80,8 +80,8 @@ func (s *Service) recordAchievementBond(ctx context.Context, userID, achievement
 }
 
 // ListAchievements 返回 200 项系统成就。登录用户先补算并携带进度；游客返回
-// 未解锁、不可用进度。includeInactive 参数保留给旧调用方，但系统成就没有上下线。
-func (s *Service) ListAchievements(ctx context.Context, v Viewer, _ bool) ([]AchievementItem, error) {
+// 未解锁、不可用进度。系统成就没有上下线，因此不再接受 includeInactive。
+func (s *Service) ListAchievements(ctx context.Context, v Viewer) ([]AchievementItem, error) {
 	var stats *UserStats
 	if v.UserID > 0 {
 		next, err := s.evaluateUser(ctx, v.UserID)
