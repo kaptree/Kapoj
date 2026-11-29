@@ -49,6 +49,7 @@ async function generatedHtml(source: string): Promise<string> {
       modelValue: source,
       noMermaid: true,
       noEcharts: true,
+      noImgZoomIn: true,
       sanitize: (html: string) => (captured = html),
     },
     attachTo: document.body,

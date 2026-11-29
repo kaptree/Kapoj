@@ -1,7 +1,7 @@
 -- Best-effort structural rollback. Achievement unlock codes and the old
 -- configurable definitions are not reconstructed.
 
-CREATE TABLE achievements (
+CREATE TABLE public.achievements (
     id bigint PRIMARY KEY,
     code varchar(64) NOT NULL,
     name varchar(100) NOT NULL,
@@ -17,11 +17,11 @@ CREATE TABLE achievements (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-ALTER TABLE user_achievements ADD COLUMN achievement_id bigint;
-DROP INDEX IF EXISTS uniq_user_achievements_code;
-ALTER TABLE user_achievements DROP COLUMN achievement_code;
+ALTER TABLE public.user_achievements ADD COLUMN achievement_id bigint;
+DROP INDEX IF EXISTS public.uniq_user_achievements_code;
+ALTER TABLE public.user_achievements DROP COLUMN achievement_code;
 CREATE UNIQUE INDEX uniq_user_achievements
-    ON user_achievements (user_id, achievement_id);
+    ON public.user_achievements (user_id, achievement_id);
 
-DROP TABLE IF EXISTS achievement_backfill_state;
-DROP INDEX IF EXISTS idx_submissions_user_status;
+DROP TABLE IF EXISTS public.achievement_backfill_state;
+DROP INDEX IF EXISTS public.idx_submissions_user_status;
