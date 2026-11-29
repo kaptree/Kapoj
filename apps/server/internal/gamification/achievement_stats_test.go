@@ -117,7 +117,13 @@ func TestBuildUserStatsCore(t *testing.T) {
 	assert.EqualValues(t, 110, stats.ActivityPoints)
 	assert.EqualValues(t, 2, stats.NightSubmissions)
 	assert.EqualValues(t, 1, stats.EarlySubmissions)
-	assert.EqualValues(t, 1, stats.WeekendSubmissions)
+	// day(0) is always "today", so all submissions except lastSaturday share its
+	// weekday; the expected weekend count depends on the test run date.
+	weekend := int64(1)
+	if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
+		weekend = 8
+	}
+	assert.EqualValues(t, weekend, stats.WeekendSubmissions)
 
 	assert.EqualValues(t, 8, stats.SubmissionsTotal)
 	assert.EqualValues(t, 2, stats.StatusCounts["wrong_answer"])
