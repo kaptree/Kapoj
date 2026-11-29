@@ -58,7 +58,7 @@ kapOJ 是一个融合 **竞技评测 + 游戏化成长体系 + AI 辅助** 的�
 | 注册用户   | 提交代码、参与比赛、完成任务、获取成就、购买装扮、使用 AI 辅助 |
 | 题目管理员 | 管理题库、测试数据、学习路线                                   |
 | 比赛管理员 | 创建/管理比赛、发布公告                                        |
-| 超级管理员 | 全部权限，含成就/任务/徽章/称号/证书管理、用户管理             |
+| 超级管理员 | 全部权限，含任务/徽章/称号/证书管理、用户管理                     |
 
 > **RBAC 实现说明（2026-11-06）**：上述固定角色已升级为「多角色 + 全局权限」模型。`users.role` 与 JWT 中的 `role` 是 legacy 兼容字段，**自 RBAC-C 起不再参与任何管理授权，仅用于展示/兼容**；管理授权只认 `user_roles` 关联的角色与 `role_permissions`。内置角色、权限目录与映射见 4.7。角色/用户角色/审计/统计管理 API（RBAC-B）、内容管理接口迁移（RBAC-C）与管理后台 UI（RBAC-D）均已完成。
 
@@ -436,13 +436,11 @@ announcements (
 ### 3.5 游戏化模块
 
 ```sql
--- 成就
-achievements (
-  id, code, name, description, icon_url, condition_type, condition_config_json,
-  reward_coins, reward_badge_id, sort_order, is_active
-)
-user_achievements ( id, user_id, achievement_id, unlocked_at )
--- 唯一约束：(user_id, achievement_id)，保证奖励只发放一次
+-- 成就：定义由代码目录提供，不在数据库存储
+user_achievements ( id, user_id, achievement_code, unlocked_at )
+-- 唯一约束：(user_id, achievement_code)，保证奖励只发放一次
+achievement_backfill_state ( id=1, last_user_id, completed_at, updated_at )
+-- 一次性历史回填断点，按用户 id 分批推进
 
 -- 任务
 tasks (
@@ -476,13 +474,13 @@ coin_transactions (
 -- 唯一约束：(user_id, reason, ref_type, ref_id)，防止同一奖励被重复结算
 ```
 
-**实现状态（M3 已完成）**：金币、事件、成就、任务、徽章、称号与公开身份后端已实现，成就/任务/徽章/称号前端页面、游戏化管理后台与真实浏览器验收也已完成。
+**实现状态（M3 已完成；2026-11-30 改为系统内置 200 项）**：金币、事件、成就、任务、徽章、称号与公开身份后端已实现，成就/任务/徽章/称号前端页面、游戏化管理后台与真实浏览器验收也已完成。
 
-- 已建表：`coin_transactions`、`achievements`、`user_achievements`、`tasks`、`user_task_records`、`user_login_days`、`badges`、`user_badges`、`titles`、`user_titles`；金币余额沿用 `users.coins`（`CHECK coins >= 0`）。
-- `coin_transactions` 增加 `note` 列（管理员调整备注，1–200 字）；唯一约束仍为 `(user_id, reason, ref_type, ref_id)`，仅 `ref_type <> ''` 时生效，管理员调整不参与幂等去重。M3-B 起流水的 `reason` 增加 `badge_purchase`、`title_purchase`，`ref_type` 增加 `badge`、`title`。
-- `achievements.reward_badge_id` 自 M3-B 起生效：配置时要求徽章存在且上架；发放时直接写入 `user_badges`，**不占用商城库存**，即使徽章后来下线也照常发放。更新成就时 `rewardBadgeId=null` 表示保持原奖励徽章不变。
+- 已建表：`coin_transactions`、`user_achievements`、`achievement_backfill_state`、`tasks`、`user_task_records`、`user_login_days`、`badges`、`user_badges`、`titles`、`user_titles`；金币余额沿用 `users.coins`（`CHECK coins >= 0`）。旧 `achievements` 表已由迁移 0007 删除。
+- `coin_transactions` 增加 `note` 列（管理员调整备注，1–200 字）；唯一约束仍为 `(user_id, reason, ref_type, ref_id)`，仅 `ref_type <> ''` 时生效，管理员调整不参与幂等去重。M3-B 起流水的 `reason` 增加 `badge_purchase`、`title_purchase`，`ref_type` 增加 `badge`、`title`；系统成就使用 `reason=achievement`、`ref_type=achievement_code`、`ref_id=成就 ID`。
 - 徽章：管理员 CRUD 与图片上传，用户用金币购买、装备（默认最多 3 个，`KAPOJ_MAX_EQUIPPED_BADGES` 配置 1–10）。限量徽章购买锁定徽章行并扣减库存；装备上限由用户行锁串行化。图片仅支持 PNG/JPEG/WebP/GIF 且不超过 2 MiB，保存为存储键 `badges/<id>`，数据库 `image_url` 写为 `/api/badges/<id>/image`；公开读取响应带 `Cache-Control: public, max-age=3600`。
-- 称号：管理员 CRUD；用户满足 `rating`、`ac_count` 或 `achievement` 条件后解锁（读取时补算，不扣金币），解锁后可用金币购买；同一用户同时最多装备 1 个称号，重复装备幂等。
+- 称号：管理员 CRUD；用户满足 `rating`、`ac_count` 或 `achievement` 条件后解锁（读取时补算，不扣金币），解锁后可用金币购买；同一用户同时最多装备 1 个称号，重复装备幂等。`achievement` 条件使用系统成就 code（如 `solve.first`），迁移时将旧 `first-ac` / `first-contest` 自动改写。
+- 系统成就：200 项由 `internal/gamification/achievement_catalog.go` 定义，10 类 × 20 项，ID 1–200 且 code 唯一；等级固定奖励铜 2 / 银 5 / 金 10 / 铂 20 / 钻 50 金币，总计 2,349。统计快照由约 12 条聚合查询构建，200 项在内存中比较；奖励会在下一轮评估反馈到金币/陪伴指标，最多迭代 5 轮。历史用户由启动后的 `RunAchievementBackfill` 按 100 用户/批补算，仅评估成就，不补任务或称号。
 - 公开身份：个人主页、测评记录列表/详情、比赛榜单按页批量查询已装备徽章与称号（默认每用户最多 3 个徽章 + 1 个称号），接口字段分别为 `equippedBadges` 与 `equippedTitle`；已装备但后来下线的徽章/称号仍展示。
 - 软删除统一为 `is_active=false`，保留用户已获得的记录与金币流水。
 - 事件队列为 Asynq `game`，任务类型 `game:event`，最多重试 5 次、超时 30 秒；Web 端 worker 并发由 `KAPOJ_GAME_CONCURRENCY` 配置（1–16，默认 2）。judge 投递失败只记录警告，不影响评测结果。
@@ -1302,7 +1300,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 | 题库 | `problem.view_hidden`、`problem.create`、`problem.update`、`problem.delete`、`problem.publish`、`problem.testcase.manage`、`problem.checker.manage`、`problem.manage_all` |
 | 测评记录 | `submission.view_live_contest`、`submission.rejudge` |
 | 比赛 | `contest.view_hidden`、`contest.create`、`contest.update`、`contest.delete`、`contest.participant.read`、`contest.announcement.manage` |
-| 游戏化 | `gamification.achievement.manage`、`gamification.task.manage`、`gamification.badge.manage`、`gamification.title.manage`、`gamification.config.manage` |
+| 游戏化 | `gamification.task.manage`、`gamification.badge.manage`、`gamification.title.manage`、`gamification.config.manage` |
 | 学习路线 | `learning_path.official.manage`、`learning_path.admin.read` |
 | Rating | `rating.settings.manage` |
 | AI | `ai.settings.manage` |
@@ -1397,16 +1395,16 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 题目：`problem.view_hidden`（隐藏题列表/详情/统计与隐藏题提交）、`problem.create`/`problem.update`/`problem.delete`、`problem.publish`（修改 `isPublic` 需 `problem.update` + `problem.publish`）、`problem.testcase.manage`、`problem.checker.manage`。`problem.Viewer` 拆 `CanViewHidden`/`CanViewSolution`，`problem.view_hidden` 只放开题面不放开题解。
 - 比赛：`contest.view_hidden`（非公开/开赛前/榜单读取）、`contest.create`（含克隆）、`contest.update`、`contest.delete`、`contest.participant.read`、`contest.announcement.manage`。`contest.Viewer` 拆六个能力字段，`canManage` 由任一管理能力派生。
 - 测评：`problem.view_hidden`（隐藏题提交）、`submission.view_live_contest`（赛时保护绕过）、`contest.update`（免报名比赛测试提交）。读取路由仍公开，`submission.Viewer` 拆 `CanViewHiddenProblems`/`CanViewLiveContest`/`CanManageContest`。
-- 游戏化：成就/任务/徽章/称号各用 `gamification.*.manage`（含 `includeInactive`）；`gamification.config` 仍公开只读（`gamification.config.manage` 暂无写接口）。金币调整 → `user.coins.adjust`（事务内审计）。
+- 游戏化：任务/徽章/称号各用 `gamification.*.manage`（含 `includeInactive`）；系统成就只读，无管理权限与写接口；`gamification.config` 仍公开只读（`gamification.config.manage` 暂无写接口）。金币调整 → `user.coins.adjust`（事务内审计）。
 - 学习路线：`learning_path.official.manage`（写/管理官方与任意路线、上下架/恢复/节点，保留内容管理员既有行为）、`learning_path.admin.read`（只读查看全部/下架/完整题目 ID，不参与写授权）；普通作者自定义路线规则保留。`learning.Viewer` 拆 `CanManageOfficial`/`CanViewAll`。
-- 内容管理审计：题目/比赛/游戏化/学习路线写操作经 `AuditAdminAction` best-effort 写审计（仅 2xx 且 actor 拥有对应权限码时），action 为权限码，target type 为 `problem`/`contest`/`gamification_achievement`/`gamification_task`/`gamification_badge`/`gamification_title`/`learning_path`，仅记录 method/path/status/target，失败只记日志不阻断业务。
+- 内容管理审计：题目/比赛/游戏化/学习路线写操作经 `AuditAdminAction` best-effort 写审计（仅 2xx 且 actor 拥有对应权限码时），action 为权限码，target type 为 `problem`/`contest`/`gamification_task`/`gamification_badge`/`gamification_title`/`learning_path`，仅记录 method/path/status/target，失败只记日志不阻断业务。
 - **legacy role 不再授权**：RBAC-C 完成后，任何管理授权不再调用 `RequireRole` 或读取 `claims.Role`；`users.role`/JWT role 仅保留展示/兼容。
 **RBAC-D 管理后台前端（2026-11-07）**
 
 - 新增统一 `/admin` 管理壳 `AdminLayout.vue` 与 `AdminNav.vue`：独立于 `DefaultLayout`，桌面侧栏 + 移动 Drawer，菜单按权限过滤；`/admin` 父路由 `requiresAuth` + `anyPermission: ADMIN_ACCESS_PERMISSIONS`，子路由 `''`（概览）、`users`（`user.read`）、`roles`（`role.read`）、`audit`（`admin.audit.view`）、`gamification`（任一 `gamification.*.manage`）；系统组在具备对应权限时显示“评测设置”`/admin/judge`（`system.settings.manage`）。
 - 新增仪表盘 `AdminDashboardView`（`admin.dashboard.view` 才请求 `/admin/stats`，`admin.audit.view` 才显示最近审计；概览还展示 `AdminSystemStatus` 系统状态卡，每 10 秒轮询 `/admin/system`）、用户管理 `AdminUsersView`（编辑/角色/封禁/金币，动作按权限显隐）、角色权限矩阵 `AdminRolesView`（系统角色保护、`super_admin` 权限不可改）、审计日志 `AdminAuditView`（actor/action/targetType/日期筛选与分页）。
 - 权限基础：`apps/web/src/permissions.ts` 定义全部前端权限码常量与 `ADMIN_ACCESS_PERMISSIONS`；`auth.can/canAny/isSuperAdmin`；路由 meta 改为 `permission`/`anyPermission`（移除 `roles`）；守卫未登录跳登录、无权限跳 `/forbidden`。
-- 现有入口迁移：`AppNav`/`UserMenu` 的“管理后台”入口改为 `/admin`，显示条件 `auth.canAny(ADMIN_ACCESS_PERMISSIONS)`；题库/比赛/游戏化页面按钮与 tab 全部改用 `auth.can/canAny`；游戏化管理 `GamificationAdminView` 按四个 `gamification.*.manage` 权限生成 tab。
+- 现有入口迁移：`AppNav`/`UserMenu` 的“管理后台”入口改为 `/admin`，显示条件 `auth.canAny(ADMIN_ACCESS_PERMISSIONS)`；题库/比赛/游戏化页面按钮与 tab 全部改用 `auth.can/canAny`；游戏化管理 `GamificationAdminView` 按三个 `gamification.*.manage` 权限生成 tab。
 - 权限即时性：登录/注册/资料保存后刷新 `/users/me` 并保留 `roles/permissions/isSuperAdmin`；角色/权限变更后刷新页面或重新拉取 `/users/me` 即生效，后端仍实时校验。
 
 **交付拆分**
@@ -1473,49 +1471,33 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 
 **功能需求**
 
-- 管理员置顶/配置一系列成就，用户完成条件后自动解锁并获得奖励。
-- 成就记录奖励（金币、徽章等），在个人中心展示。
-- 成就条件示例：首次 AC、AC 100 题、连续登录 30 天、参加 5 场比赛、创建 1 场比赛、获得 100 个赞等。
+- 成就由代码定义，共 200 项，10 类 × 20 项；管理员不再创建、编辑或删除成就。
+- 用户完成指标阈值后自动解锁并获得固定金币奖励；历史用户补齐并可追溯获得金币。
+- 成就墙按分类、名称与解锁状态筛选，卡片展示分类图标、等级、奖励与单条进度。
 
-**触发机制**
+**目录与奖励**
 
-- 事件驱动：后端在关键动作处发布事件（如提交 AC、登录、参赛、点赞），成就服务订阅事件并判断是否满足条件。事件可能被重复投递，判定必须幂等。
-- 条件可配置：`condition_type` + `condition_config_json` 支持计数类、阈值类、组合类。
-- 解锁记录与奖励发放在同一数据库事务中完成，依靠 `user_achievements(user_id, achievement_id)` 唯一约束防止重复发放。
+- 目录位于 `apps/server/internal/gamification/achievement_catalog.go`，ID 1–200、code 唯一；每项为单指标 + 阈值，`compare` 为 `gte` 或 `lte`。
+- 等级奖励：铜 2 / 银 5 / 金 10 / 铂 20 / 钻 50 金币；分布为铜 52 / 银 49 / 金 52 / 铂 29 / 钻 18，总计 2,349 金币。
+- 描述由指标标签、比较符与阈值自动生成；接口 `description` 字段即该文案。
+- 分类与图标：启程与习惯 `pi pi-flag`、刷题里程碑 `pi pi-check-circle`、难度与题型 `pi pi-chart-line`、语言与代码 `pi pi-code`、提交与评测 `pi pi-bolt`、比赛与排名 `pi pi-trophy`、Rating 与赛季 `pi pi-star`、出题与社区 `pi pi-pencil`、学习与证书 `pi pi-book`、Agent/金币与陪伴 `pi pi-microchip-ai`。
 
-**实现状态（M3-A 后端、M3-C 前端已完成；M3-B 补充徽章奖励）**
+**统计口径**
 
-- 接口：`GET /achievements`（公开，可选登录，登录时含解锁状态与逐条件进度；`includeInactive=true` 需要 `gamification.achievement.manage`）、`GET /users/me/achievements`（登录）、`POST /achievements`、`PUT /achievements/:id`、`DELETE /achievements/:id`（`gamification.achievement.manage`）。
-- 条件类型：`ac_count`（去重 AC 题目数）、`contest_count`（报名比赛数）、`login_streak`（截至今天的连续登录天数）、`created_contest`（创建的比赛数）、`all_of`（2–8 个非 `all_of` 子条件，不允许嵌套）；阈值必须为正整数，非法配置返回 40001。
-- 事件：judge 在提交 AC 后投递 `submission.accepted`，注册/登录后投递 `user.login`，比赛报名后投递 `contest.join`；队列 `game`、任务类型 `game:event`，最多重试 5 次。worker 与读取接口都调用同一个 `EvaluateUser`，重复/丢失事件最终收敛。
-- 奖励：金币写入 `coin_transactions`（`reason=achievement`、`ref_type=achievement`），与解锁记录同一事务，唯一约束保证只发一次。M3-B 起 `rewardBadgeId` 生效：配置时徽章必须存在且上架，否则返回 40001；发放时直接写入 `user_badges`，不占用商城库存。
-- 可见性：已解锁成就下线后仍对本人可见；未解锁且已下线的成就仅拥有 `gamification.achievement.manage` 者通过 `includeInactive=true` 看到。
-- 前端成就页（`/achievements`）已完成：卡片网格、全部/已解锁/未解锁筛选、条件进度、奖励与解锁时间；已接入侧边栏「成长」子菜单。
+- 一次 `buildUserStats` 生成 `UserStats` 快照，约 12 条聚合查询；200 项全部内存比较，无 N+1。
+- AC 题数、语言 AC、代码长度/内存/用时、作者题目/比赛、社区、学习、证书、Agent、金币与陪伴指标均排除 Agent 提交。
+- `lte` 指标（名次、代码长度、最快用时等）无数据时 `available=false`、`current=null`，不会用 0 误解锁或显示 100%。
+- 成就奖励写入 `coin_transactions`（`reason=achievement`、`ref_type=achievement_code`、`ref_id=成就 ID`），与解锁记录同一事务；`user_achievements(user_id, achievement_code)` 唯一约束保证只发一次。
+- 评估最多 5 轮，让金币与陪伴亲密度奖励反馈到依赖指标；首轮之外没有新解锁即停止。
 
-**Codex 提示词（成就）**
+**接口与迁移**
 
-```text
-你是一名后端工程师，请为 kapOJ 实现「成就」模块（游戏化系统的一部分）。
-
-技术栈：Go + Gin + GORM + PostgreSQL + Redis + Asynq。
-
-请完成：
-1. 数据模型：Achievement、UserAchievement（字段见开发文档第 3.5 节）。
-2. 事件驱动成就判定：
-   - 定义事件类型：submission.accepted、user.login、contest.join、solution.liked 等
-   - 使用 Asynq 或 Redis Pub/Sub 发布事件，成就服务订阅并评估条件
-   - 条件配置支持：阈值计数（如 AC 数量 ≥ 100）、累计行为计数等
-3. 后端接口：
-   - 成就 CRUD：GET/POST/PUT/DELETE /achievements（管理员）
-   - GET /achievements：成就列表（含用户是否已解锁）
-   - GET /users/me/achievements：我的成就（已解锁 + 未解锁）
-4. 解锁时：写入 UserAchievement，发放奖励（金币写入 coin_transactions，徽章写入 user_badges）。
-5. 验收标准：完成动作后对应成就自动解锁，奖励正确发放且不重复发放。
-
-请输出完整代码、事件定义与类型定义。
-```
-
----
+- `GET /api/achievements`：游客返回 200 项目录、`available=false` 且 `current=null`；登录用户读取时先补算并返回进度。
+- `GET /api/users/me/achievements`：登录用户成就列表。
+- 不再提供 `POST/PUT/DELETE /api/achievements`，并删除权限码 `gamification.achievement.manage`。
+- 迁移 0007：`user_achievements` 改为 `achievement_code`；`first-ac` → `solve.first`、`first-contest` → `contest.first`，其他旧 code 的解锁记录删除但金币保留；删除 `achievements` 表；新建回填断点表与 `submissions(user_id,status)` 索引。
+- 历史回填在服务启动后运行，使用 advisory lock 防重入，按用户 id 分批；只评估成就，不执行任务/称号评估，`unlocked_at` 为回填时间。
+- 前端 `/achievements`：200 项卡片墙，全部/已解锁/未解锁 + 10 类下拉 + 名称搜索；等级颜色铜 `#cd7f32`、银 `#94a3b8`、金 `#eab308`、铂 `#38bdf8`、钻 `#c084fc`。管理后台游戏化只剩任务/徽章/称号三个 Tab。
 
 ### 5.2 任务模块
 
