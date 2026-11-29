@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -69,16 +69,22 @@ const routes = [
   { path: '/contests/:id(\\d+)', name: 'contest-detail', component: { template: '<div />' } },
 ]
 
+// Unmounting clears the dock's blink/greeting/idle timers; otherwise a pending
+// timer can fire after jsdom teardown and fail the suite with `window` missing.
+const mountedWrappers: VueWrapper[] = []
+
 async function mountDock(path = '/') {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
   await router.isReady()
   const pinia = createPinia()
   setActivePinia(pinia)
-  return mount(CompanionDock, {
+  const wrapper = mount(CompanionDock, {
     global: { plugins: [router, PrimeVue, pinia] },
     attachTo: document.body,
   })
+  mountedWrappers.push(wrapper)
+  return wrapper
 }
 
 /** Document-order tabbables, so Tab behavior can be asserted in jsdom. */
@@ -109,6 +115,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const wrapper of mountedWrappers.splice(0)) {
+    if (!wrapper.vm.$.isUnmounted) wrapper.unmount()
+  }
+  vi.useRealTimers()
   document.body.innerHTML = ''
 })
 
