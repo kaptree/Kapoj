@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import type { TaskStatus } from '@/api/types'
 import {
-  achievementConditionLabel,
   badgeImageSrc,
   badgeInitial,
   coinReasonLabel,
@@ -35,13 +34,7 @@ describe('gamification utils', () => {
     }
   })
 
-  it('maps achievement and title condition labels', () => {
-    expect(achievementConditionLabel('ac_count')).toBe('AC 题目数')
-    expect(achievementConditionLabel('contest_count')).toBe('参赛数')
-    expect(achievementConditionLabel('login_streak')).toBe('连续登录')
-    expect(achievementConditionLabel('created_contest')).toBe('创建比赛')
-    expect(achievementConditionLabel('all_of')).toBe('组合条件')
-
+  it('maps title unlock labels', () => {
     expect(titleUnlockLabel('rating')).toBe('Rating')
     expect(titleUnlockLabel('ac_count')).toBe('AC 题目数')
     expect(titleUnlockLabel('achievement')).toBe('成就')

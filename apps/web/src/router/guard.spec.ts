@@ -41,7 +41,7 @@ describe('authGuard', () => {
 
   it('anyPermission allows one match; super passes', () => {
     const r = route('/admin/gamification', {
-      anyPermission: ['gamification.achievement.manage', 'gamification.task.manage'],
+      anyPermission: ['gamification.task.manage', 'gamification.badge.manage'],
     })
     expect(authGuard(r, as(['gamification.task.manage']))).toBe(true)
     expect(authGuard(r, as(['problem.create']))).toEqual({ name: 'forbidden' })
@@ -49,7 +49,7 @@ describe('authGuard', () => {
   })
 
   it('no permission redirects to forbidden', () => {
-    const r = route('/admin/gamification', { anyPermission: ['gamification.achievement.manage'] })
+    const r = route('/admin/gamification', { anyPermission: ['gamification.task.manage'] })
     expect(authGuard(r, as([]))).toEqual({ name: 'forbidden' })
   })
 

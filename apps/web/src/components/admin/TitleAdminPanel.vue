@@ -86,7 +86,7 @@ const unlockOptions = computed(() =>
 const achievementOptions = computed<AchievementOption[]>(() => {
   const options = achievements.value.map((item) => ({
     value: item.code,
-    label: `${item.code} · ${item.name}${item.isActive ? '' : '（已下线）'}`,
+    label: `${item.code} · ${item.name}`,
   }))
   const code = form.value.achievementCode.trim()
   if (code && !options.some((option) => option.value === code)) {
@@ -124,7 +124,7 @@ async function loadAchievements() {
   achievementLoading.value = true
   achievementError.value = ''
   try {
-    achievements.value = await listAchievements({ includeInactive: true })
+    achievements.value = await listAchievements()
   } catch (e) {
     achievementError.value = e instanceof ApiError ? e.message : '加载成就列表失败，请稍后再试'
   } finally {

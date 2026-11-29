@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import Avatar from 'primevue/avatar'
 import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
+import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 
 import { listAchievements } from '@/api/gamification'
 import { ApiError } from '@/api/http'
-import type { AchievementConditionProgress, AchievementItem } from '@/api/types'
+import type { AchievementItem, AchievementProgress } from '@/api/types'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
@@ -18,14 +19,23 @@ import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
-import {
-  achievementConditionLabel,
-  badgeImageSrc,
-  badgeInitial,
-  formatCoins,
-} from '@/utils/gamification'
+import { formatCoins } from '@/utils/gamification'
 
 type Filter = 'all' | 'unlocked' | 'locked'
+
+const CATEGORY_OPTIONS = [
+  { label: '全部类别', value: 'all' },
+  { label: '启程与习惯', value: 'start' },
+  { label: '刷题里程碑', value: 'solve' },
+  { label: '难度与题型', value: 'difficulty' },
+  { label: '语言与代码', value: 'language' },
+  { label: '提交与评测', value: 'judge' },
+  { label: '比赛与排名', value: 'contest' },
+  { label: 'Rating 与赛季', value: 'rating' },
+  { label: '出题与社区', value: 'author' },
+  { label: '学习与证书', value: 'learning' },
+  { label: 'Agent、金币与陪伴', value: 'extra' },
+]
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -34,15 +44,21 @@ const achievements = ref<AchievementItem[]>([])
 const loading = ref(false)
 const error = ref('')
 const filter = ref<Filter>('all')
-const failedIcons = ref<number[]>([])
+const category = ref('all')
+const search = ref('')
 let latest = 0
 
 const isLoggedIn = computed(() => auth.isLoggedIn)
 const unlockedCount = computed(() => achievements.value.filter((item) => item.unlocked).length)
 const filtered = computed(() => {
-  if (filter.value === 'unlocked') return achievements.value.filter((item) => item.unlocked)
-  if (filter.value === 'locked') return achievements.value.filter((item) => !item.unlocked)
-  return achievements.value
+  const keyword = search.value.trim().toLowerCase()
+  return achievements.value.filter((item) => {
+    if (filter.value === 'unlocked' && !item.unlocked) return false
+    if (filter.value === 'locked' && item.unlocked) return false
+    if (category.value !== 'all' && item.category !== category.value) return false
+    if (keyword && !item.name.toLowerCase().includes(keyword)) return false
+    return true
+  })
 })
 const filterOptions = computed(() => [
   { label: `全部（${achievements.value.length}）`, value: 'all' },
@@ -59,7 +75,6 @@ async function load() {
     const data = await listAchievements()
     if (seq !== latest) return
     achievements.value = data
-    failedIcons.value = []
   } catch (e) {
     if (seq !== latest) return
     error.value = e instanceof ApiError ? e.message : '加载成就失败，请稍后再试'
@@ -68,17 +83,20 @@ async function load() {
   }
 }
 
-function conditionPercent(progress: AchievementConditionProgress): number {
+function progressPercent(progress: AchievementProgress): number {
+  if (!progress.available || progress.current === null) return 0
+  if (progress.compare === 'lte') {
+    if (progress.current <= progress.target) return 100
+    return Math.min(100, Math.round((progress.target / progress.current) * 100))
+  }
   if (progress.target <= 0) return progress.done ? 100 : 0
   return Math.min(100, Math.round((progress.current / progress.target) * 100))
 }
 
-function iconSrc(item: AchievementItem): string | undefined {
-  return failedIcons.value.includes(item.id) ? undefined : badgeImageSrc(item.iconUrl)
-}
-
-function onIconError(id: number) {
-  if (!failedIcons.value.includes(id)) failedIcons.value.push(id)
+function progressText(progress: AchievementProgress): string {
+  if (!progress.available || progress.current === null) return '暂无数据'
+  if (progress.compare === 'lte') return `${progress.current} / ≤ ${progress.target}`
+  return `${progress.current} / ${progress.target}`
 }
 
 onMounted(load)
@@ -116,6 +134,15 @@ watch(
         option-value="value"
         :allow-empty="false"
       />
+      <Select
+        v-model="category"
+        :options="CATEGORY_OPTIONS"
+        option-label="label"
+        option-value="value"
+        class="category-select"
+        aria-label="按分类筛选"
+      />
+      <InputText v-model="search" placeholder="搜索成就名称" class="search-input" />
     </div>
 
     <AppErrorState v-if="error && !achievements.length" :description="error" @retry="load" />
@@ -142,18 +169,16 @@ watch(
           :class="{ 'is-unlocked': item.unlocked }"
         >
           <div class="card-head">
-            <Avatar
-              :image="iconSrc(item)"
-              :label="iconSrc(item) ? undefined : badgeInitial(item.name)"
-              size="large"
-              shape="square"
-              class="achievement-icon"
-              :aria-label="`成就图标：${item.name}`"
-              @error="onIconError(item.id)"
-            />
+            <span class="achievement-icon" :aria-label="`成就分类：${item.categoryName}`">
+              <i :class="[item.icon, 'category-icon']" aria-hidden="true" />
+            </span>
             <div class="name-wrap">
               <h2 class="achievement-name">{{ item.name }}</h2>
               <p class="achievement-desc">{{ item.description || '暂无描述' }}</p>
+              <div class="achievement-meta">
+                <Tag :value="item.categoryName" severity="secondary" />
+                <Tag :value="item.tierName" :class="['tier-tag', `tier-${item.tier}`]" />
+              </div>
             </div>
             <Tag
               :value="item.unlocked ? '已解锁' : '未解锁'"
@@ -169,35 +194,20 @@ watch(
               severity="warn"
               :value="`金币 +${formatCoins(item.rewardCoins)}`"
             />
-            <Tag
-              v-if="item.rewardBadgeId !== null"
-              severity="info"
-              :value="`徽章 #${item.rewardBadgeId}`"
-            />
-            <span v-if="item.rewardCoins <= 0 && item.rewardBadgeId === null" class="muted">
-              无额外奖励
-            </span>
+            <span v-else class="muted">无额外奖励</span>
           </div>
 
           <div v-if="item.unlocked" class="unlocked-at">
             <span class="label">解锁时间</span>
             <span>{{ item.unlockedAt ? formatDateTime(item.unlockedAt) : '' }}</span>
           </div>
-          <div v-else-if="item.progress.length" class="progress-list">
-            <div
-              v-for="(progress, index) in item.progress"
-              :key="index"
-              class="progress-item"
-              :class="{ 'is-done': progress.done }"
-            >
-              <div class="progress-label">
-                <span>{{ achievementConditionLabel(progress.type) }}</span>
-                <span class="num">{{ progress.current }} / {{ progress.target }}</span>
-              </div>
-              <ProgressBar :value="conditionPercent(progress)" :show-value="false" />
+          <div v-else class="progress-item" :class="{ 'is-done': item.progress.done }">
+            <div class="progress-label">
+              <span>{{ item.progress.label }}</span>
+              <span class="num">{{ progressText(item.progress) }}</span>
             </div>
+            <ProgressBar :value="progressPercent(item.progress)" :show-value="false" />
           </div>
-          <div v-else class="muted">暂无进度信息</div>
         </AppSurface>
       </div>
     </template>
@@ -229,7 +239,17 @@ watch(
 .toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--kapoj-space-2);
+}
+
+.category-select {
+  min-width: 170px;
+}
+
+.search-input {
+  flex: 1 1 200px;
+  max-width: 280px;
 }
 
 .achievement-grid {
@@ -257,14 +277,17 @@ watch(
 }
 
 .achievement-icon {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   width: 52px;
   height: 52px;
   color: var(--kapoj-primary);
   font-size: 1.25rem;
-  font-weight: 700;
   background: var(--kapoj-primary-soft);
   border: 1px solid color-mix(in srgb, var(--kapoj-primary) 26%, transparent);
+  border-radius: var(--kapoj-radius-sm);
 }
 
 .name-wrap {
@@ -292,8 +315,44 @@ watch(
   line-clamp: 2;
 }
 
+.achievement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-1);
+  margin-top: var(--kapoj-space-2);
+}
+
 .achievement-status {
   flex: 0 0 auto;
+}
+
+.tier-tag {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tier-tag.tier-bronze {
+  background: #cd7f32;
+}
+
+.tier-tag.tier-silver {
+  background: #94a3b8;
+  color: #1e293b;
+}
+
+.tier-tag.tier-gold {
+  background: #eab308;
+  color: #422006;
+}
+
+.tier-tag.tier-platinum {
+  background: #38bdf8;
+  color: #082f49;
+}
+
+.tier-tag.tier-diamond {
+  background: #c084fc;
+  color: #3b0764;
 }
 
 .achievement-reward,
@@ -321,12 +380,6 @@ watch(
 .muted {
   color: var(--kapoj-text-muted);
   font-size: 12px;
-}
-
-.progress-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--kapoj-space-3);
 }
 
 .progress-label {

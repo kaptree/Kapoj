@@ -61,12 +61,15 @@ func TestMigrateCreatesGamificationSchema(t *testing.T) {
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
 	for _, table := range []string{
-		"coin_transactions", "achievements", "user_achievements",
+		"coin_transactions", "user_achievements", "achievement_backfill_state",
 		"tasks", "user_task_records", "user_login_days",
 		"badges", "user_badges", "titles", "user_titles",
 	} {
 		assert.True(t, g.Migrator().HasTable(table), "缺少表 %s", table)
 	}
+	assert.True(t, g.Migrator().HasColumn(&gamification.UserAchievement{}, "achievement_code"))
+	assert.True(t, g.Migrator().HasIndex(&gamification.UserAchievement{}, "uniq_user_achievements_code"))
+	assert.False(t, g.Migrator().HasTable("achievements"), "旧 achievements 表应已删除")
 	assert.True(t, g.Migrator().HasIndex(&gamification.CoinTransaction{}, "uniq_coin_transactions_idem"))
 	assert.True(t, g.Migrator().HasIndex(&gamification.UserLoginDay{}, "uniq_user_login_days"))
 	assert.True(t, g.Migrator().HasIndex(&gamification.UserBadge{}, "uniq_user_badges"))

@@ -40,8 +40,8 @@ func TestLegacyRoleWithoutRBACIsForbidden(t *testing.T) {
 	f := newFx(t)
 	legacy := f.legacyOnlyToken("super_admin")
 
-	w, _ := f.do(http.MethodPost, "/api/achievements", legacy,
-		achievementBody("legacy-ac", "旧角色成就", "ac_count", map[string]any{"threshold": 1}, 10))
+	w, _ := f.do(http.MethodPost, "/api/tasks", legacy,
+		taskBody("旧角色任务", nil, 10, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	assert.Equal(t, http.StatusForbidden, w.Code)
 
 	w, _ = f.do(http.MethodPost,
@@ -56,11 +56,7 @@ func TestGamificationAdminDomainsButNotCoins(t *testing.T) {
 	f.token("user")
 	targetID := f.ids["user"]
 
-	w, _ := f.do(http.MethodPost, "/api/achievements", tok,
-		achievementBody("ga-ac", "成就", "ac_count", map[string]any{"threshold": 1}, 10))
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-
-	w, _ = f.do(http.MethodPost, "/api/tasks", tok,
+	w, _ := f.do(http.MethodPost, "/api/tasks", tok,
 		taskBody("任务", []int64{f.addPublicProblem(t, "ga-task").ID}, 10,
 			time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
@@ -90,41 +86,27 @@ func TestUserAdminCoinsButNotGamification(t *testing.T) {
 	assert.EqualValues(t, 100, resp["data"].(map[string]any)["balance"])
 
 	// 用户管理员不能管理游戏化内容。
-	w, _ = f.do(http.MethodPost, "/api/achievements", tok,
-		achievementBody("ua-ac", "成就", "ac_count", map[string]any{"threshold": 1}, 10))
+	w, _ = f.do(http.MethodPost, "/api/tasks", tok,
+		taskBody("无权任务", nil, 10, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	w, _ = f.do(http.MethodPost, "/api/badges", tok, badgeBody("徽章", 10))
 	assert.Equal(t, http.StatusForbidden, w.Code)
-}
-
-func TestIncludeInactiveDomainSpecific(t *testing.T) {
-	f := newFx(t)
-	achOnly := f.customRoleToken("ach_only_role", string(rbac.PermGamificationAchievementManage))
-
-	// 拥有 achievement.manage：成就 includeInactive 可读。
-	w, _ := f.do(http.MethodGet, "/api/achievements?includeInactive=true", achOnly, nil)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-
-	// 但任务/徽章/称号的 includeInactive 各自按域拒绝。
-	for _, path := range []string{"/api/tasks", "/api/badges", "/api/titles"} {
-		w, _ = f.do(http.MethodGet, path+"?includeInactive=true", achOnly, nil)
-		assert.Equal(t, http.StatusForbidden, w.Code, path)
-	}
 }
 
 func TestGamificationContentAudit(t *testing.T) {
 	f := newFx(t)
 	tok := f.rbacToken(rbac.RoleCodeGamificationAdmin)
 
-	w, _ := f.do(http.MethodPost, "/api/achievements", tok,
-		achievementBody("audit-ac", "审计成就", "ac_count", map[string]any{"threshold": 1}, 10))
+	w, _ := f.do(http.MethodPost, "/api/tasks", tok,
+		taskBody("审计任务", []int64{f.addPublicProblem(t, "audit-task").ID}, 10,
+			time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var logs []rbac.AdminAuditLog
-	require.NoError(t, f.db.Where("action = ?", string(rbac.PermGamificationAchievementManage)).
+	require.NoError(t, f.db.Where("action = ?", string(rbac.PermGamificationTaskManage)).
 		Find(&logs).Error)
 	require.Len(t, logs, 1)
-	assert.Equal(t, "gamification_achievement", logs[0].TargetType)
+	assert.Equal(t, "gamification_task", logs[0].TargetType)
 	assert.NotEmpty(t, logs[0].Summary)
 }
 
@@ -132,14 +114,15 @@ func TestGamificationContentAuditNotWrittenOnFailure(t *testing.T) {
 	f := newFx(t)
 	tok := f.rbacToken(rbac.RoleCodeGamificationAdmin)
 
-	// 非法输入（空名称）→ 400，不写审计。
-	w, _ := f.do(http.MethodPost, "/api/achievements", tok,
-		achievementBody("bad-ac", "", "ac_count", map[string]any{"threshold": 1}, 10))
+	// 非法输入（空标题）→ 400，不写审计。
+	w, _ := f.do(http.MethodPost, "/api/tasks", tok,
+		taskBody("", []int64{f.addPublicProblem(t, "audit-bad-task").ID}, 10,
+			time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var count int64
 	require.NoError(t, f.db.Model(&rbac.AdminAuditLog{}).
-		Where("action = ?", string(rbac.PermGamificationAchievementManage)).Count(&count).Error)
+		Where("action = ?", string(rbac.PermGamificationTaskManage)).Count(&count).Error)
 	assert.Zero(t, count)
 }
 

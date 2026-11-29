@@ -40,11 +40,10 @@ const (
 	PermContestParticipantRead    PermissionCode = "contest.participant.read"
 	PermContestAnnouncementManage PermissionCode = "contest.announcement.manage"
 
-	PermGamificationAchievementManage PermissionCode = "gamification.achievement.manage"
-	PermGamificationTaskManage        PermissionCode = "gamification.task.manage"
-	PermGamificationBadgeManage       PermissionCode = "gamification.badge.manage"
-	PermGamificationTitleManage       PermissionCode = "gamification.title.manage"
-	PermGamificationConfigManage      PermissionCode = "gamification.config.manage"
+	PermGamificationTaskManage   PermissionCode = "gamification.task.manage"
+	PermGamificationBadgeManage  PermissionCode = "gamification.badge.manage"
+	PermGamificationTitleManage  PermissionCode = "gamification.title.manage"
+	PermGamificationConfigManage PermissionCode = "gamification.config.manage"
 
 	PermLearningPathOfficialManage PermissionCode = "learning_path.official.manage"
 	PermLearningPathAdminRead      PermissionCode = "learning_path.admin.read"
@@ -125,7 +124,6 @@ var permissionCatalog = []PermissionDef{
 	{Code: PermContestParticipantRead, Name: "查看报名用户", GroupName: PermissionGroupContest, Description: "查看比赛报名用户列表"},
 	{Code: PermContestAnnouncementManage, Name: "管理比赛公告", GroupName: PermissionGroupContest, Description: "创建、编辑与删除比赛公告"},
 
-	{Code: PermGamificationAchievementManage, Name: "管理成就", GroupName: PermissionGroupGamification, Description: "创建、编辑与删除成就"},
 	{Code: PermGamificationTaskManage, Name: "管理任务", GroupName: PermissionGroupGamification, Description: "创建、编辑与删除任务"},
 	{Code: PermGamificationBadgeManage, Name: "管理徽章", GroupName: PermissionGroupGamification, Description: "创建、编辑与删除徽章"},
 	{Code: PermGamificationTitleManage, Name: "管理称号", GroupName: PermissionGroupGamification, Description: "创建、编辑与删除称号"},
@@ -216,7 +214,7 @@ var builtinRoleDefs = []RoleDef{
 		Description: "管理成就、任务、徽章、称号与游戏化配置",
 		Permissions: []PermissionCode{
 			PermAdminDashboardView,
-			PermGamificationAchievementManage, PermGamificationTaskManage,
+			PermGamificationTaskManage,
 			PermGamificationBadgeManage, PermGamificationTitleManage,
 			PermGamificationConfigManage,
 		},

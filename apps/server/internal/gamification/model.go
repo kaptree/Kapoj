@@ -28,30 +28,24 @@ type CoinTransaction struct {
 	CreatedAt time.Time `gorm:"type:timestamptz;not null;index:idx_coin_transactions_user_created,priority:2"`
 }
 
-// Achievement 是管理员配置的成就。
-type Achievement struct {
-	ID              int64                        `gorm:"primaryKey"`
-	Code            string                       `gorm:"size:64;not null;uniqueIndex:uniq_achievements_code"`
-	Name            string                       `gorm:"size:100;not null"`
-	Description     string                       `gorm:"size:500;not null;default:''"`
-	IconURL         string                       `gorm:"size:512;not null;default:''"`
-	ConditionType   string                       `gorm:"size:20;not null"`
-	ConditionConfig dbtypes.JSON[map[string]any] `gorm:"column:condition_config_json;type:jsonb;not null;default:'{}'"`
-	RewardCoins     int64                        `gorm:"not null;default:0"`
-	RewardBadgeID   *int64                       `gorm:"column:reward_badge_id"`
-	SortOrder       int                          `gorm:"not null;default:0"`
-	IsActive        bool                         `gorm:"not null"`
-	CreatedAt       time.Time                    `gorm:"type:timestamptz;not null"`
-	UpdatedAt       time.Time                    `gorm:"type:timestamptz;not null"`
+// UserAchievement 记录用户已解锁的系统成就；code 对应代码目录。
+type UserAchievement struct {
+	ID              int64     `gorm:"primaryKey"`
+	UserID          int64     `gorm:"not null;uniqueIndex:uniq_user_achievements_code,priority:1"`
+	AchievementCode string    `gorm:"column:achievement_code;size:64;not null;uniqueIndex:uniq_user_achievements_code,priority:2"`
+	UnlockedAt      time.Time `gorm:"type:timestamptz;not null"`
 }
 
-// UserAchievement 记录用户已解锁的成就。
-type UserAchievement struct {
-	ID            int64     `gorm:"primaryKey"`
-	UserID        int64     `gorm:"not null;uniqueIndex:uniq_user_achievements,priority:1"`
-	AchievementID int64     `gorm:"not null;uniqueIndex:uniq_user_achievements,priority:2"`
-	UnlockedAt    time.Time `gorm:"type:timestamptz;not null"`
+// AchievementBackfillState 记录一次性历史成就回填进度。
+type AchievementBackfillState struct {
+	ID          int16      `gorm:"primaryKey"`
+	LastUserID  int64      `gorm:"not null;default:0"`
+	CompletedAt *time.Time `gorm:"type:timestamptz"`
+	UpdatedAt   time.Time  `gorm:"type:timestamptz;not null"`
 }
+
+// TableName 固定为迁移中的单数表名，避免 GORM 默认复数化。
+func (AchievementBackfillState) TableName() string { return "achievement_backfill_state" }
 
 // Task 是管理员发布的金币任务。
 type Task struct {

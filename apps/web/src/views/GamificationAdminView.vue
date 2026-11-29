@@ -7,7 +7,6 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 
-import AchievementAdminPanel from '@/components/admin/AchievementAdminPanel.vue'
 import BadgeAdminPanel from '@/components/admin/BadgeAdminPanel.vue'
 import TaskAdminPanel from '@/components/admin/TaskAdminPanel.vue'
 import TitleAdminPanel from '@/components/admin/TitleAdminPanel.vue'
@@ -27,12 +26,6 @@ interface AdminTab {
 const auth = useAuthStore()
 
 const allTabs: AdminTab[] = [
-  {
-    value: 'achievements',
-    label: '成就',
-    permission: PERM.gamification.achievement.manage,
-    panel: AchievementAdminPanel,
-  },
   {
     value: 'tasks',
     label: '任务',
@@ -73,7 +66,7 @@ watch(
     <AppPageHeader
       eyebrow="ADMIN // GAMIFICATION"
       title="游戏化管理"
-      description="维护成就、任务、徽章与称号。"
+      description="维护任务、徽章与称号。"
     />
 
     <AppSurface v-if="!allowed" padding="lg">

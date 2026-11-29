@@ -3088,73 +3088,18 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
   /achievements:
     get:
-      summary: 成就列表；游客可访问，登录用户含解锁状态与条件进度
+      summary: 200 项系统成就目录；游客可访问
       description: |
-        游客只看到上架成就；登录用户读取时会先补算解锁与奖励，并额外看到自己已解锁但已下线的成就。
-        includeInactive=true 需要 gamification.achievement.manage 权限，否则返回 40300。
+        成就由代码目录定义，不提供创建、编辑与删除接口。游客看到完整目录但没有进度；
+        登录用户读取时会先补算解锁与奖励，并返回每项成就的当前进度。
+        compare 为 lte 且无数据时 available=false，current=null。
       security: [{}, { bearer: [] }]
-      parameters:
-        - { name: includeInactive, in: query, schema: { type: boolean, default: false }, description: 需要 gamification.achievement.manage 权限；true 时包含已下线成就 }
       responses:
         '200':
           description: 成就列表
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AchievementListResponse' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-    post:
-      summary: 创建成就（gamification.achievement.manage）
-      description: code 必须唯一且符合格式；条件配置非法或奖励金币为负时返回 40001。rewardBadgeId 非空时徽章必须存在且上架，否则返回 40001。
-      security: [{ bearer: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AchievementInput' }
-      responses:
-        '201':
-          description: 创建成功
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AchievementResponse' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-  /achievements/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
-    put:
-      summary: 更新成就（gamification.achievement.manage；整体替换，code 创建后不可修改）
-      description: code 留空表示保持原值；尝试修改 code 或条件配置非法时返回 40001。rewardBadgeId 为 null 时保持原奖励徽章不变，非空时徽章必须存在且上架。
-      security: [{ bearer: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AchievementInput' }
-      responses:
-        '200':
-          description: 更新后的成就；不含当前用户的解锁信息与进度
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AchievementResponse' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-    delete:
-      summary: 软删除成就（gamification.achievement.manage；保留已解锁记录与金币流水）
-      security: [{ bearer: [] }]
-      responses:
-        '200':
-          description: 已下线
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/EmptyResponse' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
   /users/me/achievements:
     get:
       summary: 我的成就（登录；含已解锁与未解锁）
@@ -6685,39 +6630,30 @@ components:
           allOf:
             - $ref: '#/components/schemas/EquippedTitle'
           description: 已装备称号；无装备时为 null
-    AchievementConditionType:
+    AchievementCategory:
       type: string
-      description: 成就条件类型；all_of 组合 2–8 个非 all_of 的子条件，不允许嵌套。
-      enum: [ac_count, contest_count, login_streak, created_contest, all_of]
-    AchievementCondition:
+      enum: [start, solve, difficulty, language, judge, contest, rating, author, learning, extra]
+    AchievementTier:
+      type: string
+      enum: [bronze, silver, gold, platinum, diamond]
+    AchievementCompare:
+      type: string
+      description: gte 表示进度越大越好；lte 表示越小越好。
+      enum: [gte, lte]
+    AchievementProgress:
       type: object
-      required: [type, threshold]
-      description: all_of 中的子条件；type 不能为 all_of。
+      required: [label, compare, current, target, done, available]
       properties:
-        type:
-          allOf:
-            - $ref: '#/components/schemas/AchievementConditionType'
-          description: 不能为 all_of，避免嵌套。
-        threshold: { type: integer, format: int64, minimum: 1 }
-    AchievementConditionConfig:
-      type: object
-      description: 单条件提交 threshold；all_of 提交 conditions。响应只返回实际使用的一种字段。
-      properties:
-        threshold: { type: integer, format: int64, minimum: 1, description: 单条件阈值，必须为正整数 }
-        conditions:
-          type: array
-          minItems: 2
-          maxItems: 8
-          description: all_of 的子条件列表
-          items: { $ref: '#/components/schemas/AchievementCondition' }
-    AchievementConditionProgress:
-      type: object
-      required: [type, current, target, done]
-      properties:
-        type: { $ref: '#/components/schemas/AchievementConditionType' }
-        current: { type: integer, format: int64, description: 当前值；all_of 会拆成逐项进度 }
+        label: { type: string, description: 进度说明 }
+        compare: { $ref: '#/components/schemas/AchievementCompare' }
+        current:
+          type: integer
+          format: int64
+          nullable: true
+          description: 当前值；available=false 时为 null
         target: { type: integer, format: int64 }
         done: { type: boolean }
+        available: { type: boolean, description: false 表示当前指标无数据，不代表已达成 }
     AchievementItem:
       type: object
       required:
@@ -6725,57 +6661,31 @@ components:
         - code
         - name
         - description
-        - iconUrl
-        - conditionType
-        - conditionConfig
+        - category
+        - categoryName
+        - tier
+        - tierName
+        - icon
         - rewardCoins
-        - rewardBadgeId
         - sortOrder
-        - isActive
         - unlocked
         - unlockedAt
         - progress
       properties:
-        id: { type: integer, format: int64 }
+        id: { type: integer, format: int64, description: 1–200 }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{1,63}$' }
         name: { type: string }
         description: { type: string }
-        iconUrl: { type: string }
-        conditionType: { $ref: '#/components/schemas/AchievementConditionType' }
-        conditionConfig: { $ref: '#/components/schemas/AchievementConditionConfig' }
+        category: { $ref: '#/components/schemas/AchievementCategory' }
+        categoryName: { type: string }
+        tier: { $ref: '#/components/schemas/AchievementTier' }
+        tierName: { type: string }
+        icon: { type: string, description: PrimeIcons 类名 }
         rewardCoins: { type: integer, format: int64 }
-        rewardBadgeId:
-          type: integer
-          format: int64
-          nullable: true
-          description: 奖励徽章 id；null 表示未配置。发放时直接写入用户徽章，不占用商城库存
         sortOrder: { type: integer }
-        isActive: { type: boolean, description: false 表示已下线（软删除） }
         unlocked: { type: boolean, description: 当前用户是否已解锁；游客恒为 false }
         unlockedAt: { type: string, format: date-time, nullable: true, description: 未解锁时为 null }
-        progress: { type: array, items: { $ref: '#/components/schemas/AchievementConditionProgress' } }
-    AchievementInput:
-      type: object
-      description: 创建时 code 必填；更新为整体替换，code 留空表示保持原值且不可修改。
-      required: [name, conditionType, conditionConfig]
-      properties:
-        code:
-          type: string
-          pattern: '^[a-z0-9][a-z0-9_-]{1,63}$'
-          description: 创建时必填；创建后不可修改
-        name: { type: string, minLength: 1, maxLength: 100 }
-        description: { type: string, maxLength: 500 }
-        iconUrl: { type: string, maxLength: 512 }
-        conditionType: { $ref: '#/components/schemas/AchievementConditionType' }
-        conditionConfig: { $ref: '#/components/schemas/AchievementConditionConfig' }
-        rewardCoins: { type: integer, format: int64, minimum: 0 }
-        rewardBadgeId:
-          type: integer
-          format: int64
-          nullable: true
-          description: 奖励徽章 id；徽章必须存在且上架，否则返回 40001。奖励发放不占用商城库存；更新时 null 表示保持原值
-        sortOrder: { type: integer }
-        isActive: { type: boolean, description: 创建时缺省为 true；更新时缺省保持原值 }
+        progress: { $ref: '#/components/schemas/AchievementProgress' }
     TaskStatus:
       type: string
       description: |
@@ -6849,13 +6759,6 @@ components:
             data:
               type: array
               items: { $ref: '#/components/schemas/AchievementItem' }
-    AchievementResponse:
-      allOf:
-        - $ref: '#/components/schemas/Envelope'
-        - type: object
-          required: [data]
-          properties:
-            data: { $ref: '#/components/schemas/AchievementItem' }
     TaskListResponse:
       allOf:
         - $ref: '#/components/schemas/Envelope'

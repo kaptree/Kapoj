@@ -54,7 +54,6 @@ export const PERM = {
     announcement: { manage: 'contest.announcement.manage' },
   },
   gamification: {
-    achievement: { manage: 'gamification.achievement.manage' },
     task: { manage: 'gamification.task.manage' },
     badge: { manage: 'gamification.badge.manage' },
     title: { manage: 'gamification.title.manage' },
@@ -89,9 +88,8 @@ export const GUEST_PERM = {
   growth: 'guest.growth.view',
 } as const
 
-/** The four gamification domain manage permissions shown as admin tabs. */
+/** The three gamification domain manage permissions shown as admin tabs. */
 export const GAMIFICATION_MANAGE_PERMISSIONS: string[] = [
-  PERM.gamification.achievement.manage,
   PERM.gamification.task.manage,
   PERM.gamification.badge.manage,
   PERM.gamification.title.manage,

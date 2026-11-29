@@ -354,18 +354,6 @@ func TestSpendCoinsRejectsInvalidReference(t *testing.T) {
 func TestCreateInactiveRecordsPersistsFalse(t *testing.T) {
 	e := newCoinEnv(t)
 
-	achievement := &gamification.Achievement{
-		Code:            "inactive-achievement",
-		Name:            "未上架成就",
-		ConditionType:   "ac_count",
-		ConditionConfig: dbtypes.JSON[map[string]any]{Data: map[string]any{"threshold": 1}},
-		IsActive:        false,
-	}
-	require.NoError(t, e.db.Create(achievement).Error)
-	var gotAchievement gamification.Achievement
-	require.NoError(t, e.db.First(&gotAchievement, achievement.ID).Error)
-	assert.False(t, gotAchievement.IsActive)
-
 	now := time.Now()
 	task := &gamification.Task{
 		Title:      "未上架任务",
