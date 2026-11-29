@@ -98,7 +98,8 @@ func TestGamificationContentAudit(t *testing.T) {
 	tok := f.rbacToken(rbac.RoleCodeGamificationAdmin)
 
 	w, _ := f.do(http.MethodPost, "/api/tasks", tok,
-		taskBody("审计任务", nil, 10, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
+		taskBody("审计任务", []int64{f.addPublicProblem(t, "audit-task").ID}, 10,
+			time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var logs []rbac.AdminAuditLog
@@ -115,7 +116,8 @@ func TestGamificationContentAuditNotWrittenOnFailure(t *testing.T) {
 
 	// 非法输入（空标题）→ 400，不写审计。
 	w, _ := f.do(http.MethodPost, "/api/tasks", tok,
-		taskBody("", nil, 10, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
+		taskBody("", []int64{f.addPublicProblem(t, "audit-bad-task").ID}, 10,
+			time.Now().Add(-time.Hour), time.Now().Add(time.Hour)))
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var count int64

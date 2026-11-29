@@ -167,7 +167,7 @@ func (s *Service) buildUserStats(ctx context.Context, userID int64) (*UserStats,
 		Type       string
 	}
 	if err := db.Raw(`
-		SELECT p.id, p.difficulty, p.is_public, p.tags_json, p.type
+		SELECT p.id, p.difficulty, p.is_public, p.tags_json AS tags, p.type
 		FROM problems p
 		JOIN (SELECT DISTINCT problem_id FROM submissions
 		      WHERE user_id = ? AND status = 'accepted' AND agent_id IS NULL) s
@@ -335,14 +335,14 @@ func (s *Service) loadActivityStats(ctx context.Context, userID int64, stats *Us
 	stats.LearningRecommendations = learning.Recommendations
 
 	var cert struct{ Approved, Types int64 }
-	if err := db.Raw(`SELECT COUNT(*), COUNT(DISTINCT certificate_type_id) FROM certificates WHERE user_id = ? AND status = 'approved'`, userID).Scan(&cert).Error; err != nil {
+	if err := db.Raw(`SELECT COUNT(*) AS approved, COUNT(DISTINCT certificate_type_id) AS types FROM certificates WHERE user_id = ? AND status = 'approved'`, userID).Scan(&cert).Error; err != nil {
 		return err
 	}
 	stats.CertificatesApproved = cert.Approved
 	stats.CertificateTypes = cert.Types
 
 	var agent struct{ Created, Passed, Attempted, Rating int64 }
-	if err := db.Raw(`SELECT COUNT(*), COALESCE(MAX(passed_count),0), COALESCE(MAX(attempted_count),0), COALESCE(MAX(rating),0) FROM agents WHERE user_id = ?`, userID).Scan(&agent).Error; err != nil {
+	if err := db.Raw(`SELECT COUNT(*) AS created, COALESCE(MAX(passed_count),0) AS passed, COALESCE(MAX(attempted_count),0) AS attempted, COALESCE(MAX(rating),0) AS rating FROM agents WHERE user_id = ?`, userID).Scan(&agent).Error; err != nil {
 		return err
 	}
 	stats.AgentCreated = agent.Created

@@ -40,6 +40,17 @@ func newTaskEnv(t *testing.T) *taskEnv {
 	return &taskEnv{svc: gamification.NewService(repo), repo: repo, db: g, user: u}
 }
 
+// balanceExcludingAchievements returns coins without system achievement rewards,
+// so task/claim tests keep asserting their own payout.
+func (e *taskEnv) balanceExcludingAchievements(t *testing.T) int64 {
+	t.Helper()
+	var balance, achievementCoins int64
+	require.NoError(t, e.db.Raw(`SELECT coins FROM users WHERE id = ?`, e.user.ID).Scan(&balance).Error)
+	require.NoError(t, e.db.Raw(`SELECT COALESCE(SUM(amount), 0) FROM coin_transactions
+		WHERE user_id = ? AND reason = 'achievement'`, e.user.ID).Scan(&achievementCoins).Error)
+	return balance - achievementCoins
+}
+
 func (e *taskEnv) addProblem(t *testing.T, slug string, public bool) *problem.Problem {
 	t.Helper()
 	p := &problem.Problem{Title: slug, Slug: slug, IsPublic: public}
@@ -148,15 +159,14 @@ func TestTaskClaimAndAutoComplete(t *testing.T) {
 	assert.NotNil(t, done.CompletedAt)
 	assert.EqualValues(t, 80, done.RewardCoins)
 
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 80, balance)
 	var txCount int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.EqualValues(t, 1, txCount)
 	var tx gamification.CoinTransaction
-	require.NoError(t, e.db.Where("user_id = ?", e.user.ID).First(&tx).Error)
+	require.NoError(t, e.db.Where("user_id = ? AND reason = ?", e.user.ID, "task").First(&tx).Error)
 	assert.Equal(t, gamification.CoinEarn, tx.Type)
 	assert.Equal(t, "task", tx.Reason)
 	assert.Equal(t, "task", tx.RefType)
@@ -164,11 +174,10 @@ func TestTaskClaimAndAutoComplete(t *testing.T) {
 
 	// 重复补算不得重复发奖。
 	require.NoError(t, e.svc.EvaluateUser(ctx, e.user.ID))
-	balance, err = e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance = e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 80, balance)
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.EqualValues(t, 1, txCount)
 
 	// 已完成任务不能再次领取。
@@ -201,8 +210,7 @@ func TestTaskProgressExcludesAgentAcceptedSubmissions(t *testing.T) {
 	assert.Equal(t, gamification.TaskStatusClaimed, claimed.Status)
 	assert.EqualValues(t, 0, claimed.Progress, "Agent ACs must not advance task progress")
 	assert.Nil(t, claimed.CompletedAt)
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.Zero(t, balance, "Agent ACs must not pay a task reward")
 	var record gamification.UserTaskRecord
 	require.NoError(t, e.db.Where("user_id = ? AND task_id = ?", e.user.ID, task.ID).
@@ -228,8 +236,7 @@ func TestTaskProgressExcludesAgentAcceptedSubmissions(t *testing.T) {
 	assert.Equal(t, gamification.TaskStatusCompleted, done.Status)
 	assert.EqualValues(t, 2, done.Progress)
 	assert.NotNil(t, done.CompletedAt)
-	balance, err = e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance = e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 90, balance)
 	var txCount int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
@@ -276,8 +283,7 @@ func TestTaskDeadlineAndPreClaimAC(t *testing.T) {
 	require.NoError(t, err)
 	expired := findTask(t, items, task.ID)
 	assert.Equal(t, gamification.TaskStatusExpired, expired.Status)
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 0, balance)
 
 	// 截止后不能再次领取。
@@ -391,8 +397,7 @@ func TestInactiveClaimedTaskStillCompletes(t *testing.T) {
 	assert.Equal(t, gamification.TaskStatusCompleted, completed.Status)
 	assert.EqualValues(t, 2, completed.Progress)
 
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 80, balance)
 }
 
@@ -425,12 +430,11 @@ func TestTaskCompletionConcurrent(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 80, balance)
 	var txCount int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.EqualValues(t, 1, txCount)
 	var record gamification.UserTaskRecord
 	require.NoError(t, e.db.Where("user_id = ? AND task_id = ?", e.user.ID, task.ID).First(&record).Error)
@@ -523,21 +527,19 @@ func TestTaskCompletesAfterDeadlineForPreDeadlineACs(t *testing.T) {
 	assert.EqualValues(t, 1, partialItem.Progress)
 	assert.Nil(t, partialItem.CompletedAt)
 
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 60, balance)
 	var txCount int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.EqualValues(t, 1, txCount)
 
 	// 再次补算仍然只发一次。
 	require.NoError(t, e.svc.EvaluateUser(ctx, e.user.ID))
-	balance, err = e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance = e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 60, balance)
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.EqualValues(t, 1, txCount)
 }
 
@@ -571,8 +573,7 @@ func TestTaskShortenedDeadlineExcludesLateACs(t *testing.T) {
 	assert.False(t, completed)
 	require.NoError(t, e.svc.EvaluateUser(ctx, e.user.ID))
 
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.Zero(t, balance)
 	var record gamification.UserTaskRecord
 	require.NoError(t, e.db.Where("user_id = ? AND task_id = ?", e.user.ID, task.ID).
@@ -580,7 +581,7 @@ func TestTaskShortenedDeadlineExcludesLateACs(t *testing.T) {
 	assert.Equal(t, gamification.TaskRecordClaimed, record.Status)
 	var txCount int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.Zero(t, txCount)
 }
 
@@ -607,12 +608,11 @@ func TestTaskShortenedDeadlineStillCompletesEarlyACs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, completed)
 
-	balance, err := e.repo.Balance(ctx, e.user.ID)
-	require.NoError(t, err)
+	balance := e.balanceExcludingAchievements(t)
 	assert.EqualValues(t, 70, balance)
 	var txCount int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "task").Count(&txCount).Error)
 	assert.EqualValues(t, 1, txCount)
 }
 

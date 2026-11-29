@@ -217,9 +217,7 @@ describe('AchievementsView', () => {
   })
 
   it('reloads when the login state changes', async () => {
-    vi.mocked(listAchievements)
-      .mockResolvedValueOnce(catalog())
-      .mockResolvedValueOnce(catalog())
+    vi.mocked(listAchievements).mockResolvedValueOnce(catalog()).mockResolvedValueOnce(catalog())
     const { wrapper, auth } = await mountPage()
     expect(listAchievements).toHaveBeenCalledTimes(1)
 

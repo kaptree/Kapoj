@@ -8,7 +8,7 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/httpx"
 )
 
-var achievementCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,63}$`)
+var achievementCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{1,63}$`)
 
 func validateText(field, value string, minLen, maxLen int) error {
 	if !utf8.ValidString(value) {

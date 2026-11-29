@@ -44,6 +44,9 @@ type AchievementBackfillState struct {
 	UpdatedAt   time.Time  `gorm:"type:timestamptz;not null"`
 }
 
+// TableName 固定为迁移中的单数表名，避免 GORM 默认复数化。
+func (AchievementBackfillState) TableName() string { return "achievement_backfill_state" }
+
 // Task 是管理员发布的金币任务。
 type Task struct {
 	ID            int64               `gorm:"primaryKey"`

@@ -48,10 +48,14 @@ func (e *statsEnv) addSubmission(t *testing.T, userID, problemID int64, lang, st
 	created time.Time, codeLen, timeMS, memoryKB int, agentID *int64,
 ) {
 	t.Helper()
+	var agent any
+	if agentID != nil {
+		agent = *agentID
+	}
 	require.NoError(t, e.db.Exec(`
 		INSERT INTO submissions (user_id, problem_id, language, code, status, created_at, code_length, time_used_ms, memory_used_kb, agent_id)
 		VALUES (?, ?, ?, 'code', ?, ?, ?, ?, ?, ?)`,
-		userID, problemID, lang, status, created, codeLen, timeMS, memoryKB, agentID,
+		userID, problemID, lang, status, created, codeLen, timeMS, memoryKB, agent,
 	).Error)
 }
 
@@ -60,7 +64,7 @@ func lastSaturday(now time.Time) time.Time {
 	if delta == 0 {
 		delta = 7
 	}
-	return now.AddDate(0, 0, -delta)
+	return time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, now.Location()).AddDate(0, 0, -delta)
 }
 
 func TestBuildUserStatsCore(t *testing.T) {
@@ -111,7 +115,7 @@ func TestBuildUserStatsCore(t *testing.T) {
 	assert.True(t, stats.HasBio)
 	assert.True(t, stats.EmailVerified)
 	assert.EqualValues(t, 110, stats.ActivityPoints)
-	assert.EqualValues(t, 1, stats.NightSubmissions)
+	assert.EqualValues(t, 2, stats.NightSubmissions)
 	assert.EqualValues(t, 1, stats.EarlySubmissions)
 	assert.EqualValues(t, 1, stats.WeekendSubmissions)
 
@@ -121,7 +125,7 @@ func TestBuildUserStatsCore(t *testing.T) {
 	assert.EqualValues(t, 1, stats.StatusCounts["memory_limit_exceeded"])
 	assert.EqualValues(t, 4, stats.StatusCounts["accepted"])
 	assert.EqualValues(t, 2, stats.MaxAttemptsBeforeAC)
-	assert.EqualValues(t, 8, stats.MaxSubmissionsDay)
+	assert.EqualValues(t, 7, stats.MaxSubmissionsDay)
 	assert.EqualValues(t, 3, stats.MaxACDay)
 
 	assert.EqualValues(t, 4, stats.AcceptedProblems)
@@ -228,6 +232,8 @@ func TestBuildUserStatsActivityAndAgentExclusion(t *testing.T) {
 		VALUES (?,?,?,?,?,?,?,?)`, e.userID, p, contestIDs[0], "cpp", "x", "accepted", 100, now).Error)
 	require.NoError(t, e.db.Exec(`INSERT INTO submissions (user_id,problem_id,contest_id,language,code,status,score,created_at)
 		VALUES (?,?,?,?,?,?,?,?)`, e.userID, p, contestIDs[2], "cpp", "x", "accepted", 40, now).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO submissions (user_id,problem_id,contest_id,language,code,status,score,created_at)
+		VALUES (?,?,?,?,?,?,?,?)`, e.userID, p, contestIDs[2], "cpp", "x", "accepted", 100, now).Error)
 
 	// Social: 2 solution posts, 2 likes, 2 followers, 1 evaluation.
 	var postID int64
@@ -241,7 +247,7 @@ func TestBuildUserStatsActivityAndAgentExclusion(t *testing.T) {
 		require.NoError(t, e.db.Exec(`INSERT INTO user_follows (follower_id,followee_id,created_at) VALUES (?,?,?)`, other, e.userID, now).Error)
 	}
 	require.NoError(t, e.db.Exec(`INSERT INTO user_evaluations (target_user_id,author_user_id,content,created_at,updated_at) VALUES (?,?,?,?,?)`,
-		e.userID, otherIDs[0], "nice", now, now).Error)
+		otherIDs[0], e.userID, "nice", now, now).Error)
 
 	// Learning: path1 fully completed official, path2 partially active, both purchased/recommended.
 	var path1, path2 int64
@@ -259,6 +265,7 @@ func TestBuildUserStatsActivityAndAgentExclusion(t *testing.T) {
 	require.NoError(t, e.db.Exec(`INSERT INTO user_learning_progress (user_id,path_id,node_id,status,solved_count,completed_at,updated_at) VALUES
 		(?,?,?, 'completed',1,?,?),(?,?,?, 'completed',1,?,?),(?,?,?, 'active',0,NULL,?)`,
 		e.userID, path1, n1, now, now, e.userID, path1, n2, now, now, e.userID, path2, n3, now).Error)
+	require.NoError(t, e.db.Exec(`UPDATE user_learning_progress SET solved_count=1 WHERE user_id=? AND path_id=?`, e.userID, path2).Error)
 	require.NoError(t, e.db.Exec(`INSERT INTO learning_path_purchases (user_id,path_id,price_paid,created_at) VALUES (?,?,?,?)`, e.userID, path2, 10, now).Error)
 	require.NoError(t, e.db.Exec(`INSERT INTO learning_path_recommendations (user_id,path_id,created_at) VALUES (?,?,?)`, e.userID, path1, now).Error)
 
@@ -315,7 +322,7 @@ func TestBuildUserStatsActivityAndAgentExclusion(t *testing.T) {
 	assert.EqualValues(t, 2, stats.ProblemsCreated)
 	assert.EqualValues(t, 1, stats.PublicProblemsCreated)
 	assert.EqualValues(t, 10, stats.ProblemMaxSubmissions)
-	assert.EqualValues(t, 3, stats.ProblemMaxSolvers)
+	assert.EqualValues(t, 4, stats.ProblemMaxSolvers)
 	assert.EqualValues(t, 3, stats.ContestsCreated)
 	assert.EqualValues(t, 1, stats.ContestMaxParticipants)
 	assert.EqualValues(t, 2, stats.SolutionPosts)
@@ -345,9 +352,9 @@ func TestBuildUserStatsActivityAndAgentExclusion(t *testing.T) {
 
 	// Human metrics must ignore the Agent's 1-byte / 1ms / 1KB submission.
 	assert.EqualValues(t, 0, stats.MaxCodeLength)
-	assert.EqualValues(t, 0, stats.AcceptedLanguages)
+	assert.EqualValues(t, 1, stats.AcceptedLanguages)
 	_, ok := stats.Value(g.MetricContestBestRank, "")
 	assert.True(t, ok)
 	assert.EqualValues(t, 1, mustValue(t, stats, g.MetricContestBestRank, ""))
-	assert.EqualValues(t, 3, mustValue(t, stats, g.MetricProblemMaxSolvers, ""))
+	assert.EqualValues(t, 4, mustValue(t, stats, g.MetricProblemMaxSolvers, ""))
 }

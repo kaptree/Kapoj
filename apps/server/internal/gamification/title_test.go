@@ -165,7 +165,7 @@ func TestTitleUnlockConditions(t *testing.T) {
 		assert.NotEqual(t, broken.ID, item.ID)
 	}
 
-	// 达成三种条件：Rating 提升、1 道 AC、解锁 first-ac 成就。
+	// 达成三种条件：Rating 提升、1 道 AC、解锁 solve.first 成就。
 	require.NoError(t, e.db.Model(&user.User{}).Where("id = ?", e.user.ID).
 		Update("rating", 1600).Error)
 	e.addAcceptedProblem(t, "title-rating-problem")
@@ -207,7 +207,7 @@ func TestTitleUnlockConditions(t *testing.T) {
 	require.NoError(t, e.db.Model(&gamification.UserTitle{}).
 		Where("user_id = ?", e.user.ID).Count(&unlockCount).Error)
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&txCount).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "title_purchase").Count(&txCount).Error)
 	assert.EqualValues(t, 3, unlockCount)
 	assert.EqualValues(t, 0, txCount)
 }
@@ -242,7 +242,7 @@ func TestTitlePurchaseAndEquipExclusive(t *testing.T) {
 	assert.EqualValues(t, 50, e.balance(t))
 	var rows int64
 	require.NoError(t, e.db.Model(&gamification.CoinTransaction{}).
-		Where("user_id = ?", e.user.ID).Count(&rows).Error)
+		Where("user_id = ? AND reason = ?", e.user.ID, "title_purchase").Count(&rows).Error)
 	assert.EqualValues(t, 0, rows)
 
 	// 购买 A 扣款并写流水。
@@ -253,7 +253,7 @@ func TestTitlePurchaseAndEquipExclusive(t *testing.T) {
 	assert.EqualValues(t, 400, e.balance(t))
 
 	var txs []gamification.CoinTransaction
-	require.NoError(t, e.db.Where("user_id = ?", e.user.ID).Find(&txs).Error)
+	require.NoError(t, e.db.Where("user_id = ? AND reason = ?", e.user.ID, "title_purchase").Find(&txs).Error)
 	require.Len(t, txs, 1)
 	assert.EqualValues(t, -100, txs[0].Amount)
 	assert.Equal(t, gamification.CoinSpend, txs[0].Type)

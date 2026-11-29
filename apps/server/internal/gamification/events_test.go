@@ -91,9 +91,11 @@ func insertAgentSubmission(t *testing.T, env *eventsEnv, agentID int64, status s
 
 func coinBalance(t *testing.T, env *eventsEnv) int64 {
 	t.Helper()
-	var coins int64
+	var coins, achievementCoins int64
 	require.NoError(t, env.db.Raw(`SELECT coins FROM users WHERE id = ?`, env.user.ID).Scan(&coins).Error)
-	return coins
+	require.NoError(t, env.db.Raw(`SELECT COALESCE(SUM(amount), 0) FROM coin_transactions
+		WHERE user_id = ? AND reason = 'achievement'`, env.user.ID).Scan(&achievementCoins).Error)
+	return coins - achievementCoins
 }
 
 func coinTransactionCount(t *testing.T, env *eventsEnv, reason string) int64 {

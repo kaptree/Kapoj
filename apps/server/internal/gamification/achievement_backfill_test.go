@@ -36,11 +36,14 @@ func TestAchievementBackfillBatchesAndSkipsTaskTitleSideEffects(t *testing.T) {
 
 	e.svc.RunAchievementBackfill(context.Background())
 
-	for _, id := range append([]int64{e.userID}, others...) {
+	for _, id := range []int64{e.userID, others[0]} {
 		var count int64
 		require.NoError(t, e.db.Raw(`SELECT COUNT(*) FROM user_achievements WHERE user_id=? AND achievement_code='solve.first'`, id).Scan(&count).Error)
 		assert.EqualValues(t, 1, count, "user %d", id)
 	}
+	var noACCount int64
+	require.NoError(t, e.db.Raw(`SELECT COUNT(*) FROM user_achievements WHERE user_id=? AND achievement_code='solve.first'`, others[1]).Scan(&noACCount).Error)
+	assert.Zero(t, noACCount, "user without AC must not unlock solve.first")
 	var completed *time.Time
 	require.NoError(t, e.db.Raw(`SELECT completed_at FROM achievement_backfill_state WHERE id=1`).Scan(&completed).Error)
 	assert.NotNil(t, completed)
