@@ -3,7 +3,7 @@
 > 本文档基于 `plan.md` 细化，是 kapOJ（Kap Online Judge）平台的详细开发规格说明书。
 > 目标：**打造出最有趣味的 Online Judge 平台**。
 > 文档包含完整的架构设计、数据库设计、模块需求，并为每个模块提供了可直接交给 Codex 的**开发提示词（Prompt）**。
-> 开发进度以 [`docs/任务清单.md`](docs/任务清单.md) 为准，每次变更记录见 [`docs/开发日志.md`](docs/开发日志.md)，前端 UI 迁移见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。当前进度：**M0–M9 全部里程碑已完成**；跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、系统状态、系统内置 200 项成就与成就卡片视觉升级均已交付。
+> 开发进度以 [`docs/任务清单.md`](docs/任务清单.md) 为准，每次变更记录见 [`docs/开发日志.md`](docs/开发日志.md)，前端 UI 迁移见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。当前进度：**M0–M9 全部里程碑已完成**；跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、评测检索、Agent 曲线、侧边栏三态、系统状态、系统内置 200 项成就与成就卡片视觉升级均已交付。
 
 
 > **历史参考**：本文档第 5–8 章的 Codex 提示词为早期草案，仍保留 Element Plus、Monaco、ECharts 等当时技术方案；当前实现已使用 PrimeVue 4、CodeMirror 6，并以原生 SVG/CSS 绘制统计曲线。当前技术栈以第 2 节和 `apps/web/package.json` 为准。
