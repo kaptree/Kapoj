@@ -1,6 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import ProgressBar from 'primevue/progressbar'
 import Select from 'primevue/select'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -107,10 +106,13 @@ describe('AchievementsView', () => {
     expect(wrapper.text()).toContain('成就墙')
     expect(wrapper.text()).toContain('已解锁 3 / 200')
     expect(wrapper.findAll('.achievement-card')).toHaveLength(200)
+    expect(wrapper.findAll('.achievement-card.is-unlocked')).toHaveLength(3)
     expect(wrapper.find('.category-icon.pi-flag').exists()).toBe(true)
-    expect(wrapper.find('.tier-tag.tier-bronze').text()).toBe('铜')
-    expect(wrapper.text()).toContain('金币 +2')
-    expect(wrapper.text()).toContain('解锁时间')
+    expect(wrapper.find('.achievement-card.tier-bronze .tier-dot').exists()).toBe(true)
+    expect(wrapper.find('.achievement-card.is-unlocked .status.is-on').text()).toContain('UNLOCKED')
+    expect(wrapper.find('.achievement-card:not(.is-unlocked) .status').text()).toContain('LOCKED')
+    expect(wrapper.find('.card-ref').text()).toBe('achievement.1')
+    expect(wrapper.find('.reward').text()).toContain('+2')
     expect(wrapper.text()).toContain('2026/1/1')
     wrapper.unmount()
   })
@@ -177,7 +179,7 @@ describe('AchievementsView', () => {
     const { wrapper } = await mountPage()
 
     expect(wrapper.text()).toContain('20 / ≤ 10')
-    expect(wrapper.findComponent(ProgressBar).props('value')).toBe(50)
+    expect(wrapper.find('.progress-fill').attributes('style')).toContain('width: 50%')
     wrapper.unmount()
   })
 
@@ -196,9 +198,9 @@ describe('AchievementsView', () => {
     ])
     const { wrapper } = await mountPage()
 
-    expect(wrapper.text()).toContain('暂无数据')
+    expect(wrapper.find('.progress-value').text()).toBe('暂无数据')
     expect(wrapper.text()).not.toContain('0 / ≤ 10')
-    expect(wrapper.findComponent(ProgressBar).props('value')).toBe(0)
+    expect(wrapper.find('.progress-fill').attributes('style')).toContain('width: 0%')
     wrapper.unmount()
   })
 
