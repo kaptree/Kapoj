@@ -375,7 +375,7 @@ watch(
 
 .card-ref {
   overflow: hidden;
-  color: var(--kapoj-text-muted);
+  color: var(--kapoj-text-secondary);
   font-family: var(--kapoj-font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
@@ -408,7 +408,7 @@ watch(
 }
 
 .status.is-on {
-  color: var(--kapoj-success);
+  color: color-mix(in srgb, var(--kapoj-success) 78%, var(--kapoj-text));
   background: color-mix(in srgb, var(--kapoj-success) 7%, transparent);
   border-color: color-mix(in srgb, var(--kapoj-success) 30%, var(--kapoj-border));
 }
@@ -452,7 +452,7 @@ watch(
   gap: 10px;
   min-height: 24px;
   padding-top: 10px;
-  color: var(--kapoj-text-muted);
+  color: var(--kapoj-text-secondary);
   font-size: 11px;
   border-top: 1px solid var(--kapoj-border);
 }
@@ -512,7 +512,7 @@ watch(
 }
 
 .foot-label {
-  color: var(--kapoj-text-muted);
+  color: var(--kapoj-text-secondary);
   font-size: 9px;
   letter-spacing: 0.1em;
 }
@@ -537,7 +537,7 @@ watch(
 
 .progress-value {
   flex: 0 0 auto;
-  color: var(--kapoj-text-muted);
+  color: var(--kapoj-text-secondary);
   font-family: var(--kapoj-font-mono);
 }
 
@@ -564,10 +564,6 @@ watch(
 .progress-item.is-empty .progress-track {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--kapoj-border);
-}
-
-.progress-item.is-empty .progress-value {
-  color: var(--kapoj-text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

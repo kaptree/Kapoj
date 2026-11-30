@@ -113,6 +113,7 @@ describe('AchievementsView', () => {
     expect(wrapper.find('.achievement-card:not(.is-unlocked) .status').text()).toContain('LOCKED')
     expect(wrapper.find('.card-ref').text()).toBe('achievement.1')
     expect(wrapper.find('.reward').text()).toContain('+2')
+    expect(wrapper.find('.achievement-card.is-unlocked .progress-item').exists()).toBe(false)
     expect(wrapper.text()).toContain('2026/1/1')
     wrapper.unmount()
   })
@@ -199,6 +200,7 @@ describe('AchievementsView', () => {
     const { wrapper } = await mountPage()
 
     expect(wrapper.find('.progress-value').text()).toBe('暂无数据')
+    expect(wrapper.find('.progress-item.is-empty').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('0 / ≤ 10')
     expect(wrapper.find('.progress-fill').attributes('style')).toContain('width: 0%')
     wrapper.unmount()
