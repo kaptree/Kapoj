@@ -1,5 +1,8 @@
 # M1-C 测评记录、SSE 与提交页 Implementation Plan
 
+> **历史参考（2026-11-30 标注）**：本文是当时的实施计划/设计草案，文中的 Element Plus、Monaco、ECharts 等为历史技术方案；当前实现已迁移到 PrimeVue 4、CodeMirror 6，并以 [`DEVELOPMENT.md`](../../../DEVELOPMENT.md) 与 `apps/web/package.json` 为准。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 用户可以查看全平台测评记录并按题目/比赛/语言/状态/用户/昵称筛选，评测状态通过 SSE 实时刷新；题目页可以在 Monaco 编辑器中提交代码；本人 AC 后可以看到题解。

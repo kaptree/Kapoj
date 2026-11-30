@@ -3,7 +3,10 @@
 > 本文档基于 `plan.md` 细化，是 kapOJ（Kap Online Judge）平台的详细开发规格说明书。
 > 目标：**打造出最有趣味的 Online Judge 平台**。
 > 文档包含完整的架构设计、数据库设计、模块需求，并为每个模块提供了可直接交给 Codex 的**开发提示词（Prompt）**。
-> 开发进度见 [`docs/任务清单.md`](docs/任务清单.md)，每次变更记录见 [`docs/开发日志.md`](docs/开发日志.md)，前端 UI 迁移见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。当前进度：**M4-2A、M4-2B、M4-2C、M4-3、M4-4、RBAC-D、M5-A、M5-4、M5-5、M5-6、M5-7 与 M5-8 已完成**（M0–M3 已完成；M4 已完成；M5 已完成。M4-A 交付 Rated 比赛 Rating 结算、8 级等级、Rating 历史与 Rating 榜后端；M4-B 交付活跃度、每日签到金币、共享分与活跃度/共享榜后端；M4-C 交付排行榜页、签到、Rating 历史卡片、导航与首页入口；M4-2A 交付学习路线模型、权限、路线/节点 CRUD 与树结构；M4-2B 交付服务端进度计算（AC 事件补算 + 读取补算、完成锁存）与题目下线/删除守卫；M4-2C 交付学习路线前端（列表/算法之树详情/TreeTable 编辑器/官方管理页，UI-31）；M4-3 交付轻量社交互动（题解点赞、用户关注、站内通知，回复/点赞/关注接入活跃度与共享分，前端点赞按钮/关注 Dialog/通知铃铛/通知页，UI-32，见 4.8）；M4-4 交付 Rating 衰减与赛季重置（`rating.settings.manage` 权限与 Rating 分组、管理设置 API、`/admin/rating` 设置页、月度高分段衰减、赛季软重置、`decay`/`season_reset` 历史与公开赛季接口）；RBAC-A 交付权限目录、内置角色、首次 Seed/旧角色映射、实时 Access 解析、权限中间件与 `/users/me` 权限字段；RBAC-B 交付角色 CRUD/权限矩阵、用户角色分配、封禁/解封、审计日志与仪表盘统计 API；RBAC-C 交付题目/比赛/测评/游戏化/学习路线管理接口的权限码迁移、Viewer 能力拆分与内容管理审计；RBAC-D 交付 `auth.can`/`canAny`/路由 meta、AdminLayout 管理壳、仪表盘/用户管理/角色权限/审计日志页面与菜单/路由/按钮权限化，以及文档、HTTP 冒烟与浏览器 E2E；M5-A 交付 AI 后端基础（多 provider 配置、用户 API key AES-GCM 加密存储、OpenAI 兼容补全/格式化/优化与题目 AI 提示缓存/限流，AI 路由始终挂载、未配置密钥时返回 40002）；M5-5 交付 AI 前端（提交页 AI 补全/格式化/优化工具栏、题目详情 AI 提示、`/settings/ai` AI 配置页与用户菜单入口，见 §6.5）；M5-6 交付 HydroOJ 题包导入（`POST /api/problems/import/hydro`、大小限制/防路径穿越、slug 冲突不覆盖、默认下线、逐题部分成功与整包回滚，见 §7）与题目详情公开创建者摘要（`author{id,username,nickname}`），前端新增 `/problems/import` 导入页、题目列表「导入题包」入口与详情创建者链接。AI 出题造数据（M5-4）已交付：标程 → AI 纯 Python 3 造数据脚本 → judge 沙盒生成输入/输出 → 预览确认入库，见 §6.4；M5-7 证书认证已交付（证书类型/提交/审核/公开验证码核验，见 §5.6）；头像上传（M5-8）已交付（本地存储上传/移除、公开读取、上传优先与外链替换语义，见 §4.1）；账号安全已交付（修改密码 + 活跃会话：会话列表/退出其他/退出所有、sessionId/Redis 会话结构、改密限流 42904，见 §4.1））。前端 UI 已完成 UI-00～UI-20 的 PrimeVue 4 迁移（含 UI-19 题库编辑与 UI-20 异常页）、UI-30（M4-C 排行榜/历史）、UI-31（M4-7 学习路线）、UI-32（M4-3 社交互动）与 RBAC-D 管理后台页面直接实现，Element Plus 依赖与过渡样式已移除；该迁移已提交。题目详情页已改造为「题面 + 提示卡片 + 右侧四资源卡片」，并交付官方题解（创建者编辑 + 金币解锁）、解题思路论坛（帖子/回复/软删除）、提交统计页与关联比赛页，详见 4.3；题目主更新不再写入题解字段，官方题解专用接口是唯一写入口。
+> 开发进度以 [`docs/任务清单.md`](docs/任务清单.md) 为准，每次变更记录见 [`docs/开发日志.md`](docs/开发日志.md)，前端 UI 迁移见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。当前进度：**M0–M9 全部里程碑已完成**；跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、系统状态、系统内置 200 项成就与成就卡片视觉升级均已交付。
+
+
+> **历史参考**：本文档第 5–8 章的 Codex 提示词为早期草案，仍保留 Element Plus、Monaco、ECharts 等当时技术方案；当前实现已使用 PrimeVue 4、CodeMirror 6，并以原生 SVG/CSS 绘制统计曲线。当前技术栈以第 2 节和 `apps/web/package.json` 为准。
 
 ---
 
@@ -70,20 +73,20 @@ kapOJ 是一个融合 **竞技评测 + 游戏化成长体系 + AI 辅助** 的�
 
 | 层次     | 技术选型                                                   | 说明                                                                             |
 | -------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 前端     | Vue 3 + TypeScript + Vite + Pinia + PrimeVue 4 + ECharts | SPA，响应式，榜单/统计用 ECharts；Element Plus 已完全移除 |
-| 编辑器   | md-editor-v3（题面 Markdown）、Monaco Editor（代码）       | 统一题面与代码编辑方案；替代早期的 mavon-editor（维护不活跃，对 Vue 3 支持有限） |
-| 后端     | Go 1.22+ + Gin + GORM                                      | 高性能、高并发、编译为单一二进制部署（既定方案，不随文档调整而变更）             |
+| 前端     | Vue 3 + TypeScript + Vite + Pinia + PrimeVue 4 | SPA，响应式；统计曲线使用原生 SVG/CSS，无图表库；旧 UI 组件库已迁移 |
+| 编辑器   | md-editor-v3（题面 Markdown）、CodeMirror 6（代码）        | CodeMirror 替代 Monaco：包体更小、异步加载，支持五种提交语言；题面继续使用 md-editor-v3 |
+| 后端     | Go 1.26 + Gin + GORM                                        | 高性能、高并发、编译为单一二进制部署（以 `apps/server/go.mod` 为准）              |
 | 数据库   | PostgreSQL 17                                              | 主存储                                                                           |
 | 缓存     | Redis                                                      | 会话、排行榜、限流、任务队列                                                     |
 | 消息队列 | Asynq（基于 Redis）                                        | 评测任务异步调度                                                                 |
 | 评测沙盒 | 独立评测服务 + Docker 容器隔离                             | 多语言编译运行，资源限制                                                         |
 | 对象存储 | MinIO / 本地文件系统                                       | 题目数据、徽章图片、证书、用户头像                                                         |
-| AI 对接  | OpenAI 兼容 API                                            | DeepSeek / OpenAI / Qwen / GLM 统一接入                                          |
-| 部署     | Docker Compose / K8s                                       | 前后端、评测服务容器化                                                           |
+| AI 对接  | OpenAI 兼容 API + Anthropic 协议                           | DeepSeek / OpenAI / Qwen / GLM 与用户自定义模型统一接入                           |
+| 部署     | Docker Compose                                             | 前后端、评测服务容器化；当前仓库未提供 K8s 清单                                   |
 
 **实现差异（M0）**：`apps/server/go.mod` 要求 Go 1.26，因为最新版 go-redis 与 golang.org/x/* 依赖需要它；仍符合「Go 1.22+」。前端 TypeScript 固定为 5.9，因为 TypeScript 7 不再提供 vue-tsc 与 openapi-typescript 依赖的编译器 API。
 
-**前端 UI 栈（2026-11-08，迁移已完成）**：默认 UI 组件库已切换为 PrimeVue `4.5.5`（`@primeuix/themes 1.2.5`、`primeicons 7.0.0`），并落地暗色优先的科技风 tokens、`AppPageHeader` / `AppSurface` / `AppFormField` 等共享组件、框架无关的 `validation.ts` 与局部中文 PrimeVue locale。现有 UI 任务 UI-00～UI-20 已全部完成迁移，M4-C 新增的排行榜页、`RatingLevelName`、`RatingHistoryCard` 与签到卡片直接使用 PrimeVue 4（UI-30）；Element Plus 依赖、`main.ts` 引导与过渡样式已彻底移除，legacy allowlist 清空。详细 backlog、设计决策与逐项验证见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。下文历史提示词中的 Element Plus 为初始方案草案，当前实现以本段与迁移文档为准。
+**前端 UI 栈（2026-11-08，迁移已完成）**：默认 UI 组件库已切换为 PrimeVue `4.5.5`（`@primeuix/themes 1.2.5`、`primeicons 7.0.0`），并落地暗色优先的科技风 tokens、`AppPageHeader` / `AppSurface` / `AppFormField` 等共享组件、框架无关的 `validation.ts` 与局部中文 PrimeVue locale。现有 UI 任务 UI-00～UI-20 已全部完成迁移，M4-C 新增的排行榜页、`RatingLevelName`、`RatingHistoryCard` 与签到卡片直接使用 PrimeVue 4（UI-30）；旧 UI 组件库依赖、`main.ts` 引导与过渡样式已彻底移除，legacy allowlist 清空。详细 backlog、设计决策与逐项验证见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。下文历史提示词中的旧 UI 方案为初始草案，当前实现以本段与迁移文档为准。
 
 ### 2.2 系统架构图
 
@@ -898,7 +901,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 超时与重试：任务在 Asynq 中设置 10 分钟超时，最多重试 3 次；judge 的 `ShutdownTimeout` 为 2 分钟，进程启动与关闭时都会按实例标签清扫容器。实例标签取 `KAPOJ_JUDGE_INSTANCE`（默认主机名），多实例部署时必须各不相同。
 - 崩溃恢复：judge 启动后及每分钟扫描一次：创建超过 1 分钟仍为 `pending`、或超过 15 分钟仍为 `judging` 的提交会重新入队；`Claim`/`Finish` 的幂等性保证不会重复计数。这同时覆盖“数据库已提交但入队前进程崩溃”和异步队列丢失两种情况。
 - 日志脱敏：GORM 使用 `ParameterizedQueries`，慢查询/错误日志只出现占位符，不包含源代码或密码哈希。
-- 前端提交页：`/problems/:id/submit` 使用 Monaco（本地 worker、无 CDN），支持 c/cpp/python3/java/go，代码草稿按题目与语言保存在浏览器本地；提交后跳转测评记录。
+- 前端提交页：`/problems/:id/submit` 使用 CodeMirror 6（本地语言包、无 CDN），支持 c/cpp/python3/java/go，代码草稿按题目与语言保存在浏览器本地；提交后跳转测评记录。
 - 统计：`submit_count` 创建提交时递增；`accept_count` 仅在首次把提交从 `judging` 改为 `accepted` 时递增。
 - 已知限制：M1 不评测交互题；Java 堆上限按题内存减 64 MB（最低 16 MB）；wall timeout 仍作为挂起程序的硬保护，CPU 时间不可用时 TLE 回退墙钟；Docker socket 等价于宿主机 root 权限，生产需独立评测主机或 rootless Docker。传统题的测试点共用运行容器；special judge 的 checker 仍按测试点单独运行（用户程序已批量执行）。cgroup 只读时内存峰值为采样近似值，不是内核 `memory.peak` 的精确值。
 
@@ -998,7 +1001,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 
 **实现状态（M1-A）**
 
-- 后端题目 CRUD、测试数据管理、checker 上传与前端题目列表、详情、编辑页、测评记录页、Monaco 提交页均已完成；提交、评测与 SSE 实时刷新已在 M1-B/M1-C 交付。
+- 后端题目 CRUD、测试数据管理、checker 上传与前端题目列表、详情、编辑页、测评记录页、CodeMirror 6 提交页均已完成；提交、评测与 SSE 实时刷新已在 M1-B/M1-C 交付。
 - 权限（RBAC-C）：`POST /problems` 需要 `problem.create`；`PUT /problems/:id` 需要 `problem.update`，修改 `isPublic`（公开/下线）额外要求 `problem.publish`（仅 `problem.update` 不能发布/下线）；`DELETE` 需要 `problem.delete`；测试点与排序需要 `problem.testcase.manage`；checker 上传需要 `problem.checker.manage`。`super_admin` 总是放行。未公开题目对无 `problem.view_hidden` 者返回 40400，与不存在一致；`contest_admin` 不因比赛管理权限看到隐藏题。
 - 创建时忽略 `isPublic`，新题一律未公开；发布需至少 1 个测试点，特判题还需已上传 checker；公开题目不能删除最后一个测试点。发布校验与删除保护都在题目行锁事务内完成，并发删除测试点不会让公开题目变成 0 个测试点。
 - **更新是整体替换**：`PUT /problems/:id` 必须提交全部可编辑字段；未提交的字符串/数组会清空，`isPublic` 缺省为 `false`（即下线）。前端编辑页会先加载完整题目再提交。题目创建/更新的 JSON 请求体上限为 6 MiB。
@@ -1277,8 +1280,8 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 隐藏题目：公开列表只显示 `problems.is_public=true` 的提交（登录用户额外可看到自己的提交）；他人隐藏题的提交列表/详情需要 `problem.view_hidden`，其他用户返回 40400；`contest_admin` 不因比赛管理权限看到隐藏题。比赛进行中他人提交的代码/成绩/测试点需要 `submission.view_live_contest` 才可查看（本人、赛后恢复）。
 - 昵称为不区分大小写的模糊匹配，按字面量转义 `%`/`_`；非法 status/language/负 id 返回 40001。
 - Web 在创建提交（pending）与入队失败（system_error）、judge 在领取任务（judging）与写入终态后，都会向 Redis 频道 `kapoj:submissions` 发布 submission id；Web 端 SSE 订阅该频道，连接建立时立即发送注释行、每 15 秒 keep-alive，浏览器断线由 EventSource 自动重连。前端在 `onopen` 补拉一次并每 30 秒兜底刷新，避免 Redis/网络短暂中断造成列表长期停留在旧状态。
-- 前端：`/submissions` 记录页（筛选、分页、状态彩色标签、详情抽屉、SSE 自动刷新）；`/problems/:id/submit` 提交页（Monaco、语言切换、代码改动 500ms 防抖写入本地草稿，存储异常不影响提交）；题目详情页在本人 AC 后显示「解题思路」「解题代码」。
-- Monaco 使用本地打包的 editor worker，不访问 CDN；提交页路由懒加载编辑器，避免影响首屏体积。
+- 前端：`/submissions` 记录页（筛选、分页、状态彩色标签、详情抽屉、SSE 自动刷新）；`/problems/:id/submit` 提交页（CodeMirror 6、语言切换、代码改动 500ms 防抖写入本地草稿，存储异常不影响提交）；题目详情页在本人 AC 后显示「解题思路」「解题代码」。
+- CodeMirror 6 使用本地打包的语言包，不访问 CDN；提交页路由异步加载编辑器，避免影响首屏体积。
 
 ---
 
@@ -1321,17 +1324,19 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 >
 > `system.settings.manage`（既有权限码，分组「管理后台」）自 2026-11-21 起用于“系统 → 评测设置”页面与 `GET/PUT /api/admin/judge/settings`；不新增权限码，默认仅 `super_admin` 可用，写审计 action=`system.settings.manage`、target=`judge_settings`。
 
-**内置角色（7 个，均由首次 Seed 创建，`is_system=true`）**
+**内置角色（9 个，均由首次 Seed 创建，`is_system=true`）**
 
 | code | 名称 | 权限 |
 |------|------|------|
 | `super_admin` | 超级管理员 | 绕过所有权限检查；不写 `role_permissions` 行，不可删除/不可改权限 |
-| `content_admin` | 内容管理员 | `admin.dashboard.view` + 全部 `problem.*` + `learning_path.official.manage`、`learning_path.admin.read` |
-| `contest_admin` | 比赛管理员 | `admin.dashboard.view` + 全部 `contest.*` + `submission.view_live_contest` |
+| `content_admin` | 内容管理员 | `admin.dashboard.view` + 全部 `problem.*` + `submission.rejudge` + `learning_path.official.manage`、`learning_path.admin.read` |
+| `problem_author` | 出题人 | `problem.create/update/publish/delete`、`problem.testcase.manage`、`problem.checker.manage`；仅能操作本人题目 |
+| `contest_admin` | 比赛管理员 | `admin.dashboard.view` + 全部 `contest.*` + `submission.view_live_contest`、`submission.rejudge` |
 | `gamification_admin` | 游戏化管理员 | `admin.dashboard.view` + 全部 `gamification.*` |
 | `user_admin` | 用户管理员 | `admin.dashboard.view` + `user.read/update/ban/coins.adjust` + `role.read` |
 | `security_admin` | 安全管理员 | `admin.dashboard.view`、`admin.audit.view`、`user.read`、全部 `role.*`、`user.roles.assign` |
 | `auditor` | 审计员 | `admin.dashboard.view`、`admin.audit.view`、`user.read`、`role.read` |
+| `guest` | 游客 | 默认无权限；仅管理员可配置 `guest.growth.view`，不可分配给普通用户 |
 
 > 系统角色保护（不可删除、code/name 不可改、`super_admin` 不可改权限）由 RBAC-B 实现；RBAC-A 只负责创建内置角色。
 
@@ -1497,7 +1502,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 不再提供 `POST/PUT/DELETE /api/achievements`，并删除权限码 `gamification.achievement.manage`。
 - 迁移 0007：`user_achievements` 改为 `achievement_code`；`first-ac` → `solve.first`、`first-contest` → `contest.first`，其他旧 code 的解锁记录删除但金币保留；删除 `achievements` 表；新建回填断点表与 `submissions(user_id,status)` 索引。
 - 历史回填在服务启动后运行，使用 advisory lock 防重入，按用户 id 分批；只评估成就，不执行任务/称号评估，`unlocked_at` 为回填时间。
-- 前端 `/achievements`：200 项卡片墙，全部/已解锁/未解锁 + 10 类下拉 + 名称搜索；等级颜色铜 `#cd7f32`、银 `#94a3b8`、金 `#eab308`、铂 `#38bdf8`、钻 `#c084fc`。管理后台游戏化只剩任务/徽章/称号三个 Tab。
+- 前端 `/achievements`：200 项终端仪表卡片墙，全部/已解锁/未解锁 + 10 类下拉 + 名称搜索；卡片使用细描边、MONO code、等级色点、3px 进度轨与极简状态，等级颜色铜 `#cd7f32`、银 `#94a3b8`、金 `#eab308`、铂 `#38bdf8`、钻 `#c084fc`。管理后台游戏化只剩任务/徽章/称号三个 Tab。
 
 ### 5.2 任务模块
 
@@ -1718,7 +1723,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
   - **衰减**：仅 `status=active` 且 `rating > decayThreshold`、最近一次 `kind=contest` 历史距今 ≥ `decayInactiveDays` 的用户；每月最多执行一次（运行键 `decay:YYYY-MM`，UTC）。单次 `above=rating-threshold`、`raw=round(above*percent/100)`、`decay=min(max,max(1,raw))`、`new=max(threshold,rating-decay)`，取整统一 `math.Round`；`rating>threshold` 时至少扣 1。写入 `kind=decay`、`periodKey=YYYY-MM`、`rank=0`；仅插入历史成功（`ON CONFLICT DO NOTHING`）才更新 `users.rating`。跨月停机只处理当前月，不回补。
   - **赛季重置**：赛季 `[anchor + n*months, anchor + (n+1)*months)`（anchor 必须是某月 1 日，UTC）；赛季结束后首次扫描处理「刚结束的上一赛季」（运行键 `season:<上一赛季开始日>`），跨多赛季只处理最近结束的上一赛季。所有 `rating != 1500` 用户 `new=max(0, round(1500+(rating-1500)*(100-resetPercent)/100))`（默认 30%：2600→2270、1200→1290）；`new==rating`（含 1500、0%、四舍五入不变）不写历史、不更新 Rating，但该赛季运行仍标记已处理。写入 `kind=season_reset`、`periodKey=赛季开始日`、`rank=0`。首次创建默认设置与修改 `seasonAnchor`/`seasonMonths` 时，预标记新周期「上一赛季」运行键为已跳过，不立即触发重置。
   - **幂等与缓存**：`rating_runs` 唯一键 + 认领与处理同事务（失败回滚）；成功修改 Rating 后 best-effort 递增 `kapoj:leaderboard:rating:version`，Redis 故障只记日志。公开赛季接口 `GET /api/rating/season/current`（游客可读）返回 `{key,name,startsAt,endsAt,nextResetAt}`；排行榜页顶部展示当前赛季与下次重置（失败静默降级）。
-- **尚未实现**：学习路线前端已随 M4-2C 完成；社交互动（题解点赞/关注/通知）已随 M4-3 完成（见 4.8）。排行榜与社交后续无剩余 M4 子任务。
+- **已完成**：学习路线前端随 M4-2C 完成；社交互动（题解点赞/关注/通知）随 M4-3 完成（见 4.8）。M4 无剩余子任务。
 
 **Codex 提示词（排行榜）**
 
@@ -1875,7 +1880,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 
 **实现状态（M5-4 ✅）**
 
-> 目标：管理后台在题目编辑中提交标程，AI 生成纯 Python 3 造数据脚本；judge 在 Docker 沙盒运行脚本生成输入、运行标程生成输出；管理员预览确认后写入题目测试数据。设计见 [`docs/superpowers/specs/2026-11-08-m5-4-ai-testdata-design.md`](superpowers/specs/2026-11-08-m5-4-ai-testdata-design.md)。
+> 目标：管理后台在题目编辑中提交标程，AI 生成纯 Python 3 造数据脚本；judge 在 Docker 沙盒运行脚本生成输入、运行标程生成输出；管理员预览确认后写入题目测试数据。设计见 [`docs/superpowers/specs/2026-11-08-m5-4-ai-testdata-design.md`](docs/superpowers/specs/2026-11-08-m5-4-ai-testdata-design.md)。
 
 - **脚本契约（纯 Python 3 标准库，替代 cyaron 旧设想）**：AI 生成的造数据脚本必须是**纯 Python 3 标准库**脚本——沙盒镜像 `python:3.12-slim` 不含 cyaron/第三方包，且沙盒无网络无法安装，故早期「用 cyaron 生成」设想改为纯标准库。脚本从 **stdin 读取一个 1-based 整数 seed**（`1`、`2`…，即组号），建议用 `random.Random(seed)` 生成确定性随机数据，向 **stdout 输出一组输入**；不写文件、不联网、不读取环境变量；输出 ≤ 16 MiB。
 - **数据模型**：`testcase_generations`（`id/problem_id/user_id/status/language/standard_code/generator_code/testcase_count/time_limit_ms/memory_limit_mb/error_message/created_at/updated_at`，索引 `(problem_id, created_at)`）与 `testcase_generation_cases`（`id/generation_id/sort_order/input_file/output_file/input_size/output_size`，唯一 `(generation_id, sort_order)`）。表由 server 版本化迁移创建，judge 只读写。
@@ -1897,7 +1902,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 | POST | `.../confirm` | 同上 | 确认入库 |
 | DELETE | `/api/problems/:id/testcase-generations/:genId` | 同上 | 丢弃/清理 |
 
-**前端（M5-4 ✅）**：新页面 `/problems/:id/testcase-generator`（路由 `problem-testcase-generator`，PrimeVue UI-39）；`ProblemEditView` 测试点区域（`TestcaseManager`，已随 UI-19 迁移为 PrimeVue）增加「AI 造数据」入口。表单：语言 Select（c/cpp/python3/java/go）、标程 CodeEditor（Monaco）、生成组数 InputNumber 1–10；生成中轮询（2s，最长 10 分钟）并展示 AI 脚本预览；完成后 cases 表格 + 输入/输出预览 Dialog + 确认/丢弃；失败显示错误并可返回修改标程重新生成；AI 未配置/密钥缺失提示 40001/40002 与 `/settings/ai` 链接。
+**前端（M5-4 ✅）**：新页面 `/problems/:id/testcase-generator`（路由 `problem-testcase-generator`，PrimeVue UI-39）；`ProblemEditView` 测试点区域（`TestcaseManager`，已随 UI-19 迁移为 PrimeVue）增加「AI 造数据」入口。表单：语言 Select（c/cpp/python3/java/go）、标程 CodeEditor（CodeMirror 6）、生成组数 InputNumber 1–10；生成中轮询（2s，最长 10 分钟）并展示 AI 脚本预览；完成后 cases 表格 + 输入/输出预览 Dialog + 确认/丢弃；失败显示错误并可返回修改标程重新生成；AI 未配置/密钥缺失提示 40001/40002 与 `/settings/ai` 链接。
 
 ### 6.5 AI 辅助前端（M5-5 ✅）
 
@@ -1908,7 +1913,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - **AI 配置页 `/settings/ai`**（`AiSettingsView.vue`，路由 `ai-settings`、`requiresAuth`）：加载 `GET /api/ai/models`；404 显示「AI 功能未启用，请联系管理员」并禁用操作；成功展示「已保存模型」列表（名称、协议 Tag、接口地址、模型名、脱敏 token、当前使用标记、最近测试）与新增/编辑/测试/删除/设为当前操作。新增/编辑 Dialog 含名称、协议 Select（OpenAI/Anthropic）、接口地址、模型名、API Key `Password`；选择内置 provider 会预填 openai/地址/默认模型，也可完全自定义。编辑时留空 token 保留原密文；首个模型自动成为当前；当前模型删除被禁用并提示先切换；测试结果 Toast/Tag，失败信息脱敏。无模型时显示空状态与新增引导。说明文案：密钥仅加密存储、不会回显明文，AI 调用使用当前使用模型；自定义地址请确认可信。移动端表单单列。详见 §6.9。
 - **用户菜单**：`UserMenu.vue` 登录用户新增「AI 设置」菜单项（`pi pi-sparkles`）跳转 `/settings/ai`。
 - **API 客户端**：`apps/web/src/api/ai.ts` 提供 `listAIUserModels`/`createAIUserModel`/`updateAIUserModel`/`deleteAIUserModel`/`setActiveAIUserModel`/`testAIUserModel` 以及旧 `getAIConfig`/`saveAIConfig`，补全/格式化/优化/提示沿用原函数；类型别名在 `api/types.ts`（复用 `schema.d.ts` 的 AI schema）。
-- **CodeEditor**：`CodeEditor.vue` 暴露 `getCursorByteOffset()`（Monaco UTF-16 offset → UTF-8 字节）与 `insertAtCursor(text)`。
+- **CodeEditor**：`CodeEditor.vue` 暴露 `getCursorByteOffset()`（CodeMirror UTF-16 offset → UTF-8 字节）与 `insertAtCursor(text)`。
 - **错误映射**：40001「尚未配置 AI 模型」、42903「操作过于频繁，请稍后再试」、50200/50300「AI 服务暂时不可用」、404「AI 功能未启用/题目不存在」、代码 >64KiB「代码超过 64 KiB，无法使用 AI」、空补全「没有可插入的补全」、格式化无变化「代码已是格式化状态」。
 
 ### 6.6 AI 管理开关（`/admin/ai`）
@@ -1983,7 +1988,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 
 ### 6.9 用户 AI 多模型与 Anthropic 协议（2026-11-18）
 
-> 设计：[`docs/superpowers/specs/2026-11-18-user-ai-multi-model-anthropic-design.md`](superpowers/specs/2026-11-18-user-ai-multi-model-anthropic-design.md)；实施计划：[`docs/superpowers/plans/2026-11-18-user-ai-multi-model-anthropic.md`](superpowers/plans/2026-11-18-user-ai-multi-model-anthropic.md)。
+> 设计：[`docs/superpowers/specs/2026-11-18-user-ai-multi-model-anthropic-design.md`](docs/superpowers/specs/2026-11-18-user-ai-multi-model-anthropic-design.md)；实施计划：[`docs/superpowers/plans/2026-11-18-user-ai-multi-model-anthropic.md`](docs/superpowers/plans/2026-11-18-user-ai-multi-model-anthropic.md)。
 
 - **数据模型**：新增 `user_ai_models`（见 §3.9），一个用户可保存多条“名称 + 协议 + 接口地址 + 模型名 + token”，`(user_id, name)` 唯一，部分唯一索引保证每用户最多一条 `is_active=true`。`ai_platform_models` 增加 `protocol`（默认 `openai`）。旧 `user_ai_configs` 保留并由 `user_ai_models_backfill_v1` 一次性回填为 active 行；新写入只走新表，旧表仅用于回滚和旧接口回退。
 - **用户接口**（登录；AI 开关关闭时统一 404）：
@@ -2008,7 +2013,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 
 ### 6.10 Agent 擂台（2026-11-18）
 
-> 设计：[`docs/superpowers/specs/2026-11-18-agent-arena-design.md`](superpowers/specs/2026-11-18-agent-arena-design.md)；实施计划：[`docs/superpowers/plans/2026-11-18-agent-arena.md`](superpowers/plans/2026-11-18-agent-arena.md)。
+> 设计：[`docs/superpowers/specs/2026-11-18-agent-arena-design.md`](docs/superpowers/specs/2026-11-18-agent-arena-design.md)；实施计划：[`docs/superpowers/plans/2026-11-18-agent-arena.md`](docs/superpowers/plans/2026-11-18-agent-arena.md)。
 
 **定位**
 
@@ -2192,7 +2197,7 @@ problem/
 
 ---
 
-## 8. Codex 开发提示词汇总
+## 8. Codex 开发提示词汇总（历史参考）
 
 > 以下是按开发顺序整理的提示词索引，可复制对应模块提示词直接交给 Codex。
 
@@ -2243,19 +2248,19 @@ problem/
 | M2     | 比赛系统（三种赛制 + 榜单 + 公告）     | 可办比赛的平台     | ✅   |
 | M3     | 游戏化模块（成就/任务/徽章/称号/金币） | 有趣味的成长体系   | ✅   |
 | M4     | 排行榜 + Rating + 学习路线 + 社交互动  | 社区与成长闭环     | ✅   |
-| M5     | AI 辅助 + 题目导入 + 证书认证          | 完整版 kapOJ       | 🚧   |
+| M5     | AI 辅助 + 题目导入 + 证书认证          | 完整版 kapOJ       | ✅   |
+| M6     | 站点管理与首页内容                     | 可运营的门户       | ✅   |
+| M7     | 客观题（答案题）                       | 题型完整           | ✅   |
+| M8     | 排行榜四榜总览与自动签到               | 成长闭环           | ✅   |
+| M9     | 个人主页成长档案与词云评价             | 用户画像           | ✅   |
 
 状态图例：✅ 已完成　🚧 进行中　⬜ 未开始。只有模块的验收标准全部满足后才标记 ✅。
 
-M5 进度：M5-A（AI 后端基础：多 provider 配置、用户 API key 加密存储、补全/格式化/优化与题目提示缓存/限流）、M5-4（AI 出题造数据：标程 → AI 纯 Python 3 造数据脚本 → judge 沙盒生成输入/输出 → 预览确认入库，见 §6.4）、M5-5（AI 前端：提交页 AI 工具栏、题目详情 AI 提示、AI 配置页，见 §6.5）、M5-6（HydroOJ 题包导入 + 题目详情公开创建者摘要，见 §7）与 M5-7（证书认证：证书类型、用户提交/我的证书、鉴权图片、管理员审核、公开验证码核验，见 §3.7/§5.6）已完成；M5-8（头像上传）仍未完成，因此 M5 整体保持 🚧。
+M0–M9 的内部拆分、逐项交付与验证记录见 [`docs/任务清单.md`](docs/任务清单.md)；M5 的 M5-1～M5-8（含头像上传）均已完成。
 
 比赛代码查重（2026-11-16）已完成：三张查重表、七个管理接口、Asynq `similarity` 队列 + Winnowing 引擎、比赛结束 + `contest.update` 双门禁、单题 1000 提交上限与超时 run 定期扫描均已交付，详见 §3.10/§4.4。
 
-M3 进度：M3-A（金币、事件、成就、任务后端）、M3-B（徽章、称号、公开身份后端）与 M3-C（成就页、任务大厅、徽章商城、称号商店、装扮管理、游戏化管理、公开身份接入与真实浏览器验收）均已完成，M3 标记为 ✅。
-
-M4 进度：M4-A（Rating 结算、8 级等级、Rating 历史与 Rating 榜后端）、M4-B（活跃度、签到金币、共享分、活跃度/共享榜与三榜缓存）、M4-C（排行榜页、每日签到入口、用户主页 Rating 历史卡片、导航与首页入口）、M4-2A（学习路线模型、权限、路线/节点 CRUD 与树结构）、M4-2B（服务端进度计算、AC 事件补算、完成锁存与题目下线守卫）、M4-2C（学习路线前端列表/树/编辑/官方管理页）、M4-3（轻量社交互动：题解点赞、关注、通知，接入活跃度与共享分，见 4.8）与 M4-4（Rating 衰减与赛季重置：`rating.settings.manage` 权限、管理设置 API 与 `/admin/rating` 设置页、月度高分段衰减、赛季软重置、`decay`/`season_reset` 历史与公开赛季接口）均已完成，M4 整体标记为 ✅。
-
-平台管理后台/RBAC 进度：RBAC-A（权限模型、权限目录、首次 Seed/旧角色映射、实时 Access、权限中间件、`/users/me` 权限字段）与 RBAC-B（角色 CRUD/权限矩阵、用户角色分配、封禁/解封、审计日志、仪表盘统计 API）已完成；RBAC-C（现有管理接口迁移）与 RBAC-D（管理后台前端与 E2E）尚未开始。设计与拆分见 [`docs/superpowers/specs/2026-11-06-admin-rbac-design.md`](docs/superpowers/specs/2026-11-06-admin-rbac-design.md)。
+跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、系统状态、系统内置 200 项成就与成就卡片视觉升级均已完成；详细状态与验证以任务清单为准。
 
 ---
 

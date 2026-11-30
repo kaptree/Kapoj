@@ -1,5 +1,8 @@
 # M3-C 游戏化前端 Implementation Plan
 
+> **历史参考（2026-11-30 标注）**：本文是当时的实施计划/设计草案，文中的 Element Plus、Monaco、ECharts 等为历史技术方案；当前实现已迁移到 PrimeVue 4、CodeMirror 6，并以 [`DEVELOPMENT.md`](../../../DEVELOPMENT.md) 与 `apps/web/package.json` 为准。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 交付 M3 的游戏化前端：成就墙、任务大厅、徽章商城、称号商店、装扮管理、游戏化管理后台，以及个人主页/测评记录/比赛榜单的装备展示。

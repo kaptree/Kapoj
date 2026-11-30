@@ -1,5 +1,8 @@
 # M0：项目脚手架与用户认证 Implementation Plan
 
+> **历史参考（2026-11-30 标注）**：本文是当时的实施计划/设计草案，文中的 Element Plus、Monaco、ECharts 等为历史技术方案；当前实现已迁移到 PrimeVue 4、CodeMirror 6，并以 [`DEVELOPMENT.md`](../../../DEVELOPMENT.md) 与 `apps/web/package.json` 为准。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 搭建 kapOJ Monorepo，交付可注册、登录、刷新令牌、编辑资料的前后端骨架（里程碑 M0）。

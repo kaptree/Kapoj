@@ -5,7 +5,7 @@
 
 打造最有趣味的 Online Judge 平台：题目、比赛、评测之外，还有金币、徽章、称号、Rating 天梯、学习路线、AI 辅助与证书认证。规格见 [`DEVELOPMENT.md`](DEVELOPMENT.md)，操作指南见 [`运行手册.md`](运行手册.md)，进度见 [`docs/任务清单.md`](docs/任务清单.md) 与 [`docs/开发日志.md`](docs/开发日志.md)。
 
-当前进度：**M0–M9 全部里程碑已完成**（含 RBAC 权限体系、AI 辅助全套、用户 AI 多模型与 Anthropic 协议、Agent 擂台 V1、HydroOJ 题包导入、数据备份/恢复、邮箱验证与付费学习路线）。
+当前进度：**M0–M9 全部里程碑已完成**；跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、系统状态、系统内置 200 项成就与成就卡片视觉升级均已交付。详细任务与验证以 [`docs/任务清单.md`](docs/任务清单.md) 为准。
 
 ## 功能特性
 
@@ -13,8 +13,8 @@
 |------|---------|------|
 | 核心评测 | 题库（传统题/客观题/special judge，难度 1–100 五档着色）、CodeMirror 提交页、独立评测进程（Docker 沙盒，C/C++/Python3/Java/Go）、比赛（Rated/练习、公告、榜单）、测评记录与统计；后台“系统 → 评测设置”可调 judge 输出下限/余量/最大输出与测试数据单文件/批量/导入大小上限（默认兼容旧行为，修改对后续提交/上传生效） | [`DEVELOPMENT.md` §4.2–4.4、§4.6](DEVELOPMENT.md)、[运行手册 §8、§13.9](运行手册.md#139-评测设置输出与测试数据大小上限) |
 | 账号与安全 | 注册/登录、邮箱验证与密码找回（支持 QQ/腾讯云/阿里云 SMTP）、修改密码、活跃会话管理（单设备/其他/全部退出） | [`DEVELOPMENT.md` §4.1](DEVELOPMENT.md)、[运行手册 §5.3](运行手册.md#53-邮件服务配置qq--腾讯云--阿里云) |
-| 权限与管理后台 | 45 个权限码、7 个内置角色、实时权限校验、审计日志；仪表盘/用户/角色/审计/内容管理页面，legacy role 仅展示不再授权 | [`DEVELOPMENT.md` §4.7](DEVELOPMENT.md)、[运行手册 §7](运行手册.md#7-创建管理员账号与-rbac-权限) |
-| 游戏化与排行 | 金币流水、成就、任务、徽章/称号商店与装备、每日签到；排行榜四榜（Rating 天梯含 8 级颜色、月度衰减、赛季重置）、活跃度榜、共享榜、富豪榜与自动签到 | [`DEVELOPMENT.md` §5](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
+| 权限与管理后台 | 45 个权限码、9 个内置角色、实时权限校验、审计日志；仪表盘/用户/角色/审计/内容管理页面，legacy role 仅展示不再授权 | [`DEVELOPMENT.md` §4.7](DEVELOPMENT.md)、[运行手册 §7](运行手册.md#7-创建管理员账号与-rbac-权限) |
+| 游戏化与排行 | 金币流水、200 项系统成就与终端仪表卡片、任务、徽章/称号商店与装备、每日签到；排行榜四榜（Rating 天梯含 8 级颜色、月度衰减、赛季重置）、活跃度榜、共享榜、富豪榜与自动签到 | [`DEVELOPMENT.md` §5](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
 | 学习路线 | 官方/自定义路线树（算法之树可视化）、服务端进度计算与完成锁存、付费路线（金币购买、参与统计）、题目下线守卫 | [`DEVELOPMENT.md` §4.5](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
 | 社交互动 | 题解论坛（发帖/回复）、点赞、关注、站内通知铃铛；互动接入活跃度与共享分 | [`DEVELOPMENT.md` §4.8](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
 | AI 辅助 | 用户多模型（每套独立名称/协议/接口地址/模型名/token，AES-256-GCM 加密，切换当前模型）、OpenAI 兼容与 Anthropic 协议、代码补全/格式化/优化、题目提示全局缓存、AI 出题造数据（judge 沙盒生成）、管理开关与密钥轮换；平台级 AI 模型（自定义地址/token/模型、协议选择、连通性测试、默认选择）用于题目难度初评与每日按通过率重算（通用定时任务 `system.jobs.manage`） | [`DEVELOPMENT.md` §6、§6.9](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
@@ -63,6 +63,27 @@ docs                         任务清单、开发日志、规格设计、实施
 
 - **本地开发**：Go 1.26（工具链会自动下载）、Node.js 22（pnpm 经 `corepack pnpm` 调用，无需全局安装）、Docker。
 - **生产部署**：Ubuntu 20.04–26.04 LTS 服务器，推荐 2 核 / 4GB 内存 / 30GB 磁盘起步；唯一依赖 Docker（`deploy.sh` 可自动安装 Docker/Compose 并配置国内镜像加速）。
+
+
+## 配置索引
+
+完整默认值、校验范围与部署说明见 [`.env.example`](.env.example) 与 [运行手册 §6](运行手册.md#6-配置项)。以下索引与 `.env.example` 的 `KAPOJ_*` 名称保持同步：
+
+<details>
+<summary>展开全部环境变量名称</summary>
+
+- 数据库：`KAPOJ_DB_HOST`、`KAPOJ_DB_PORT`、`KAPOJ_DATABASE_URL`
+- Redis：`KAPOJ_REDIS_ADDR`
+- MinIO：`KAPOJ_MINIO_ENDPOINT`、`KAPOJ_MINIO_BUCKET`、`KAPOJ_MINIO_BACKUP_BUCKET`、`KAPOJ_MINIO_USE_SSL`、`KAPOJ_MINIO_AUTO_CREATE_BUCKET`、`KAPOJ_MINIO_ACCESS_KEY`、`KAPOJ_MINIO_SECRET_KEY`、`KAPOJ_MINIO_REGION`
+- 存储与备份：`KAPOJ_STORAGE_BACKEND`、`KAPOJ_STORAGE_DIR`、`KAPOJ_REQUIRE_PERSISTENT_STORAGE`、`KAPOJ_BACKUP_DIR`、`KAPOJ_BACKUP_MAX_UPLOAD_BYTES`、`KAPOJ_BACKUP_MAX_UNCOMPRESSED_BYTES`、`KAPOJ_BACKUP_MAX_ENTRIES`
+- 部署入口：`KAPOJ_DOMAIN`、`KAPOJ_SITE_ADDRESS`、`KAPOJ_TLS_DIRECTIVE`、`KAPOJ_TLS_VERIFY`
+- Server：`KAPOJ_DEV_AUTOMIGRATE`、`KAPOJ_HTTP_ADDR`、`KAPOJ_JWT_SECRET`、`KAPOJ_ACCESS_TOKEN_TTL`、`KAPOJ_REFRESH_TOKEN_TTL`、`KAPOJ_SUBMIT_COOLDOWN`、`KAPOJ_GAME_CONCURRENCY`、`KAPOJ_MAX_EQUIPPED_BADGES`、`KAPOJ_RATING_SCAN_INTERVAL`、`KAPOJ_RATING_JUDGE_GRACE`、`KAPOJ_TRUSTED_PROXIES`
+- AI 与邮件：`KAPOJ_AI_ENCRYPTION_KEY`、`KAPOJ_AI_REQUEST_TIMEOUT`、`KAPOJ_AI_COOLDOWN`、`KAPOJ_AI_KEY_FILE`、`KAPOJ_MAIL_ENCRYPTION_KEY`、`KAPOJ_MAIL_TIMEOUT`、`KAPOJ_MAIL_KEY_FILE`
+- 构建源：`KAPOJ_GOPROXY`、`KAPOJ_NPM_REGISTRY`
+- Judge：`KAPOJ_JUDGE_CONCURRENCY`、`KAPOJ_JUDGE_INSTANCE`、`KAPOJ_JUDGE_DOCKER`、`KAPOJ_JUDGE_CPP_IMAGE`、`KAPOJ_JUDGE_PYTHON_IMAGE`、`KAPOJ_JUDGE_JAVA_IMAGE`、`KAPOJ_JUDGE_GO_IMAGE`、`KAPOJ_JUDGE_DOCKER_DIRECT`
+- 测试：`KAPOJ_TEST_DATABASE_URL`；Docker 沙盒测试另用 `KAPOJ_DOCKER_TESTS=1`（测试专用，不在 `.env.example`）
+
+</details>
 
 ## 快速开始（本地开发）
 

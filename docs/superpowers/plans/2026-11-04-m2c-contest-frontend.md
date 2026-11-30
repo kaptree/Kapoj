@@ -1,5 +1,8 @@
 # M2-C 比赛前端与列表增强 Implementation Plan
 
+> **历史参考（2026-11-30 标注）**：本文是当时的实施计划/设计草案，文中的 Element Plus、Monaco、ECharts 等为历史技术方案；当前实现已迁移到 PrimeVue 4、CodeMirror 6，并以 [`DEVELOPMENT.md`](../../../DEVELOPMENT.md) 与 `apps/web/package.json` 为准。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 提供可用的比赛前端：比赛列表/详情、倒计时、报名、题目入口、公告、实时榜单、比赛管理与比赛提交入口；并在列表中区分公开比赛与我报名的比赛。
