@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import ProgressBar from 'primevue/progressbar'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
@@ -164,49 +163,55 @@ watch(
           v-for="item in filtered"
           :key="item.id"
           as="article"
-          padding="md"
+          padding="none"
           class="achievement-card"
-          :class="{ 'is-unlocked': item.unlocked }"
+          :class="[`tier-${item.tier}`, { 'is-unlocked': item.unlocked }]"
         >
-          <div class="card-head">
+          <div class="card-top">
             <span class="achievement-icon" :aria-label="`成就分类：${item.categoryName}`">
               <i :class="[item.icon, 'category-icon']" aria-hidden="true" />
             </span>
-            <div class="name-wrap">
-              <h2 class="achievement-name">{{ item.name }}</h2>
-              <p class="achievement-desc">{{ item.description || '暂无描述' }}</p>
-              <div class="achievement-meta">
-                <Tag :value="item.categoryName" severity="secondary" />
-                <Tag :value="item.tierName" :class="['tier-tag', `tier-${item.tier}`]" />
-              </div>
-            </div>
-            <Tag
-              :value="item.unlocked ? '已解锁' : '未解锁'"
-              :severity="item.unlocked ? 'success' : 'info'"
-              class="achievement-status"
-            />
+            <span class="card-ref">{{ item.code }}</span>
+            <span class="status" :class="{ 'is-on': item.unlocked }">
+              <i class="status-dot" aria-hidden="true" />
+              {{ item.unlocked ? 'UNLOCKED' : 'LOCKED' }}
+            </span>
           </div>
 
-          <div class="achievement-reward">
-            <span class="label">奖励</span>
-            <Tag
-              v-if="item.rewardCoins > 0"
-              severity="warn"
-              :value="`金币 +${formatCoins(item.rewardCoins)}`"
-            />
-            <span v-else class="muted">无额外奖励</span>
+          <div class="card-copy">
+            <h2 class="achievement-name">{{ item.name }}</h2>
+            <p class="achievement-desc">{{ item.description || '暂无描述' }}</p>
           </div>
 
-          <div v-if="item.unlocked" class="unlocked-at">
-            <span class="label">解锁时间</span>
-            <span>{{ item.unlockedAt ? formatDateTime(item.unlockedAt) : '' }}</span>
+          <div class="card-meta">
+            <span class="achievement-category">{{ item.categoryName }}</span>
+            <span class="tier"><i class="tier-dot" aria-hidden="true" />{{ item.tierName }}</span>
+            <span class="reward"
+              ><span aria-hidden="true">◆</span> +{{ formatCoins(item.rewardCoins) }}</span
+            >
           </div>
-          <div v-else class="progress-item" :class="{ 'is-done': item.progress.done }">
+
+          <div v-if="item.unlocked" class="card-footer unlocked-at">
+            <span class="foot-label">UNLOCKED AT</span>
+            <span class="foot-value">{{
+              item.unlockedAt ? formatDateTime(item.unlockedAt) : '—'
+            }}</span>
+          </div>
+          <div
+            v-else
+            class="card-footer progress-item"
+            :class="{ 'is-done': item.progress.done, 'is-empty': !item.progress.available }"
+          >
             <div class="progress-label">
-              <span>{{ item.progress.label }}</span>
-              <span class="num">{{ progressText(item.progress) }}</span>
+              <span class="progress-name">{{ item.progress.label }}</span>
+              <span class="progress-value">{{ progressText(item.progress) }}</span>
             </div>
-            <ProgressBar :value="progressPercent(item.progress)" :show-value="false" />
+            <div class="progress-track">
+              <span
+                class="progress-fill"
+                :style="{ width: `${progressPercent(item.progress)}%` }"
+              />
+            </div>
           </div>
         </AppSurface>
       </div>
@@ -254,26 +259,99 @@ watch(
 
 .achievement-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--kapoj-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(286px, 1fr));
+  gap: var(--kapoj-space-3);
 }
 
 .achievement-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--kapoj-space-3);
   min-width: 0;
+  padding: var(--kapoj-space-4);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--kapoj-surface);
+  transition:
+    transform var(--kapoj-transition),
+    border-color var(--kapoj-transition),
+    box-shadow var(--kapoj-transition);
+}
+
+.achievement-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--achievement-tier) 58%, transparent),
+    transparent
+  );
+  opacity: 0.6;
+}
+
+.achievement-card::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+  background:
+    linear-gradient(var(--kapoj-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--kapoj-grid-line) 1px, transparent 1px),
+    radial-gradient(
+      circle at 100% 0,
+      color-mix(in srgb, var(--achievement-tier) 9%, transparent),
+      transparent 46%
+    );
+  background-size:
+    18px 18px,
+    18px 18px,
+    auto;
+  opacity: 0.65;
+}
+
+.tier-bronze {
+  --achievement-tier: #cd7f32;
+}
+
+.tier-silver {
+  --achievement-tier: #94a3b8;
+}
+
+.tier-gold {
+  --achievement-tier: #eab308;
+}
+
+.tier-platinum {
+  --achievement-tier: #38bdf8;
+}
+
+.tier-diamond {
+  --achievement-tier: #c084fc;
+}
+
+.achievement-card:hover {
+  border-color: color-mix(in srgb, var(--achievement-tier) 38%, var(--kapoj-border));
+  box-shadow: var(--kapoj-shadow-md);
+  transform: translateY(-2px);
 }
 
 .achievement-card.is-unlocked {
-  border-color: color-mix(in srgb, var(--kapoj-success) 45%, var(--kapoj-border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kapoj-success) 18%, transparent);
+  border-color: color-mix(in srgb, var(--kapoj-success) 38%, var(--kapoj-border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--kapoj-success) 14%, transparent),
+    0 0 28px color-mix(in srgb, var(--kapoj-success) 7%, transparent);
 }
 
-.card-head {
+.card-top {
   display: flex;
-  align-items: flex-start;
-  gap: var(--kapoj-space-3);
+  align-items: center;
+  gap: var(--kapoj-space-2);
+  min-width: 0;
 }
 
 .achievement-icon {
@@ -281,133 +359,231 @@ watch(
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  color: var(--kapoj-primary);
-  font-size: 1.25rem;
-  background: var(--kapoj-primary-soft);
-  border: 1px solid color-mix(in srgb, var(--kapoj-primary) 26%, transparent);
-  border-radius: var(--kapoj-radius-sm);
+  width: 32px;
+  height: 32px;
+  color: var(--kapoj-text-secondary);
+  font-size: 0.9375rem;
+  background: color-mix(in srgb, var(--kapoj-primary) 5%, transparent);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-xs);
 }
 
-.name-wrap {
-  flex: 1;
-  min-width: 0;
+.is-unlocked .achievement-icon {
+  color: var(--kapoj-success);
+  border-color: color-mix(in srgb, var(--kapoj-success) 25%, var(--kapoj-border));
+}
+
+.card-ref {
+  overflow: hidden;
+  color: var(--kapoj-text-secondary);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  margin-left: auto;
+  color: var(--kapoj-text-secondary);
+  font-family: var(--kapoj-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  border: 1px solid var(--kapoj-border);
+  border-radius: 999px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.status.is-on {
+  color: color-mix(in srgb, var(--kapoj-success) 78%, var(--kapoj-text));
+  background: color-mix(in srgb, var(--kapoj-success) 7%, transparent);
+  border-color: color-mix(in srgb, var(--kapoj-success) 30%, var(--kapoj-border));
+}
+
+.status.is-on .status-dot {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--kapoj-success) 70%, transparent);
+}
+
+.card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-1);
+  min-height: 54px;
 }
 
 .achievement-name {
   margin: 0;
   color: var(--kapoj-text);
-  font-size: 1rem;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.35;
+  letter-spacing: -0.01em;
   word-break: break-word;
 }
 
 .achievement-desc {
   display: -webkit-box;
-  margin: var(--kapoj-space-1) 0 0;
+  margin: 0;
   overflow: hidden;
   color: var(--kapoj-text-secondary);
-  font-size: 0.8125rem;
+  font-size: 12px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 
-.achievement-meta {
+.card-meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--kapoj-space-1);
-  margin-top: var(--kapoj-space-2);
-}
-
-.achievement-status {
-  flex: 0 0 auto;
-}
-
-.tier-tag {
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.tier-tag.tier-bronze {
-  background: #cd7f32;
-}
-
-.tier-tag.tier-silver {
-  background: #94a3b8;
-  color: #1e293b;
-}
-
-.tier-tag.tier-gold {
-  background: #eab308;
-  color: #422006;
-}
-
-.tier-tag.tier-platinum {
-  background: #38bdf8;
-  color: #082f49;
-}
-
-.tier-tag.tier-diamond {
-  background: #c084fc;
-  color: #3b0764;
-}
-
-.achievement-reward,
-.unlocked-at {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--kapoj-space-2);
-  padding-top: var(--kapoj-space-3);
+  gap: 10px;
+  min-height: 24px;
+  padding-top: 10px;
   color: var(--kapoj-text-secondary);
-  font-size: 0.8125rem;
+  font-size: 11px;
   border-top: 1px solid var(--kapoj-border);
 }
 
-.achievement-reward {
-  margin-top: auto;
+.achievement-category {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.label {
-  color: var(--kapoj-text-muted);
+.tier {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  color: var(--kapoj-text-secondary);
+}
+
+.tier-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--achievement-tier);
+  border-radius: 50%;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--achievement-tier) 40%, transparent);
+}
+
+.reward {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: color-mix(in srgb, var(--kapoj-warning) 78%, var(--kapoj-text));
+  font-family: var(--kapoj-font-mono);
   font-size: 11px;
-  font-weight: 600;
+  white-space: nowrap;
 }
 
-.muted {
+.card-footer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--kapoj-space-1);
+  min-height: 34px;
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--kapoj-border);
+}
+
+.unlocked-at {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kapoj-space-2);
   color: var(--kapoj-text-muted);
-  font-size: 12px;
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+.foot-label {
+  color: var(--kapoj-text-secondary);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.foot-value {
+  color: var(--kapoj-text-secondary);
 }
 
 .progress-label {
   display: flex;
   justify-content: space-between;
   gap: var(--kapoj-space-2);
-  margin-bottom: var(--kapoj-space-1);
   color: var(--kapoj-text-secondary);
-  font-size: 12px;
+  font-size: 10px;
 }
 
-.progress-item :deep(.p-progressbar) {
-  height: 6px;
+.progress-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-value {
+  flex: 0 0 auto;
+  color: var(--kapoj-text-secondary);
+  font-family: var(--kapoj-font-mono);
+}
+
+.progress-track {
+  height: 3px;
+  margin-top: 7px;
+  overflow: hidden;
   background: var(--kapoj-bg);
-  border-radius: var(--kapoj-radius-xs);
+  border-radius: 999px;
 }
 
-.progress-item :deep(.p-progressbar-value) {
-  background: var(--kapoj-primary);
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--kapoj-primary), var(--kapoj-primary-strong));
+  border-radius: inherit;
+  transition: width var(--kapoj-transition-slow);
 }
 
-.progress-item.is-done :deep(.p-progressbar-value) {
-  background: var(--kapoj-success);
+.progress-item.is-done .progress-fill {
+  background: linear-gradient(90deg, var(--kapoj-success), #6ee7b7);
+}
+
+.progress-item.is-empty .progress-track {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--kapoj-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-card,
+  .progress-fill {
+    transition: none;
+  }
+
+  .achievement-card:hover {
+    transform: none;
+  }
 }
 
 @media (max-width: 640px) {
   .achievement-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .achievement-card {
+    padding: var(--kapoj-space-3);
   }
 
   .login-cta :deep(.p-button) {
