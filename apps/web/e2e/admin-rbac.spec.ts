@@ -117,7 +117,7 @@ test.describe.serial('admin RBAC browser acceptance', () => {
     await expect(page.getByText('超级管理员')).toBeVisible()
     const contentAdminRow = page.locator('tr').filter({ hasText: 'content_admin' }).first()
     await contentAdminRow.getByRole('button', { name: '权限' }).click()
-    await expect(page.locator('.p-dialog:visible input[type=checkbox]')).toHaveCount(45)
+    await expect(page.locator('.p-dialog:visible input[type=checkbox]')).toHaveCount(44)
     await page.locator('.p-dialog:visible').getByRole('button', { name: '取消' }).click()
 
     await page.goto('/admin/audit')
@@ -125,8 +125,10 @@ test.describe.serial('admin RBAC browser acceptance', () => {
     await expect(page.getByRole('columnheader', { name: 'ACTION' })).toBeVisible()
 
     await page.goto('/admin/gamification')
-    await expect(page.getByRole('tab', { name: '成就' })).toBeVisible()
     await expect(page.getByRole('tab', { name: '任务' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: '徽章' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: '称号' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: '成就' })).toHaveCount(0)
 
     await page.setViewportSize({ width: 690, height: 800 })
     await page.goto('/admin')
