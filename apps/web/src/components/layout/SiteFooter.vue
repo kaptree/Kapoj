@@ -39,6 +39,7 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
         :href="GITHUB_URL"
         target="_blank"
         rel="noopener noreferrer"
+        title="GitHub 仓库"
       >
         <svg
           class="site-footer__github-icon"
@@ -140,7 +141,7 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  margin-left: auto;
+  color: var(--kapoj-text-secondary);
 }
 
 .site-footer__github-icon {
@@ -168,9 +169,6 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
     font-size: 11px;
   }
 
-  .site-footer__github {
-    margin-left: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
