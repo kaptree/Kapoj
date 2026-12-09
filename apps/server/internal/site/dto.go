@@ -30,6 +30,36 @@ type HomeContent struct {
 	GuestDescription string `json:"guestDescription"`
 }
 
+// VersionInput is the admin request body for updating the site version.
+type VersionInput struct {
+	Version string `json:"version"`
+}
+
+// ThanksContent is the editable thanks page content stored in
+// site_settings.thanks_json.
+type ThanksContent struct {
+	Message string   `json:"message"`
+	Donors  []string `json:"donors"`
+}
+
+// ThanksView is the public read model of the thanks page. QRURL is empty when
+// no donation QR image has been uploaded.
+type ThanksView struct {
+	Message string   `json:"message"`
+	Donors  []string `json:"donors"`
+	QRURL   string   `json:"qrUrl"`
+}
+
+// AboutContent is the editable about page content stored in
+// site_settings.about_json. Every field is Markdown.
+type AboutContent struct {
+	About   string `json:"about"`
+	Contact string `json:"contact"`
+	Privacy string `json:"privacy"`
+	Terms   string `json:"terms"`
+	Help    string `json:"help"`
+}
+
 // FooterInput is the admin request body for updating the site footer.
 type FooterInput struct {
 	ICPNumber    string    `json:"icpNumber"`
@@ -91,6 +121,7 @@ type PublicDeployment struct {
 type PublicView struct {
 	LogoURL     string            `json:"logoUrl"`
 	FaviconURL  string            `json:"faviconUrl"`
+	Version     string            `json:"version"`
 	Home        HomeContent       `json:"home"`
 	Footer      FooterView        `json:"footer"`
 	Appearance  Appearance        `json:"appearance"`
@@ -105,5 +136,7 @@ type PublicView struct {
 // adds the full deployment configuration (including notes and origin domains).
 type AdminView struct {
 	PublicView
-	Deployment Deployment `json:"deployment"`
+	Deployment Deployment   `json:"deployment"`
+	Thanks     ThanksView   `json:"thanks"`
+	About      AboutContent `json:"about"`
 }

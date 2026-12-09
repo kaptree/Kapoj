@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -334,4 +335,104 @@ func TestSiteRejectsNonImage(t *testing.T) {
 	svc, _, _ := newSite(t)
 	_, err := svc.UploadFavicon(context.Background(), 1, bytes.NewBufferString("<svg/>"))
 	assertCode(t, err, 40001)
+}
+
+func TestSiteVersionDefaultsAndNormalization(t *testing.T) {
+	svc, _, _ := newSite(t)
+	ctx := context.Background()
+
+	public, err := svc.Public(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "V1.0", public.Version)
+
+	view, err := svc.UpdateVersion(ctx, 1, site.VersionInput{Version: " v1.9 "})
+	require.NoError(t, err)
+	assert.Equal(t, "V1.9", view.Version)
+
+	view, err = svc.UpdateVersion(ctx, 1, site.VersionInput{Version: "V01.02"})
+	require.NoError(t, err)
+	assert.Equal(t, "V1.2", view.Version)
+
+	for _, bad := range []string{"", "1.0", "V1", "V1.0.0", "V1000.0", "V1.x"} {
+		_, err := svc.UpdateVersion(ctx, 1, site.VersionInput{Version: bad})
+		assertCode(t, err, 40001)
+	}
+}
+
+func TestSiteThanksDefaultsAndValidation(t *testing.T) {
+	svc, _, _ := newSite(t)
+	ctx := context.Background()
+
+	public, err := svc.PublicThanks(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, site.DefaultThanksContent().Message, public.Message)
+	assert.Empty(t, public.Donors)
+
+	view, err := svc.UpdateThanks(ctx, 1, site.ThanksContent{
+		Message: "  感谢大家  ",
+		Donors:  []string{" Alice ", "", "Bob", "Alice"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "感谢大家", view.Thanks.Message)
+	assert.Equal(t, []string{"Alice", "Bob"}, view.Thanks.Donors)
+
+	tooMany := make([]string, 201)
+	for i := range tooMany {
+		tooMany[i] = fmt.Sprintf("user%d", i)
+	}
+	_, err = svc.UpdateThanks(ctx, 1, site.ThanksContent{Donors: tooMany})
+	assertCode(t, err, 40001)
+	_, err = svc.UpdateThanks(ctx, 1, site.ThanksContent{Donors: []string{strings.Repeat("名", 31)}})
+	assertCode(t, err, 40001)
+	_, err = svc.UpdateThanks(ctx, 1, site.ThanksContent{Message: strings.Repeat("感", 301)})
+	assertCode(t, err, 40001)
+}
+
+func TestSiteAboutDefaultsAndValidation(t *testing.T) {
+	svc, _, _ := newSite(t)
+	ctx := context.Background()
+
+	public, err := svc.PublicAbout(ctx)
+	require.NoError(t, err)
+	assert.Contains(t, public.About, "kapOJ")
+	assert.NotEmpty(t, public.Contact)
+	assert.NotEmpty(t, public.Privacy)
+	assert.NotEmpty(t, public.Terms)
+	assert.NotEmpty(t, public.Help)
+
+	view, err := svc.UpdateAbout(ctx, 1, site.AboutContent{
+		About:   "  关于  \n\n第二段  ",
+		Contact: "联系",
+		Privacy: "隐私",
+		Terms:   "条款",
+		Help:    "帮助",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "关于  \n\n第二段", view.About.About)
+
+	_, err = svc.UpdateAbout(ctx, 1, site.AboutContent{About: strings.Repeat("长", 20001)})
+	assertCode(t, err, 40001)
+}
+
+func TestSiteEmptyContentRestoresDefaults(t *testing.T) {
+	svc, repo, _ := newSite(t)
+	ctx := context.Background()
+
+	_, err := svc.UpdateThanks(ctx, 1, site.ThanksContent{Message: "", Donors: nil})
+	require.NoError(t, err)
+	stored, err := repo.Get(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, site.DefaultThanksContent(), stored.Thanks.Data)
+
+	_, err = svc.UpdateThanks(ctx, 1, site.ThanksContent{Message: "", Donors: []string{}})
+	require.NoError(t, err)
+	stored, err = repo.Get(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, site.DefaultThanksContent(), stored.Thanks.Data)
+
+	_, err = svc.UpdateAbout(ctx, 1, site.AboutContent{})
+	require.NoError(t, err)
+	stored, err = repo.Get(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, site.DefaultAboutContent(), stored.About.Data)
 }

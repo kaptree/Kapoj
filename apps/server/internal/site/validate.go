@@ -3,6 +3,8 @@ package site
 import (
 	"fmt"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -32,7 +34,14 @@ const (
 	maxFooterTextLen   = 1000
 
 	maxDeploymentNotesLen = 500
+
+	maxThanksMessageLen = 300
+	maxThanksDonors     = 200
+	maxDonorNameLen     = 30
+	maxAboutSectionLen  = 20000
 )
+
+var versionPattern = regexp.MustCompile(`^[Vv](\d{1,3})\.(\d{1,3})$`)
 
 // validateDeployment normalizes origin domains and notes. Domains are origin
 // only: scheme + host (plus optional port), no path, query, fragment or
@@ -270,4 +279,84 @@ func hasControl(s string, allowNewlines bool) bool {
 		}
 	}
 	return false
+}
+
+// normalizeVersion trims and canonicalizes a site version such as v1.09 to
+// V1.9. Only V<major>.<minor> with one to three digits per segment is allowed.
+func normalizeVersion(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	m := versionPattern.FindStringSubmatch(raw)
+	if m == nil {
+		return "", httpx.ErrValidation("系统版本格式必须为 V主版本.次版本，例如 V1.0")
+	}
+	major, _ := strconv.Atoi(m[1])
+	minor, _ := strconv.Atoi(m[2])
+	return fmt.Sprintf("V%d.%d", major, minor), nil
+}
+
+// validateThanks trims the message, validates donor limits and removes blank
+// and duplicate names while preserving the input order.
+func validateThanks(in *ThanksContent) error {
+	in.Message = strings.TrimSpace(in.Message)
+	if err := requireMax("感谢文案", in.Message, maxThanksMessageLen, true); err != nil {
+		return err
+	}
+	if len(in.Donors) > maxThanksDonors {
+		return httpx.ErrValidation(fmt.Sprintf("感谢名单最多 %d 人", maxThanksDonors))
+	}
+	seen := make(map[string]struct{}, len(in.Donors))
+	out := make([]string, 0, len(in.Donors))
+	for i, name := range in.Donors {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if err := requireText(fmt.Sprintf("第 %d 位感谢人员", i+1), name, 1, maxDonorNameLen); err != nil {
+			return err
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	in.Donors = out
+	return nil
+}
+
+// validateAbout trims section edges and enforces the per-section size limit.
+// Internal Markdown line breaks are preserved.
+func validateAbout(in *AboutContent) error {
+	in.About = strings.TrimSpace(in.About)
+	in.Contact = strings.TrimSpace(in.Contact)
+	in.Privacy = strings.TrimSpace(in.Privacy)
+	in.Terms = strings.TrimSpace(in.Terms)
+	in.Help = strings.TrimSpace(in.Help)
+	for label, value := range map[string]string{
+		"关于平台": in.About,
+		"联系我们": in.Contact,
+		"隐私政策": in.Privacy,
+		"服务条款": in.Terms,
+		"帮助文档": in.Help,
+	} {
+		if err := requireMax(label, value, maxAboutSectionLen, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// isZeroThanks reports whether the whole thanks document is empty. The check is
+// field-wise so JSONB null and [] donor slices are treated the same.
+func isZeroThanks(in ThanksContent) bool {
+	return strings.TrimSpace(in.Message) == "" && len(in.Donors) == 0
+}
+
+// isZeroAbout reports whether every about section is empty.
+func isZeroAbout(in AboutContent) bool {
+	return strings.TrimSpace(in.About) == "" &&
+		strings.TrimSpace(in.Contact) == "" &&
+		strings.TrimSpace(in.Privacy) == "" &&
+		strings.TrimSpace(in.Terms) == "" &&
+		strings.TrimSpace(in.Help) == ""
 }
