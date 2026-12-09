@@ -115,4 +115,40 @@ test.describe('platform layout', () => {
     expect(events.dock).toBe('none')
     expect(events.character).toBe('auto')
   })
+
+  test('sparse card grids fill their row without a large trailing gap', async ({ page }) => {
+    const trailingGap = (selector: string, item: string) =>
+      page.evaluate(
+        ({ selector, item }) => {
+          const grid = document.querySelector(selector) as HTMLElement
+          const cards = [...grid.querySelectorAll(item)] as HTMLElement[]
+          if (!cards.length) return -1
+          const gridRect = grid.getBoundingClientRect()
+          const lastRect = cards[cards.length - 1].getBoundingClientRect()
+          return Math.round(gridRect.right - lastRect.right)
+        },
+        { selector, item },
+      )
+
+    await login(page, adminUser, adminPassword)
+
+    await page.goto('/learning-paths')
+    await expect(page.locator('.path-grid .path-card').first()).toBeVisible()
+    expect(await trailingGap('.path-grid', '.path-card')).toBeLessThan(48)
+
+    await page.goto('/admin')
+    await expect(
+      page.locator('.admin-dashboard__grid .admin-dashboard__card').first(),
+    ).toBeVisible()
+    expect(await trailingGap('.admin-dashboard__grid', '.admin-dashboard__card')).toBeLessThan(48)
+  })
+
+  test('problem tag chips meet the minimum target height', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+    await page.goto('/problems')
+    const chip = page.locator('.tag-chip').first()
+    await expect(chip).toBeVisible()
+    const box = await chip.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(28)
+  })
 })

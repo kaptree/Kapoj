@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import Paginator from 'primevue/paginator'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
@@ -45,6 +46,8 @@ const error = ref('')
 const filter = ref<Filter>('all')
 const category = ref('all')
 const search = ref('')
+const page = ref(1)
+const PAGE_SIZE = 60
 let latest = 0
 
 const isLoggedIn = computed(() => auth.isLoggedIn)
@@ -65,6 +68,17 @@ const filterOptions = computed(() => [
   { label: `未解锁（${achievements.value.length - unlockedCount.value}）`, value: 'locked' },
 ])
 const loginTarget = computed(() => ({ name: 'login', query: { redirect: route.fullPath } }))
+const paged = computed(() =>
+  filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+)
+
+watch([filter, category, search], () => {
+  page.value = 1
+})
+
+function onPage(event: { page: number }) {
+  page.value = event.page + 1
+}
 
 async function load() {
   const seq = ++latest
@@ -74,6 +88,7 @@ async function load() {
     const data = await listAchievements()
     if (seq !== latest) return
     achievements.value = data
+    page.value = 1
   } catch (e) {
     if (seq !== latest) return
     error.value = e instanceof ApiError ? e.message : '加载成就失败，请稍后再试'
@@ -160,7 +175,7 @@ watch(
 
       <div v-else class="achievement-grid">
         <AppSurface
-          v-for="item in filtered"
+          v-for="item in paged"
           :key="item.id"
           as="article"
           padding="none"
@@ -214,6 +229,15 @@ watch(
           </div>
         </AppSurface>
       </div>
+
+      <Paginator
+        v-if="filtered.length > PAGE_SIZE"
+        class="achievement-pagination"
+        :rows="PAGE_SIZE"
+        :total-records="filtered.length"
+        :first="(page - 1) * PAGE_SIZE"
+        @page="onPage"
+      />
     </template>
   </div>
 </template>
@@ -260,6 +284,11 @@ watch(
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(286px, 1fr));
   gap: var(--kapoj-space-3);
+}
+
+.achievement-pagination {
+  align-self: center;
+  margin-top: var(--kapoj-space-2);
 }
 
 .achievement-card {

@@ -755,10 +755,13 @@ async function downloadSelected() {
 }
 
 .tag-chip {
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 8px;
   color: var(--kapoj-primary);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   background: var(--kapoj-primary-soft);
   border: 1px solid color-mix(in srgb, var(--kapoj-primary) 28%, transparent);

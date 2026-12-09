@@ -157,6 +157,8 @@ describe('AdminNav', () => {
     expect(auth.canAny).toHaveBeenCalledWith(CONTEST_MANAGE_PERMISSIONS)
     expect(wrapper.find('a[href="/problems"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/contests"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/problems"]').attributes('target')).toBe('_blank')
+    expect(wrapper.find('a[href="/problems"]').attributes('rel')).toContain('noopener')
     expect(wrapper.text()).toContain('题库管理')
     expect(wrapper.text()).not.toContain('比赛管理')
   })

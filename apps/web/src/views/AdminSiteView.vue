@@ -18,6 +18,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 
 import { ApiError } from '@/api/http'
+import { APP_VERSION } from '@/config/app'
 import {
   deleteAdminSiteFavicon,
   deleteAdminSiteLogo,
@@ -1307,7 +1308,7 @@ onMounted(() => {
                       <span class="home-preview__dot" aria-hidden="true" />
                       {{ previewGreeting }}
                     </span>
-                    <span class="home-preview__version">M4-C</span>
+                    <span class="home-preview__version">{{ APP_VERSION }}</span>
                   </div>
                   <h3 class="home-preview__title">
                     {{ homeForm.title || '主标题' }}

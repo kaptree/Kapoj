@@ -105,7 +105,7 @@ describe('AchievementsView', () => {
     expect(listAchievements).toHaveBeenCalledWith()
     expect(wrapper.text()).toContain('成就墙')
     expect(wrapper.text()).toContain('已解锁 3 / 200')
-    expect(wrapper.findAll('.achievement-card')).toHaveLength(200)
+    expect(wrapper.findAll('.achievement-card')).toHaveLength(60)
     expect(wrapper.findAll('.achievement-card.is-unlocked')).toHaveLength(3)
     expect(wrapper.find('.category-icon.pi-flag').exists()).toBe(true)
     expect(wrapper.find('.achievement-card.tier-bronze .tier-dot').exists()).toBe(true)
@@ -115,6 +115,20 @@ describe('AchievementsView', () => {
     expect(wrapper.find('.reward').text()).toContain('+2')
     expect(wrapper.find('.achievement-card.is-unlocked .progress-item').exists()).toBe(false)
     expect(wrapper.text()).toContain('2026/1/1')
+    wrapper.unmount()
+  })
+
+  it('paginates the filtered catalog', async () => {
+    const { wrapper } = await mountPage()
+
+    expect(wrapper.findAll('.achievement-card')).toHaveLength(60)
+    expect(wrapper.find('.achievement-card .achievement-name').text()).toBe('成就 1')
+
+    await wrapper.find('.p-paginator-next').trigger('click')
+    await nextTick()
+
+    expect(wrapper.findAll('.achievement-card')).toHaveLength(60)
+    expect(wrapper.find('.achievement-card .achievement-name').text()).toBe('成就 61')
     wrapper.unmount()
   })
 
@@ -154,11 +168,11 @@ describe('AchievementsView', () => {
 
     await filterButton(wrapper, '未解锁（199）')!.trigger('click')
     await nextTick()
-    expect(wrapper.findAll('.achievement-card')).toHaveLength(199)
+    expect(wrapper.findAll('.achievement-card')).toHaveLength(60)
 
     await filterButton(wrapper, '全部（200）')!.trigger('click')
     await nextTick()
-    expect(wrapper.findAll('.achievement-card')).toHaveLength(200)
+    expect(wrapper.findAll('.achievement-card')).toHaveLength(60)
     wrapper.unmount()
   })
 
@@ -242,7 +256,7 @@ describe('AchievementsView', () => {
     expect(retry).toBeTruthy()
     await retry!.trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.achievement-card')).toHaveLength(200)
+    expect(wrapper.findAll('.achievement-card')).toHaveLength(60)
     wrapper.unmount()
   })
 })

@@ -15,6 +15,7 @@ interface AdminNavItem {
   path: string
   label: string
   icon: string
+  external?: boolean
 }
 
 interface AdminNavGroup {
@@ -129,7 +130,13 @@ const jobsItem: AdminNavItem = {
 const groups = computed<AdminNavGroup[]>(() => {
   const contentItems: AdminNavItem[] = []
   if (auth.canAny(PROBLEM_MANAGE_PERMISSIONS)) {
-    contentItems.push({ key: 'problems', path: '/problems', label: '题库管理', icon: 'pi pi-book' })
+    contentItems.push({
+      key: 'problems',
+      path: '/problems',
+      label: '题库管理',
+      icon: 'pi pi-book',
+      external: true,
+    })
   }
   if (auth.canAny(CONTEST_MANAGE_PERMISSIONS)) {
     contentItems.push({
@@ -137,6 +144,7 @@ const groups = computed<AdminNavGroup[]>(() => {
       path: '/contests',
       label: '比赛管理',
       icon: 'pi pi-trophy',
+      external: true,
     })
   }
   if (auth.canAny([PERM.learningPath.official.manage, PERM.learningPath.admin.read])) {
@@ -201,21 +209,36 @@ function isActive(path: string): boolean {
   <nav class="admin-nav" :class="{ 'admin-nav--collapsed': collapsed }" aria-label="管理导航">
     <div v-for="group in groups" :key="group.key" class="admin-nav__group">
       <p class="admin-nav__label">{{ group.label }}</p>
-      <RouterLink
-        v-for="item in group.items"
-        :key="item.key"
-        :to="item.path"
-        class="admin-nav__item"
-        :class="{ 'is-active': isActive(item.path) }"
-        :data-nav="item.key"
-        :title="collapsed ? item.label : undefined"
-        :aria-label="collapsed ? item.label : undefined"
-        :aria-current="isActive(item.path) ? 'page' : undefined"
-        @click="emit('navigate')"
-      >
-        <i class="admin-nav__icon" :class="item.icon" aria-hidden="true" />
-        <span class="admin-nav__text">{{ item.label }}</span>
-      </RouterLink>
+      <template v-for="item in group.items" :key="item.key">
+        <a
+          v-if="item.external"
+          :href="item.path"
+          target="_blank"
+          rel="noopener"
+          class="admin-nav__item"
+          :data-nav="item.key"
+          :title="collapsed ? item.label : '在新窗口打开'"
+          :aria-label="collapsed ? `${item.label}（新窗口）` : undefined"
+        >
+          <i class="admin-nav__icon" :class="item.icon" aria-hidden="true" />
+          <span class="admin-nav__text">{{ item.label }}</span>
+          <i class="pi pi-external-link admin-nav__external" aria-hidden="true" />
+        </a>
+        <RouterLink
+          v-else
+          :to="item.path"
+          class="admin-nav__item"
+          :class="{ 'is-active': isActive(item.path) }"
+          :data-nav="item.key"
+          :title="collapsed ? item.label : undefined"
+          :aria-label="collapsed ? item.label : undefined"
+          :aria-current="isActive(item.path) ? 'page' : undefined"
+          @click="emit('navigate')"
+        >
+          <i class="admin-nav__icon" :class="item.icon" aria-hidden="true" />
+          <span class="admin-nav__text">{{ item.label }}</span>
+        </RouterLink>
+      </template>
     </div>
 
     <RouterLink
@@ -333,8 +356,16 @@ function isActive(path: string): boolean {
   white-space: nowrap;
 }
 
+.admin-nav__external {
+  flex: none;
+  margin-left: auto;
+  color: var(--kapoj-text-muted);
+  font-size: 10px;
+}
+
 .admin-nav--collapsed .admin-nav__label,
-.admin-nav--collapsed .admin-nav__text {
+.admin-nav--collapsed .admin-nav__text,
+.admin-nav--collapsed .admin-nav__external {
   display: none;
 }
 

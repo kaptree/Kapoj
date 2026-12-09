@@ -243,7 +243,7 @@ onMounted(() => {
 
 .admin-dashboard__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--kapoj-space-3);
 }
 
@@ -363,5 +363,11 @@ onMounted(() => {
   color: var(--kapoj-primary);
   text-decoration: none;
   border-color: var(--kapoj-primary);
+}
+
+@media (max-width: 640px) {
+  .admin-dashboard__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

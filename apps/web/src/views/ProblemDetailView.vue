@@ -654,9 +654,9 @@ async function downloadPackage() {
 }
 
 .tag-chip {
-  padding: 1px 7px;
+  padding: 2px 8px;
   color: var(--kapoj-primary);
-  font-size: 11px;
+  font-size: 12px;
   background: var(--kapoj-primary-soft);
   border: 1px solid color-mix(in srgb, var(--kapoj-primary) 28%, transparent);
   border-radius: var(--kapoj-radius-xs);

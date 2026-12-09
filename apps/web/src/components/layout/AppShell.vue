@@ -8,6 +8,7 @@ import AppBrand from '@/components/layout/AppBrand.vue'
 import NotificationBell from '@/components/layout/NotificationBell.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import AppThemeToggle from '@/components/ui/AppThemeToggle.vue'
+import { APP_VERSION } from '@/config/app'
 import { useLayoutDrawer, type LayoutMenuButtonHandle } from '@/composables/useLayoutDrawer'
 import { useSidebarState } from '@/composables/useSidebarState'
 
@@ -25,7 +26,7 @@ const props = withDefaults(
     kicker: 'KAPOJ // CONSOLE',
     brandBadge: '',
     sidebarFooterText: '系统在线',
-    sidebarVersion: 'M4-C',
+    sidebarVersion: APP_VERSION,
     showUserMenu: true,
   },
 )

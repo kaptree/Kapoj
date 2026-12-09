@@ -5,6 +5,7 @@ import CompanionAvatar from '@/components/companion/CompanionAvatar.vue'
 import CompanionBubble from '@/components/companion/CompanionBubble.vue'
 import AppBrand from '@/components/layout/AppBrand.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
+import { APP_VERSION } from '@/config/app'
 import { useCompanionStore } from '@/stores/companion'
 
 withDefaults(
@@ -62,7 +63,7 @@ companion.load()
       <div class="auth-intro__status">
         <span class="auth-intro__pulse" aria-hidden="true" />
         <span>系统在线</span>
-        <span class="auth-intro__version">M4-C</span>
+        <span class="auth-intro__version">{{ APP_VERSION }}</span>
       </div>
     </aside>
 
