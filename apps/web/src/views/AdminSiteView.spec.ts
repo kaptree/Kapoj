@@ -100,7 +100,10 @@ function siteView(overrides: Partial<SiteAdminView> = {}): SiteAdminView {
   return {
     logoUrl: '',
     faviconUrl: '',
+    version: 'V1.0',
     home: home(),
+    thanks: { message: '感谢大家', donors: ['Alice'], qrUrl: '' },
+    about: { about: '关于', contact: '联系', privacy: '隐私', terms: '条款', help: '帮助' },
     footer: {
       icpNumber: '京ICP备123号',
       policeNumber: '京公网安备456号',

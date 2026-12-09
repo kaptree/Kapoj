@@ -18,6 +18,7 @@ function siteView(logoUrl: string): SitePublicView {
   return {
     logoUrl,
     faviconUrl: '',
+    version: 'V1.0',
     home: DEFAULT_HOME,
     footer: { ...DEFAULT_FOOTER },
     appearance: { badgeSize: 22 },

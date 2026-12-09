@@ -1,5 +1,6 @@
 import { http } from './client'
 import type {
+  SiteAboutContent,
   SiteAdminView,
   SiteAppearance,
   SiteCompanionSettings,
@@ -7,6 +8,9 @@ import type {
   SiteFooterInput,
   SiteHomeContent,
   SitePublicView,
+  SiteThanksContent,
+  SiteThanksView,
+  SiteVersionInput,
 } from './types'
 
 /** Public site configuration: branding, home content, footer, uptime and visits. */
@@ -29,6 +33,34 @@ export const updateAdminSiteFooter = (input: SiteFooterInput) =>
 /** Update the shared appearance settings, currently the badge size. */
 export const updateAdminSiteAppearance = (input: SiteAppearance) =>
   http.put<SiteAdminView>('/admin/site/appearance', input)
+
+/** Public thanks page content and donation QR URL. */
+export const getSiteThanks = () => http.get<SiteThanksView>('/site/thanks')
+
+/** Public about page Markdown sections. */
+export const getSiteAbout = () => http.get<SiteAboutContent>('/site/about')
+
+/** Update the site version (site.settings.manage). */
+export const updateAdminSiteVersion = (input: SiteVersionInput) =>
+  http.put<SiteAdminView>('/admin/site/version', input)
+
+/** Update thanks page copy and donors (site.settings.manage). */
+export const updateAdminSiteThanks = (input: SiteThanksContent) =>
+  http.put<SiteAdminView>('/admin/site/thanks', input)
+
+/** Update the five about page Markdown sections (site.settings.manage). */
+export const updateAdminSiteAbout = (input: SiteAboutContent) =>
+  http.put<SiteAdminView>('/admin/site/about', input)
+
+/** Upload or replace the donation QR image (site.settings.manage). */
+export const uploadAdminSiteThanksQR = (file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return http.postForm<SiteAdminView>('/admin/site/thanks-qr', form)
+}
+
+/** Remove the donation QR image; idempotent when absent (site.settings.manage). */
+export const deleteAdminSiteThanksQR = () => http.delete<SiteAdminView>('/admin/site/thanks-qr')
 
 /** Read the site-wide companion defaults (site.settings.manage). */
 export const getAdminSiteCompanion = () => http.get<SiteCompanionSettings>('/admin/site/companion')

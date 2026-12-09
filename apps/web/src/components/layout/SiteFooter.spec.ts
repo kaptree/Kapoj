@@ -21,6 +21,7 @@ function siteView(overrides: {
   return {
     logoUrl: '',
     faviconUrl: '',
+    version: 'V1.0',
     home: DEFAULT_HOME,
     footer: { ...DEFAULT_FOOTER, ...overrides.footer },
     appearance: { badgeSize: 22 },

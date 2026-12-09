@@ -23,6 +23,7 @@ function siteView(overrides: Partial<SitePublicView> = {}): SitePublicView {
   return {
     logoUrl: '',
     faviconUrl: '',
+    version: 'V1.0',
     home: {
       ...DEFAULT_HOME,
       primaryCta: { ...DEFAULT_HOME.primaryCta },
