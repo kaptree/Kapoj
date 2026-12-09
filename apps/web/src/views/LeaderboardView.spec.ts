@@ -177,6 +177,26 @@ describe('LeaderboardView', () => {
     expect(wrapper.find('[data-board="wealth"]').text()).toContain('23,000')
   })
 
+  it('collapses the full rankings by default and expands on demand', async () => {
+    const wrapper = await mountPage()
+
+    const body = wrapper.find('.full-rankings__body')
+    expect(body.exists()).toBe(true)
+    expect(body.isVisible()).toBe(false)
+
+    const toggle = wrapper.find('[data-test="toggle-full-rankings"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(wrapper.find('[data-test="toggle-full-rankings"]').attributes('aria-expanded')).toBe(
+      'true',
+    )
+    expect(wrapper.find('.full-rankings__body').isVisible()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(wrapper.find('.full-rankings__body').isVisible()).toBe(false)
+  })
+
   it('switches to a board full table and scrolls when its card is clicked', async () => {
     vi.mocked(listWealthLeaderboard).mockImplementation(async ({ pageSize }) =>
       pageSize === 10 ? { total: 1, items: [wealthRow] } : { total: 21, items: [wealthFullRow] },

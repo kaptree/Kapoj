@@ -66,6 +66,21 @@ const blinking = ref(false)
 const toggleRef = ref<HTMLButtonElement | null>(null)
 const characterRef = ref<HTMLButtonElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
+const dockRef = ref<HTMLElement | null>(null)
+const dragPosition = ref<{ left: number; top: number } | null>(null)
+const dragging = ref(false)
+
+const DOCK_POSITION_KEY = 'kapoj.companion.dock.position'
+const DRAG_THRESHOLD = 4
+let dragStart: {
+  pointerId: number
+  x: number
+  y: number
+  left: number
+  top: number
+  moved: boolean
+} | null = null
+let suppressClick = false
 
 const { request: requestDialogue, cancel: cancelDialogue } = useCompanionDialogue()
 
@@ -191,6 +206,10 @@ function scheduleBubbleClear(): void {
  * requests and expression flicker.
  */
 async function handlePet(): Promise<void> {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
   if (petting.value || Date.now() < petCooldownUntil) return
 
   const token = ++dialogueToken
@@ -403,6 +422,132 @@ function focusPanel(): void {
   ;(target ?? panelRef.value)?.focus()
 }
 
+const dockStyle = computed<Record<string, string> | undefined>(() => {
+  const position = dragPosition.value
+  if (!position) return undefined
+  return {
+    left: `${position.left}px`,
+    top: `${position.top}px`,
+    right: 'auto',
+    bottom: 'auto',
+  }
+})
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max)
+}
+
+function dockLimits() {
+  const el = dockRef.value
+  if (!el) return null
+  return {
+    maxLeft: Math.max(8, window.innerWidth - el.offsetWidth - 8),
+    maxTop: Math.max(8, window.innerHeight - el.offsetHeight - 8),
+  }
+}
+
+function setDockPosition(left: number, top: number): void {
+  const limits = dockLimits()
+  dragPosition.value = limits
+    ? { left: clamp(left, 8, limits.maxLeft), top: clamp(top, 8, limits.maxTop) }
+    : { left, top }
+}
+
+function loadDockPosition(): void {
+  try {
+    const raw = localStorage.getItem(DOCK_POSITION_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as { left?: unknown; top?: unknown }
+    if (typeof parsed.left === 'number' && typeof parsed.top === 'number') {
+      setDockPosition(parsed.left, parsed.top)
+    }
+  } catch {
+    // A broken or blocked storage entry should not break the dock.
+  }
+}
+
+function persistDockPosition(): void {
+  try {
+    if (dragPosition.value) {
+      localStorage.setItem(DOCK_POSITION_KEY, JSON.stringify(dragPosition.value))
+    } else {
+      localStorage.removeItem(DOCK_POSITION_KEY)
+    }
+  } catch {
+    // Ignore storage failures; dragging still works for this session.
+  }
+}
+
+function resetDockPosition(): void {
+  dragPosition.value = null
+  persistDockPosition()
+}
+
+function onCharacterPointerDown(event: PointerEvent): void {
+  if (event.button !== undefined && event.button !== 0) return
+  const el = dockRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  dragStart = {
+    pointerId: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    left: rect.left,
+    top: rect.top,
+    moved: false,
+  }
+  ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+}
+
+function onCharacterPointerMove(event: PointerEvent): void {
+  if (!dragStart || event.pointerId !== dragStart.pointerId) return
+  const dx = event.clientX - dragStart.x
+  const dy = event.clientY - dragStart.y
+  if (!dragStart.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+  dragStart.moved = true
+  dragging.value = true
+  setDockPosition(dragStart.left + dx, dragStart.top + dy)
+}
+
+function onCharacterPointerUp(event: PointerEvent): void {
+  if (!dragStart || event.pointerId !== dragStart.pointerId) return
+  const moved = dragStart.moved
+  dragStart = null
+  dragging.value = false
+  ;(event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId)
+  if (moved) {
+    suppressClick = true
+    persistDockPosition()
+    window.setTimeout(() => {
+      suppressClick = false
+    }, 250)
+  }
+}
+
+function onCharacterKeydown(event: KeyboardEvent): void {
+  const step = event.shiftKey ? 48 : 16
+  const deltas: Record<string, readonly [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  }
+  const delta = deltas[event.key]
+  if (!delta) return
+  const el = dockRef.value
+  if (!el) return
+  event.preventDefault()
+  const rect = el.getBoundingClientRect()
+  setDockPosition(rect.left + delta[0], rect.top + delta[1])
+  persistDockPosition()
+}
+
+function onWindowResize(): void {
+  const position = dragPosition.value
+  if (!position) return
+  setDockPosition(position.left, position.top)
+}
+
 function toggle(): void {
   if (open.value) {
     close()
@@ -476,16 +621,27 @@ watch(
 
 onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown)
+  window.addEventListener('resize', onWindowResize)
+  loadDockPosition()
+})
+
+watch(visible, (isVisible) => {
+  if (!isVisible) return
+  void nextTick(() => {
+    const position = dragPosition.value
+    if (position) setDockPosition(position.left, position.top)
+  })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown)
+  window.removeEventListener('resize', onWindowResize)
   resetTransientState()
 })
 </script>
 
 <template>
-  <div v-if="visible" class="companion-dock">
+  <div v-if="visible" ref="dockRef" class="companion-dock" :style="dockStyle">
     <div class="companion-dock__anchor">
       <button
         v-if="!open && signedInToday === false"
@@ -499,9 +655,15 @@ onBeforeUnmount(() => {
       <button
         ref="characterRef"
         class="companion-dock__character"
+        :class="{ 'is-dragging': dragging }"
         type="button"
         :aria-label="`摸摸 ${store.name}`"
         :disabled="petting"
+        @pointerdown="onCharacterPointerDown"
+        @pointermove="onCharacterPointerMove"
+        @pointerup="onCharacterPointerUp"
+        @pointercancel="onCharacterPointerUp"
+        @keydown="onCharacterKeydown"
         @click="handlePet"
       >
         <CompanionQAvatar
@@ -592,6 +754,14 @@ onBeforeUnmount(() => {
 
       <div class="companion-dock__actions">
         <button
+          v-if="dragPosition"
+          class="companion-dock__reset"
+          type="button"
+          @click="resetDockPosition"
+        >
+          重置位置
+        </button>
+        <button
           class="companion-dock__quiet"
           type="button"
           :disabled="store.activityLevel === 'quiet'"
@@ -644,11 +814,18 @@ onBeforeUnmount(() => {
   width: 96px;
   height: 96px;
   padding: 0;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   background: transparent;
   border: 0;
   filter: drop-shadow(0 8px 16px rgb(0 0 0 / 22%));
   transition: transform 120ms ease;
+}
+
+.companion-dock__character.is-dragging {
+  cursor: grabbing;
+  transform: none;
 }
 
 .companion-dock__character:hover:not(:disabled) {
@@ -772,6 +949,27 @@ onBeforeUnmount(() => {
   background: var(--kapoj-kapo-soft);
   border: 1px solid color-mix(in srgb, var(--kapoj-kapo) 45%, var(--kapoj-border));
   border-radius: var(--kapoj-radius-sm);
+}
+
+.companion-dock__reset {
+  padding: 6px 12px;
+  margin-right: auto;
+  font-size: 0.82rem;
+  color: var(--kapoj-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.companion-dock__reset:hover {
+  color: var(--kapoj-primary);
+  border-color: var(--kapoj-primary);
+}
+
+.companion-dock__reset:focus-visible {
+  outline: 2px solid var(--kapoj-primary);
+  outline-offset: 1px;
 }
 
 .companion-dock__signin:hover:not(:disabled),

@@ -116,6 +116,58 @@ test.describe('platform layout', () => {
     expect(events.character).toBe('auto')
   })
 
+  test('companion dock can be dragged and remembers its position', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+    await page.goto('/submissions')
+    const dock = page.locator('.companion-dock')
+    await expect(dock).toBeVisible()
+    const before = await dock.boundingBox()
+    const handle = await page.locator('.companion-dock__character').boundingBox()
+    if (!before || !handle) throw new Error('companion dock not measurable')
+
+    const startX = handle.x + handle.width / 2
+    const startY = handle.y + handle.height / 2
+    await page.mouse.move(startX, startY)
+    await page.mouse.down()
+    await page.mouse.move(startX - 160, startY - 120, { steps: 8 })
+    await page.mouse.up()
+
+    const after = await dock.boundingBox()
+    if (!after) throw new Error('companion dock missing after drag')
+    expect(after.x).toBeLessThan(before.x - 100)
+    expect(after.y).toBeLessThan(before.y - 80)
+
+    await page.reload()
+    await expect(page.locator('.companion-dock')).toBeVisible()
+    const restored = await page.locator('.companion-dock').boundingBox()
+    if (!restored) throw new Error('companion dock missing after reload')
+    expect(Math.abs(restored.x - after.x)).toBeLessThan(3)
+    expect(Math.abs(restored.y - after.y)).toBeLessThan(3)
+
+    await page.locator('.companion-dock__character').focus()
+    await page.keyboard.press('ArrowLeft')
+    const afterKey = await page.locator('.companion-dock').boundingBox()
+    if (!afterKey) throw new Error('companion dock missing after keyboard move')
+    expect(afterKey.x).toBeLessThanOrEqual(restored.x - 8)
+  })
+
+  test('leaderboard full rankings start collapsed and expand from a card', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+    await page.goto('/leaderboard')
+
+    const body = page.locator('#full-rankings-body')
+    const toggle = page.locator('[data-test="toggle-full-rankings"]')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(body).toBeHidden()
+
+    await page.locator('[data-board="wealth"]').click()
+    await expect(body).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    await toggle.click()
+    await expect(body).toBeHidden()
+  })
+
   test('sparse card grids fill their row without a large trailing gap', async ({ page }) => {
     const trailingGap = (selector: string, item: string) =>
       page.evaluate(

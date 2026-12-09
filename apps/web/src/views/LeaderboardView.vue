@@ -212,6 +212,7 @@ const tableStates: Record<BoardKey, RowState> = {
 }
 
 const activeTab = ref<BoardKey>('rating')
+const rankingsExpanded = ref(false)
 const fullRankingsRef = ref<ComponentPublicInstance | null>(null)
 
 const season = ref<RatingSeasonView | null>(null)
@@ -325,9 +326,18 @@ function scrollToFullRankings() {
 
 function openBoard(key: BoardKey) {
   activeTab.value = key
+  rankingsExpanded.value = true
   const state = tableStates[key]
   if (!state.loaded && !state.loading) void fetchTable(key, 1)
   scrollToFullRankings()
+}
+
+function toggleRankings() {
+  rankingsExpanded.value = !rankingsExpanded.value
+  const state = tableStates[activeTab.value]
+  if (rankingsExpanded.value && !state.loaded && !state.loading) {
+    void fetchTable(activeTab.value, 1)
+  }
 }
 
 // Server colors go through style bindings only; the level name itself stays
@@ -467,127 +477,142 @@ watch(activeTab, (key) => {
       :style="{ '--board-accent': activeAccent }"
     >
       <header class="full-rankings__head">
-        <h2 class="full-rankings__title">完整排名</h2>
-        <p class="full-rankings__description">四个榜单的全部上榜用户</p>
+        <div class="full-rankings__heading">
+          <h2 class="full-rankings__title">完整排名</h2>
+          <p class="full-rankings__description">四个榜单的全部上榜用户</p>
+        </div>
+        <Button
+          data-test="toggle-full-rankings"
+          :label="rankingsExpanded ? '收起完整排名' : '展开完整排名'"
+          :icon="rankingsExpanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+          :aria-expanded="rankingsExpanded ? 'true' : 'false'"
+          aria-controls="full-rankings-body"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="toggleRankings"
+        />
       </header>
 
-      <Tabs v-model:value="activeTab" lazy>
-        <TabList>
-          <Tab v-for="board in boardDefs" :key="board.key" :value="board.key">
-            {{ board.label }}
-          </Tab>
-        </TabList>
+      <div v-show="rankingsExpanded" id="full-rankings-body" class="full-rankings__body">
+        <Tabs v-model:value="activeTab" lazy>
+          <TabList>
+            <Tab v-for="board in boardDefs" :key="board.key" :value="board.key">
+              {{ board.label }}
+            </Tab>
+          </TabList>
 
-        <TabPanels>
-          <TabPanel v-for="board in boardDefs" :key="board.key" :value="board.key">
-            <AppErrorState
-              v-if="tableState(board.key).error && tableState(board.key).rows.length === 0"
-              :description="tableState(board.key).error"
-              @retry="fetchTable(board.key, tableState(board.key).page)"
-            />
-
-            <template v-else>
-              <Message
-                v-if="tableState(board.key).error"
-                severity="error"
-                :closable="false"
-                class="page-error"
-              >
-                {{ tableState(board.key).error }}
-              </Message>
-
-              <AppLoadingState
-                v-if="tableState(board.key).loading && tableState(board.key).rows.length === 0"
-                :label="`正在加载${board.label}`"
+          <TabPanels>
+            <TabPanel v-for="board in boardDefs" :key="board.key" :value="board.key">
+              <AppErrorState
+                v-if="tableState(board.key).error && tableState(board.key).rows.length === 0"
+                :description="tableState(board.key).error"
+                @retry="fetchTable(board.key, tableState(board.key).page)"
               />
 
               <template v-else>
-                <div
-                  class="table-scroll"
-                  tabindex="0"
-                  role="region"
-                  aria-label="排行榜表格，可横向滚动"
+                <Message
+                  v-if="tableState(board.key).error"
+                  severity="error"
+                  :closable="false"
+                  class="page-error"
                 >
-                  <DataTable
-                    :value="tableState(board.key).rows"
-                    :loading="tableState(board.key).loading"
-                    data-key="userId"
-                    size="small"
-                    row-hover
-                    class="leaderboard-table"
-                  >
-                    <Column header="排名" style="width: 72px">
-                      <template #body="{ data }">
-                        <span class="rank" :class="{ 'rank--top': data.rank <= 3 }">
-                          {{ data.rank }}
-                        </span>
-                      </template>
-                    </Column>
+                  {{ tableState(board.key).error }}
+                </Message>
 
-                    <Column header="用户" style="min-width: 180px">
-                      <template #body="{ data }">
-                        <div class="user-cell">
-                          <UserIdentityName
-                            :nickname="data.nickname"
-                            :username="data.username"
-                            :title="data.equippedTitle"
-                            :badges="data.equippedBadges"
-                            :rating-level="data.level ?? null"
-                            size="small"
-                            :link-to="{ name: 'user-profile', params: { id: data.userId } }"
-                          />
-                        </div>
-                      </template>
-                    </Column>
-
-                    <Column header="分数" style="width: 120px">
-                      <template #body="{ data }">
-                        <span class="score">{{ formatScore(board.key, data.score) }}</span>
-                      </template>
-                    </Column>
-
-                    <Column v-if="board.key === 'rating'" header="等级" style="width: 132px">
-                      <template #body="{ data }">
-                        <span
-                          v-if="data.level"
-                          class="level-badge"
-                          :style="levelBadgeStyle(data.level)"
-                        >
-                          <span
-                            class="level-badge__dot"
-                            :style="levelDotStyle(data.level)"
-                            aria-hidden="true"
-                          ></span>
-                          <span class="level-badge__name">{{ data.level.name }}</span>
-                        </span>
-                      </template>
-                    </Column>
-
-                    <template #empty>
-                      <AppEmptyState
-                        icon="pi pi-chart-line"
-                        :title="board.emptyTitle"
-                        :description="board.emptyDescription"
-                      />
-                    </template>
-                  </DataTable>
-                </div>
-
-                <Paginator
-                  v-if="tableState(board.key).total > PAGE_SIZE"
-                  :rows="PAGE_SIZE"
-                  :total-records="tableState(board.key).total"
-                  :first="(tableState(board.key).page - 1) * PAGE_SIZE"
-                  :page-link-size="5"
-                  template="PrevPageLink PageLinks NextPageLink"
-                  class="pager"
-                  @page="onPageChange(board.key, $event)"
+                <AppLoadingState
+                  v-if="tableState(board.key).loading && tableState(board.key).rows.length === 0"
+                  :label="`正在加载${board.label}`"
                 />
+
+                <template v-else>
+                  <div
+                    class="table-scroll"
+                    tabindex="0"
+                    role="region"
+                    aria-label="排行榜表格，可横向滚动"
+                  >
+                    <DataTable
+                      :value="tableState(board.key).rows"
+                      :loading="tableState(board.key).loading"
+                      data-key="userId"
+                      size="small"
+                      row-hover
+                      class="leaderboard-table"
+                    >
+                      <Column header="排名" style="width: 72px">
+                        <template #body="{ data }">
+                          <span class="rank" :class="{ 'rank--top': data.rank <= 3 }">
+                            {{ data.rank }}
+                          </span>
+                        </template>
+                      </Column>
+
+                      <Column header="用户" style="min-width: 180px">
+                        <template #body="{ data }">
+                          <div class="user-cell">
+                            <UserIdentityName
+                              :nickname="data.nickname"
+                              :username="data.username"
+                              :title="data.equippedTitle"
+                              :badges="data.equippedBadges"
+                              :rating-level="data.level ?? null"
+                              size="small"
+                              :link-to="{ name: 'user-profile', params: { id: data.userId } }"
+                            />
+                          </div>
+                        </template>
+                      </Column>
+
+                      <Column header="分数" style="width: 120px">
+                        <template #body="{ data }">
+                          <span class="score">{{ formatScore(board.key, data.score) }}</span>
+                        </template>
+                      </Column>
+
+                      <Column v-if="board.key === 'rating'" header="等级" style="width: 132px">
+                        <template #body="{ data }">
+                          <span
+                            v-if="data.level"
+                            class="level-badge"
+                            :style="levelBadgeStyle(data.level)"
+                          >
+                            <span
+                              class="level-badge__dot"
+                              :style="levelDotStyle(data.level)"
+                              aria-hidden="true"
+                            ></span>
+                            <span class="level-badge__name">{{ data.level.name }}</span>
+                          </span>
+                        </template>
+                      </Column>
+
+                      <template #empty>
+                        <AppEmptyState
+                          icon="pi pi-chart-line"
+                          :title="board.emptyTitle"
+                          :description="board.emptyDescription"
+                        />
+                      </template>
+                    </DataTable>
+                  </div>
+
+                  <Paginator
+                    v-if="tableState(board.key).total > PAGE_SIZE"
+                    :rows="PAGE_SIZE"
+                    :total-records="tableState(board.key).total"
+                    :first="(tableState(board.key).page - 1) * PAGE_SIZE"
+                    :page-link-size="5"
+                    template="PrevPageLink PageLinks NextPageLink"
+                    class="pager"
+                    @page="onPageChange(board.key, $event)"
+                  />
+                </template>
               </template>
-            </template>
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      </div>
     </AppSurface>
 
     <Dialog
@@ -894,7 +919,20 @@ watch(activeTab, (key) => {
 }
 
 .full-rankings__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-3);
+  align-items: flex-start;
+  justify-content: space-between;
   margin-bottom: var(--kapoj-space-3);
+}
+
+.full-rankings__heading {
+  min-width: 0;
+}
+
+.full-rankings__body {
+  min-width: 0;
 }
 
 .full-rankings__title {
