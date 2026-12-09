@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type { SiteFooterView, SitePublicView } from '@/api/types'
 import { DEFAULT_COMPANION, DEFAULT_FOOTER, DEFAULT_HOME, useSiteStore } from '@/stores/site'
@@ -21,6 +23,7 @@ function siteView(overrides: {
   return {
     logoUrl: '',
     faviconUrl: '',
+    version: 'V1.0',
     home: DEFAULT_HOME,
     footer: { ...DEFAULT_FOOTER, ...overrides.footer },
     appearance: { badgeSize: 22 },
@@ -37,7 +40,20 @@ async function mountFooter(overrides: Parameters<typeof siteView>[0] = {}) {
   siteApi.getSite.mockResolvedValue(siteView(overrides))
   const store = useSiteStore()
   await store.ensureLoaded()
-  return mount(SiteFooter, { global: { plugins: [pinia] } })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/about', component: { template: '<div />' } },
+      { path: '/thanks', component: { template: '<div />' } },
+      { path: '/problems', component: { template: '<div />' } },
+      { path: '/contests', component: { template: '<div />' } },
+      { path: '/leaderboard', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  await router.isReady()
+  return mount(SiteFooter, { global: { plugins: [pinia, router] } })
 }
 
 describe('SiteFooter', () => {
@@ -124,5 +140,32 @@ describe('SiteFooter', () => {
     const filing = wrapper.find('.site-footer__filing')
     expect(filing.text()).toBe('京ICP备12345678号')
     expect(filing.text()).not.toContain('·')
+  })
+
+  it('hardens editable footer text against long unbroken strings', () => {
+    const source = readFileSync('src/components/layout/SiteFooter.vue', 'utf8')
+
+    expect(source).toMatch(/\.site-footer__copyright\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+    expect(source).toMatch(/\.site-footer__filing\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+    expect(source).toMatch(/\.site-footer__filing a\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+  })
+
+  it('renders the redesigned footer with version and platform links', async () => {
+    const wrapper = await mountFooter({ runningDays: 123, visitCount: 1234 })
+
+    expect(wrapper.find('[data-test="footer-version"]').text()).toBe('V1.0')
+    expect(wrapper.find('[data-test="footer-link-about"]').attributes('href')).toBe('/about')
+    expect(wrapper.find('[data-test="footer-link-thanks"]').attributes('href')).toBe('/thanks')
+    expect(wrapper.find('[data-test="footer-link-help"]').attributes('href')).toBe('/about#help')
+    expect(wrapper.find('[data-test="footer-link-contact"]').attributes('href')).toBe(
+      '/about#contact',
+    )
+    expect(wrapper.find('[data-test="footer-link-privacy"]').attributes('href')).toBe(
+      '/about#privacy',
+    )
+    expect(wrapper.find('[data-test="footer-link-terms"]').attributes('href')).toBe('/about#terms')
+    expect(wrapper.text()).toContain('运行中')
+    expect(wrapper.text()).toContain('本站已运行 123 天')
+    expect(wrapper.text()).toContain('总访问量 1,234')
   })
 })

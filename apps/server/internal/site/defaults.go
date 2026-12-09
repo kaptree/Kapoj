@@ -93,6 +93,60 @@ func DefaultHomeContent() HomeContent {
 	}
 }
 
+// DefaultSiteVersion is the canonical version shown in the footer and shell
+// until an administrator changes it.
+const DefaultSiteVersion = "V1.0"
+
+// DefaultThanksContent is the canonical thanks page copy. The donor list starts
+// empty.
+func DefaultThanksContent() ThanksContent {
+	return ThanksContent{
+		Message: "感谢每一位愿意支持 kapOJ 的人。你们的帮助，让这个平台可以继续运转、继续变好。",
+		Donors:  []string{},
+	}
+}
+
+// DefaultAboutContent is the original starter copy for the about page. It is
+// deliberately generic and not copied verbatim from another platform.
+func DefaultAboutContent() AboutContent {
+	return AboutContent{
+		About: `## 关于 kapOJ
+
+kapOJ 是一个面向算法学习与竞赛训练的在线评测平台。我们提供题库、比赛、排行榜、学习路线与成长记录，帮助你把每一次练习变成可见的进步。
+
+平台仍在持续建设，欢迎通过页脚的联系方式提出建议。`,
+		Contact: `## 联系我们
+
+如果你在使用过程中遇到问题，或有功能建议、合作意向，欢迎通过页脚公布的联系方式与我们联系。
+
+提交问题时，请尽量附上账号、页面地址、操作步骤和错误截图，方便我们定位。`,
+		Privacy: `## 隐私政策
+
+我们只收集运行服务所必需的信息，包括账号信息、登录状态、提交记录与必要的访问日志。
+
+这些信息用于提供评测、比赛、排行榜与账号安全服务，不会用于与平台服务无关的用途。密码等敏感信息会以不可逆方式存储。`,
+		Terms: `## 服务条款
+
+使用 kapOJ 即表示你同意遵守本条款及平台公布的各项规则。
+
+请合理使用平台资源，不要进行干扰服务、批量爬取、账号共享、发布违法或侵权内容等滥用行为。对于违规行为，平台有权限制或终止相关账号的使用。`,
+		Help: `## 帮助文档
+
+### 评测状态
+
+- Accepted：程序输出与标准答案一致。
+- Wrong Answer：输出与标准答案不一致。
+- Time Limit Exceeded：运行时间超过限制。
+- Memory Limit Exceeded：运行内存超过限制。
+- Runtime Error：运行时错误。
+- Compile Error：编译失败。
+
+### 比赛与提交
+
+不同比赛可能采用 ICPC、IOI 或 OI 赛制，具体提交与排名规则以比赛页面说明为准。`,
+	}
+}
+
 // DefaultFooterInput is the initial footer configuration used when the
 // singleton row is first created.
 func DefaultFooterInput() FooterInput {

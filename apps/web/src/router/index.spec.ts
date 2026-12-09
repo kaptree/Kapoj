@@ -9,4 +9,9 @@ describe('router', () => {
     expect(adminRoute).toBeDefined()
     expect(typeof adminRoute?.components?.default).toBe('function')
   })
+
+  it('exposes the public about and thanks pages', () => {
+    expect(router.getRoutes().find((route) => route.path === '/about')).toBeDefined()
+    expect(router.getRoutes().find((route) => route.path === '/thanks')).toBeDefined()
+  })
 })

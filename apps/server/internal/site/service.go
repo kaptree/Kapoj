@@ -53,9 +53,15 @@ func (s *Service) Admin(ctx context.Context) (*AdminView, error) {
 	if err != nil {
 		return nil, err
 	}
+	about := settings.About.Data
+	if isZeroAbout(about) {
+		about = DefaultAboutContent()
+	}
 	return &AdminView{
 		PublicView: *s.view(settings, count),
 		Deployment: settings.Deployment.Data,
+		Thanks:     *s.thanksView(settings),
+		About:      about,
 	}, nil
 }
 
@@ -151,6 +157,92 @@ func (s *Service) UpdateDeployment(ctx context.Context, actorID int64, in Deploy
 	return s.Admin(ctx)
 }
 
+// UpdateVersion validates and stores the site version string.
+func (s *Service) UpdateVersion(ctx context.Context, actorID int64, in VersionInput) (*AdminView, error) {
+	version, err := normalizeVersion(in.Version)
+	if err != nil {
+		return nil, err
+	}
+	settings, err := s.repo.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings.SiteVersion = version
+	settings.UpdatedBy = actorID
+	if err := s.repo.Update(ctx, settings); err != nil {
+		return nil, err
+	}
+	return s.Admin(ctx)
+}
+
+// UpdateThanks validates and stores the thanks page content.
+func (s *Service) UpdateThanks(ctx context.Context, actorID int64, in ThanksContent) (*AdminView, error) {
+	if err := validateThanks(&in); err != nil {
+		return nil, err
+	}
+	settings, err := s.repo.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings.Thanks = dbtypes.JSON[ThanksContent]{Data: in}
+	settings.UpdatedBy = actorID
+	if err := s.repo.Update(ctx, settings); err != nil {
+		return nil, err
+	}
+	return s.Admin(ctx)
+}
+
+// UpdateAbout validates and stores the about page Markdown sections.
+func (s *Service) UpdateAbout(ctx context.Context, actorID int64, in AboutContent) (*AdminView, error) {
+	if err := validateAbout(&in); err != nil {
+		return nil, err
+	}
+	settings, err := s.repo.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings.About = dbtypes.JSON[AboutContent]{Data: in}
+	settings.UpdatedBy = actorID
+	if err := s.repo.Update(ctx, settings); err != nil {
+		return nil, err
+	}
+	return s.Admin(ctx)
+}
+
+// PublicThanks returns the public thanks page content and QR URL.
+func (s *Service) PublicThanks(ctx context.Context) (*ThanksView, error) {
+	settings, err := s.repo.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.thanksView(settings), nil
+}
+
+// PublicAbout returns the public about page content.
+func (s *Service) PublicAbout(ctx context.Context) (*AboutContent, error) {
+	settings, err := s.repo.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	about := settings.About.Data
+	if isZeroAbout(about) {
+		about = DefaultAboutContent()
+	}
+	return &about, nil
+}
+
+func (s *Service) thanksView(settings *Settings) *ThanksView {
+	content := settings.Thanks.Data
+	if isZeroThanks(content) {
+		content = DefaultThanksContent()
+	}
+	view := &ThanksView{Message: content.Message, Donors: content.Donors}
+	if settings.ThanksQRKey != "" {
+		view.QRURL = fmt.Sprintf("/api/site/thanks-qr?v=%d", settings.UpdatedAt.UnixNano())
+	}
+	return view
+}
+
 // RecordVisit atomically increments the total visit counter and returns the new
 // value. showVisits only controls footer display, never counting.
 func (s *Service) RecordVisit(ctx context.Context) (int64, error) {
@@ -178,8 +270,14 @@ func (s *Service) view(settings *Settings, visitCount int64) *PublicView {
 		badgeSize = defaultBadgeSize
 	}
 
+	version := settings.SiteVersion
+	if version == "" {
+		version = DefaultSiteVersion
+	}
+
 	view := &PublicView{
-		Home: home,
+		Version: version,
+		Home:    home,
 		Footer: FooterView{
 			ICPNumber:    settings.FooterICP,
 			PoliceNumber: settings.FooterPolice,

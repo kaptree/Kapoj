@@ -10552,6 +10552,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/thanks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 公开感谢页内容（游客可访问）
+         * @description 返回感谢文案、感谢名单与捐赠二维码地址；二维码未上传时 qrUrl 为空。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 感谢页内容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteThanksResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/thanks-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取捐赠二维码（公开）
+         * @description 未上传时返回 404；URL 带 v 参数破坏缓存，响应可长缓存。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 原始图片，最大 2 MiB */
+                200: {
+                    headers: {
+                        /** @description public, max-age=31536000, immutable */
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                        "image/webp": string;
+                        "image/gif": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 公开关于平台内容（游客可访问）
+         * @description 返回关于平台、联系我们、隐私政策、服务条款、帮助文档五段 Markdown。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 关于平台内容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAboutResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/backups": {
         parameters: {
             query?: never;
@@ -11114,6 +11237,218 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 更新系统版本（site.settings.manage，写审计）
+         * @description 版本格式为 V主版本.次版本，例如 V1.0；保存时统一大写并去掉多余前导零。
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteVersionInput"];
+                };
+            };
+            responses: {
+                /** @description 更新后的管理视图 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAdminResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/thanks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 更新感谢页内容（site.settings.manage，写审计）
+         * @description 文案最多 300 字；名单最多 200 人，每人 1–30 字；空名单与重复名会被归一化。
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteThanksContent"];
+                };
+            };
+            responses: {
+                /** @description 更新后的管理视图 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAdminResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 更新关于平台内容（site.settings.manage，写审计）
+         * @description 五段 Markdown 各自最多 20000 字；不压缩内部换行。
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteAboutContent"];
+                };
+            };
+            responses: {
+                /** @description 更新后的管理视图 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAdminResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/thanks-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 上传或替换捐赠二维码（site.settings.manage；multipart）
+         * @description file 字段支持 PNG、JPEG、WebP、GIF，且不超过 2 MiB；保存后返回最新管理视图。
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description 上传后的管理视图 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAdminResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        /**
+         * 移除捐赠二维码（site.settings.manage）
+         * @description 无二维码时幂等成功；返回最新管理视图。
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 移除后的管理视图 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAdminResponse"];
+                    };
+                };
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -14640,6 +14975,36 @@ export interface components {
             /** @description 仅控制页脚是否显示访问量，不停止计数 */
             showVisits: boolean;
         };
+        /** @description 系统版本更新请求体。 */
+        SiteVersionInput: {
+            version: string;
+        };
+        /** @description 感谢页可编辑内容，存储在 site_settings.thanks_json。 */
+        SiteThanksContent: {
+            message: string;
+            donors: string[];
+        };
+        /** @description 公开感谢页读取模型。 */
+        SiteThanksView: {
+            message: string;
+            donors: string[];
+            /** @description 空表示未上传；非空时带 ?v=<unix> 版本参数 */
+            qrUrl: string;
+        };
+        /** @description 关于平台五段 Markdown，存储在 site_settings.about_json。 */
+        SiteAboutContent: {
+            about: string;
+            contact: string;
+            privacy: string;
+            terms: string;
+            help: string;
+        };
+        SiteThanksResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["SiteThanksView"];
+        };
+        SiteAboutResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["SiteAboutContent"];
+        };
         /** @description 站点级伙伴默认设置，存储在 site_settings.companion_json；用户级覆盖保存在 companion_states。 */
         SiteCompanionSettings: {
             /** @description 站点级总开关；关闭后所有用户都不显示伙伴 */
@@ -14691,6 +15056,8 @@ export interface components {
             logoUrl: string;
             /** @description 空表示未上传；非空时带 ?v=<unix> 版本参数 */
             faviconUrl: string;
+            /** @description 系统版本，例如 V1.0 */
+            version: string;
             home: components["schemas"]["SiteHomeContent"];
             footer: components["schemas"]["SiteFooterView"];
             appearance: components["schemas"]["SiteAppearance"];
@@ -14706,9 +15073,11 @@ export interface components {
             /** Format: int64 */
             visitCount: number;
         };
-        /** @description 管理视图；在公开视图基础上包含完整部署设置（含主站/API 域名与备注）。 */
+        /** @description 管理视图；在公开视图基础上包含完整部署设置、感谢页与关于平台内容。 */
         SiteAdminView: components["schemas"]["SitePublicView"] & {
             deployment?: components["schemas"]["SiteDeployment"];
+            thanks: components["schemas"]["SiteThanksView"];
+            about: components["schemas"]["SiteAboutContent"];
         };
         SiteDeploymentResponse: components["schemas"]["Envelope"] & {
             data: components["schemas"]["SiteDeployment"];

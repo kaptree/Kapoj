@@ -185,6 +185,7 @@ function siteView(overrides: Partial<SitePublicView> = {}): SitePublicView {
   return {
     logoUrl: '',
     faviconUrl: '',
+    version: 'V1.0',
     home: {
       ...DEFAULT_HOME,
       primaryCta: { ...DEFAULT_HOME.primaryCta },
@@ -267,7 +268,7 @@ describe('HomeView', () => {
     expect(wrapper.find('h1').text()).toContain('欢迎来到 kapOJ')
     expect(wrapper.text()).toContain('每一次提交，都是向更高 Rating 迈进一步。')
     expect(wrapper.text()).toContain('排行榜、签到与 Rating 历史')
-    expect(wrapper.text()).toContain('M4-C')
+    expect(wrapper.text()).toContain('V1.0')
     expect(wrapper.text()).toContain('平台运行正常')
     expect(links).toEqual(
       expect.arrayContaining([

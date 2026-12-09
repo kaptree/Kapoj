@@ -39,7 +39,8 @@ a:hover {
   background: var(--kapoj-primary);
 }
 
-.sr-only {
+.sr-only,
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;

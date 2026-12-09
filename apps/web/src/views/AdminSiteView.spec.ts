@@ -100,7 +100,10 @@ function siteView(overrides: Partial<SiteAdminView> = {}): SiteAdminView {
   return {
     logoUrl: '',
     faviconUrl: '',
+    version: 'V1.0',
     home: home(),
+    thanks: { message: '感谢大家', donors: ['Alice'], qrUrl: '' },
+    about: { about: '关于', contact: '联系', privacy: '隐私', terms: '条款', help: '帮助' },
     footer: {
       icpNumber: '京ICP备123号',
       policeNumber: '京公网安备456号',
@@ -126,6 +129,12 @@ async function mountPage() {
       plugins: [PrimeVue, pinia],
       stubs: {
         AdminProblemImportSettings: { template: '<div data-test="problem-import-settings" />' },
+        MarkdownEditor: {
+          props: ['modelValue'],
+          emits: ['update:modelValue'],
+          template:
+            '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+        },
       },
     },
   })
@@ -634,13 +643,15 @@ describe('AdminSiteView', () => {
     await flushPromises()
 
     expect(getAdminSite).toHaveBeenCalledTimes(2)
-    expect(wrapper.findAll('[role="tab"]')).toHaveLength(7)
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(9)
     expect(wrapper.text()).toContain('品牌')
     expect(wrapper.text()).toContain('外观')
     expect(wrapper.text()).toContain('伙伴')
     expect(wrapper.text()).toContain('题库导入')
     expect(wrapper.text()).toContain('首页')
     expect(wrapper.text()).toContain('页脚')
+    expect(wrapper.text()).toContain('感谢页')
+    expect(wrapper.text()).toContain('关于平台')
     expect(wrapper.text()).toContain('部署')
     wrapper.unmount()
   })
@@ -648,6 +659,19 @@ describe('AdminSiteView', () => {
   it('shows the problem import tab', async () => {
     const wrapper = await mountPage()
     expect(wrapper.text()).toContain('题库导入')
+    wrapper.unmount()
+  })
+
+  it('renders the version, thanks and about admin tabs', async () => {
+    const wrapper = await mountPage()
+    await openTab(wrapper, '页脚')
+    expect(wrapper.find('[data-test="version-form"]').exists()).toBe(true)
+
+    await openTab(wrapper, '感谢页')
+    expect(wrapper.find('[data-test="thanks-form"]').exists()).toBe(true)
+
+    await openTab(wrapper, '关于平台')
+    expect(wrapper.find('[data-test="about-form"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })

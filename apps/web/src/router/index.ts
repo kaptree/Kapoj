@@ -36,6 +36,18 @@ export const router = createRouter({
           meta: { title: '首页' },
         },
         {
+          path: 'about',
+          name: 'about',
+          component: () => import('@/views/AboutView.vue'),
+          meta: { title: '关于平台' },
+        },
+        {
+          path: 'thanks',
+          name: 'thanks',
+          component: () => import('@/views/ThanksView.vue'),
+          meta: { title: '致谢名单' },
+        },
+        {
           path: 'login',
           name: 'login',
           component: () => import('@/views/LoginView.vue'),

@@ -18,7 +18,6 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 
 import { ApiError } from '@/api/http'
-import { APP_VERSION } from '@/config/app'
 import {
   deleteAdminSiteFavicon,
   deleteAdminSiteLogo,
@@ -33,6 +32,7 @@ import {
   uploadAdminSiteLogo,
 } from '@/api/site'
 import type {
+  SiteAboutContent,
   SiteAdminView,
   SiteAppearance,
   SiteCompanionSettings,
@@ -40,8 +40,12 @@ import type {
   SiteFooterInput,
   SiteHomeContent,
   SiteLink,
+  SiteThanksView,
 } from '@/api/types'
 import AdminProblemImportSettings from '@/components/admin/AdminProblemImportSettings.vue'
+import SiteAboutPanel from '@/components/admin/SiteAboutPanel.vue'
+import SiteThanksPanel from '@/components/admin/SiteThanksPanel.vue'
+import SiteVersionPanel from '@/components/admin/SiteVersionPanel.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppFormField from '@/components/ui/AppFormField.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
@@ -108,12 +112,20 @@ type FieldErrors = Record<string, string>
 const toast = useToast()
 const confirm = useConfirm()
 const site = useSiteStore()
+const siteVersion = computed(() => site.version)
 
 const tab = ref('branding')
 
 const loading = ref(false)
 const error = ref('')
 const view = ref<SiteAdminView | null>(null)
+const currentVersion = computed(() => view.value?.version ?? 'V1.0')
+const currentThanks = computed<SiteThanksView>(
+  () => view.value?.thanks ?? { message: '', donors: [], qrUrl: '' },
+)
+const currentAbout = computed<SiteAboutContent>(
+  () => view.value?.about ?? { about: '', contact: '', privacy: '', terms: '', help: '' },
+)
 
 const homeSaving = ref(false)
 const footerSaving = ref(false)
@@ -826,6 +838,8 @@ onMounted(() => {
           <Tab value="problem-import">题库导入</Tab>
           <Tab value="home">首页</Tab>
           <Tab value="footer">页脚</Tab>
+          <Tab value="thanks">感谢页</Tab>
+          <Tab value="about">关于平台</Tab>
           <Tab value="deployment">部署</Tab>
         </TabList>
 
@@ -1308,7 +1322,7 @@ onMounted(() => {
                       <span class="home-preview__dot" aria-hidden="true" />
                       {{ previewGreeting }}
                     </span>
-                    <span class="home-preview__version">{{ APP_VERSION }}</span>
+                    <span class="home-preview__version">{{ siteVersion }}</span>
                   </div>
                   <h3 class="home-preview__title">
                     {{ homeForm.title || '主标题' }}
@@ -1911,6 +1925,8 @@ onMounted(() => {
           </TabPanel>
 
           <TabPanel value="footer">
+            <SiteVersionPanel :version="currentVersion" @updated="applyMutation" />
+
             <form class="site-form" data-test="footer-form" @submit.prevent="saveFooter">
               <section class="section">
                 <h2 class="section__title">备案信息</h2>
@@ -2038,6 +2054,14 @@ onMounted(() => {
               </div>
             </form>
           </TabPanel>
+
+          <TabPanel value="thanks">
+            <SiteThanksPanel :thanks="currentThanks" @updated="applyMutation" />
+          </TabPanel>
+
+          <TabPanel value="about">
+            <SiteAboutPanel :about="currentAbout" @updated="applyMutation" />
+          </TabPanel>
         </TabPanels>
       </Tabs>
     </AppSurface>
@@ -2054,6 +2078,11 @@ onMounted(() => {
 
 .admin-site__surface {
   min-width: 0;
+}
+
+.admin-site__surface :deep(.p-tablist-tab-list) {
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .branding {
@@ -2509,18 +2538,6 @@ onMounted(() => {
   margin: 0;
   color: var(--kapoj-text-muted);
   font-size: 11px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 .deployment-preview {
