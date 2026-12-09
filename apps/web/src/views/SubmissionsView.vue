@@ -23,6 +23,7 @@ import AppLoadingState from '@/components/ui/AppLoadingState.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppStatusTag from '@/components/ui/AppStatusTag.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
@@ -32,6 +33,8 @@ const PAGE_SIZE = 20
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const isMobile = useMediaQuery('(max-width: 640px)')
+const filtersOpen = ref(false)
 const canRejudge = computed(() => auth.can(PERM.submission.rejudge))
 
 interface FilterState {
@@ -168,9 +171,13 @@ watch(
   { immediate: true },
 )
 
-function onRowClick(event: { data: SubmissionListItem }) {
-  selectedSubmissionId.value = event.data.id
+function openSubmission(item: SubmissionListItem) {
+  selectedSubmissionId.value = item.id
   drawer.value = true
+}
+
+function onRowClick(event: { data: SubmissionListItem }) {
+  openSubmission(event.data)
 }
 
 function scheduleReload() {
@@ -235,44 +242,46 @@ onBeforeUnmount(() => {
             <label for="filter-problem">题目</label>
             <ProblemSearchInput v-model="filters.problemId" />
           </div>
-          <div class="filter-field">
-            <label for="filter-contest">比赛 ID</label>
-            <InputNumber
-              v-model="filters.contestId"
-              input-id="filter-contest"
-              :min="0"
-              :show-buttons="false"
-              :use-grouping="false"
-              fluid
-            />
-          </div>
-          <div class="filter-field">
-            <label for="filter-user">用户 ID</label>
-            <InputNumber
-              v-model="filters.userId"
-              input-id="filter-user"
-              :min="0"
-              :show-buttons="false"
-              :use-grouping="false"
-              fluid
-            />
-          </div>
-          <div class="filter-field">
-            <label for="filter-nickname">昵称</label>
-            <InputText id="filter-nickname" v-model="filters.nickname" fluid />
-          </div>
-          <div class="filter-field">
-            <label for="filter-language">语言</label>
-            <Select
-              v-model="filters.language"
-              input-id="filter-language"
-              :options="SUBMISSION_LANGUAGE_FILTERS"
-              option-label="label"
-              option-value="value"
-              show-clear
-              fluid
-            />
-          </div>
+          <template v-if="!isMobile || filtersOpen">
+            <div class="filter-field">
+              <label for="filter-contest">比赛 ID</label>
+              <InputNumber
+                v-model="filters.contestId"
+                input-id="filter-contest"
+                :min="0"
+                :show-buttons="false"
+                :use-grouping="false"
+                fluid
+              />
+            </div>
+            <div class="filter-field">
+              <label for="filter-user">用户 ID</label>
+              <InputNumber
+                v-model="filters.userId"
+                input-id="filter-user"
+                :min="0"
+                :show-buttons="false"
+                :use-grouping="false"
+                fluid
+              />
+            </div>
+            <div class="filter-field">
+              <label for="filter-nickname">昵称</label>
+              <InputText id="filter-nickname" v-model="filters.nickname" fluid />
+            </div>
+            <div class="filter-field">
+              <label for="filter-language">语言</label>
+              <Select
+                v-model="filters.language"
+                input-id="filter-language"
+                :options="SUBMISSION_LANGUAGE_FILTERS"
+                option-label="label"
+                option-value="value"
+                show-clear
+                fluid
+              />
+            </div>
+          </template>
           <div class="filter-field">
             <label for="filter-status">状态</label>
             <Select
@@ -288,6 +297,15 @@ onBeforeUnmount(() => {
         </div>
         <div class="filter-actions">
           <Button type="submit" label="筛选" icon="pi pi-filter" />
+          <Button
+            v-if="isMobile"
+            type="button"
+            :label="filtersOpen ? '收起筛选' : '更多筛选'"
+            :icon="filtersOpen ? 'pi pi-chevron-up' : 'pi pi-filter'"
+            severity="secondary"
+            text
+            @click="filtersOpen = !filtersOpen"
+          />
           <Button type="button" label="重置" severity="secondary" text @click="reset" />
         </div>
       </form>
@@ -300,7 +318,7 @@ onBeforeUnmount(() => {
 
       <AppLoadingState v-if="loading && items.length === 0" label="正在加载测评记录" />
       <DataTable
-        v-else-if="!error || items.length > 0"
+        v-else-if="(!error || items.length > 0) && !isMobile"
         :value="items"
         :loading="loading"
         data-key="id"
@@ -386,6 +404,79 @@ onBeforeUnmount(() => {
           />
         </template>
       </DataTable>
+
+      <div
+        v-else-if="!error || items.length > 0"
+        class="submission-card-list"
+        aria-label="测评记录列表"
+      >
+        <article
+          v-for="data in items"
+          :key="data.id"
+          class="submission-card"
+          role="button"
+          tabindex="0"
+          @click="openSubmission(data)"
+          @keydown.enter.prevent="openSubmission(data)"
+          @keydown.space.prevent="openSubmission(data)"
+        >
+          <header class="submission-card__head">
+            <span class="num">#{{ data.id }}</span>
+            <AppStatusTag :status="data.status" />
+            <span class="submission-card__time">{{ formatDateTime(data.createdAt) }}</span>
+          </header>
+
+          <div class="submission-card__user" @click.stop>
+            <UserIdentityName
+              :nickname="data.nickname"
+              :username="data.username"
+              :title="data.equippedTitle"
+              :badges="data.equippedBadges"
+              :rating-level="data.level"
+              size="small"
+              :link-to="{ name: 'user-profile', params: { id: data.userId } }"
+            />
+            <Tag v-if="data.agentId != null" value="Agent" severity="info" class="agent-tag" />
+            <RatingLevelName
+              v-if="data.agentName"
+              class="agent-name"
+              :name="data.agentName"
+              :level="data.agentLevel"
+            />
+          </div>
+
+          <RouterLink
+            :to="{ name: 'problem-detail', params: { id: data.problemId } }"
+            class="problem-link"
+            @click.stop
+          >
+            {{ data.problemTitle }}
+          </RouterLink>
+
+          <dl class="submission-card__meta">
+            <div>
+              <dt>语言</dt>
+              <dd>{{ languageLabel(data.language) }}</dd>
+            </div>
+            <div>
+              <dt>耗时</dt>
+              <dd class="num">
+                {{ data.language === 'answer' ? '—' : `${data.timeUsedMs} ms` }}
+              </dd>
+            </div>
+            <div>
+              <dt>内存</dt>
+              <dd class="num">
+                {{ data.language === 'answer' ? '—' : `${data.memoryUsedKb} KB` }}
+              </dd>
+            </div>
+            <div>
+              <dt>得分</dt>
+              <dd class="num">{{ data.score }}</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
 
       <Paginator
         v-if="total > 0"
@@ -487,6 +578,76 @@ onBeforeUnmount(() => {
   color: var(--kapoj-text-muted);
   font-family: var(--kapoj-font-mono);
   font-size: 11px;
+}
+
+.submission-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-3);
+}
+
+.submission-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-2);
+  padding: var(--kapoj-space-3);
+  cursor: pointer;
+  background: var(--kapoj-surface);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.submission-card:hover {
+  border-color: var(--kapoj-primary);
+}
+
+.submission-card:focus-visible {
+  outline: 2px solid var(--kapoj-border-focus);
+  outline-offset: 1px;
+}
+
+.submission-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-2);
+  align-items: center;
+}
+
+.submission-card__time {
+  margin-left: auto;
+  color: var(--kapoj-text-muted);
+  font-size: 12px;
+}
+
+.submission-card__user {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-2);
+  align-items: center;
+}
+
+.submission-card__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px var(--kapoj-space-4);
+  margin: 0;
+}
+
+.submission-card__meta div {
+  display: flex;
+  gap: var(--kapoj-space-2);
+  justify-content: space-between;
+}
+
+.submission-card__meta dt {
+  margin: 0;
+  color: var(--kapoj-text-muted);
+  font-size: 12px;
+}
+
+.submission-card__meta dd {
+  margin: 0;
+  font-size: 12px;
 }
 
 .submissions-table,

@@ -204,3 +204,29 @@ test.describe('platform layout', () => {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(28)
   })
 })
+
+test.describe('mobile layout', () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true })
+
+  test('problem list renders cards instead of a squeezed table', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+    await page.goto('/problems')
+
+    await expect(page.locator('.problem-card').first()).toBeVisible()
+    await expect(page.locator('table.problem-table')).toHaveCount(0)
+
+    await expect(page.locator('.problem-card .tag-chip').first()).toBeVisible()
+
+    await expect(page.getByLabel('按标签筛选')).toBeHidden()
+    await page.getByRole('button', { name: '更多筛选' }).click()
+    await expect(page.getByLabel('按标签筛选')).toBeVisible()
+
+    await page.goto('/submissions')
+    await expect(page.locator('.submission-card').first()).toBeVisible()
+    await expect(page.locator('table.submissions-table')).toHaveCount(0)
+
+    await expect(page.getByLabel('比赛 ID')).toBeHidden()
+    await page.getByRole('button', { name: '更多筛选' }).click()
+    await expect(page.getByLabel('比赛 ID')).toBeVisible()
+  })
+})

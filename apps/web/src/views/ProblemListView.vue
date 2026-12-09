@@ -23,6 +23,7 @@ import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { parseProblemQuery, toRouteQuery, type ProblemScope } from '@/utils/problemQuery'
 
 const PAGE_SIZE = 20
@@ -30,6 +31,8 @@ const PAGE_SIZE = 20
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const isMobile = useMediaQuery('(max-width: 640px)')
+const filtersOpen = ref(false)
 
 const canCreate = computed(() => auth.can(PERM.problem.create))
 const canManageAll = computed(() => auth.can(PERM.problem.manageAll))
@@ -363,42 +366,53 @@ async function downloadSelected() {
             placeholder="搜索标题或标识"
             aria-label="搜索标题或标识"
           />
-          <InputText
-            v-model="filters.tag"
-            class="filter-tag"
-            fluid
-            placeholder="标签"
-            aria-label="按标签筛选"
-          />
-          <InputNumber
-            v-model="filters.difficultyMin"
-            class="filter-difficulty"
-            fluid
-            :min="1"
-            :max="100"
-            :use-grouping="false"
-            :min-fraction-digits="0"
-            :max-fraction-digits="0"
-            placeholder="最低难度"
-            aria-label="最低难度"
-            data-test="difficulty-min"
-          />
-          <InputNumber
-            v-model="filters.difficultyMax"
-            class="filter-difficulty"
-            fluid
-            :min="1"
-            :max="100"
-            :use-grouping="false"
-            :min-fraction-digits="0"
-            :max-fraction-digits="0"
-            placeholder="最高难度"
-            aria-label="最高难度"
-            data-test="difficulty-max"
-          />
+          <template v-if="!isMobile || filtersOpen">
+            <InputText
+              v-model="filters.tag"
+              class="filter-tag"
+              fluid
+              placeholder="标签"
+              aria-label="按标签筛选"
+            />
+            <InputNumber
+              v-model="filters.difficultyMin"
+              class="filter-difficulty"
+              fluid
+              :min="1"
+              :max="100"
+              :use-grouping="false"
+              :min-fraction-digits="0"
+              :max-fraction-digits="0"
+              placeholder="最低难度"
+              aria-label="最低难度"
+              data-test="difficulty-min"
+            />
+            <InputNumber
+              v-model="filters.difficultyMax"
+              class="filter-difficulty"
+              fluid
+              :min="1"
+              :max="100"
+              :use-grouping="false"
+              :min-fraction-digits="0"
+              :max-fraction-digits="0"
+              placeholder="最高难度"
+              aria-label="最高难度"
+              data-test="difficulty-max"
+            />
+          </template>
         </div>
         <div class="filter-actions">
           <Button type="submit" label="搜索" icon="pi pi-search" />
+          <Button
+            v-if="isMobile"
+            type="button"
+            :label="filtersOpen ? '收起筛选' : '更多筛选'"
+            :icon="filtersOpen ? 'pi pi-chevron-up' : 'pi pi-filter'"
+            severity="secondary"
+            text
+            @click="filtersOpen = !filtersOpen"
+          />
           <Button type="button" label="重置" severity="secondary" text @click="reset" />
         </div>
         <div v-if="canManageOwn && scope !== 'public'" class="filter-admin">
@@ -473,7 +487,7 @@ async function downloadSelected() {
 
       <AppLoadingState v-if="loading && items.length === 0" label="正在加载题目" />
       <DataTable
-        v-else-if="!error || items.length > 0"
+        v-else-if="(!error || items.length > 0) && !isMobile"
         :selection="selectedRows"
         :value="items"
         :loading="loading"
@@ -543,6 +557,37 @@ async function downloadSelected() {
           </AppEmptyState>
         </template>
       </DataTable>
+
+      <div v-else-if="!error || items.length > 0" class="problem-card-list" aria-label="题目列表">
+        <article v-for="data in items" :key="data.id" class="problem-card">
+          <div class="problem-card__head">
+            <span class="num">#{{ data.id }}</span>
+            <AppDifficultyTag :difficulty="data.difficulty" />
+            <span v-if="!data.isPublic" class="private-tag">未公开</span>
+          </div>
+          <RouterLink
+            :to="{ name: 'problem-detail', params: { id: data.id } }"
+            class="problem-card__title"
+          >
+            {{ data.title }}
+          </RouterLink>
+          <div v-if="data.tags.length" class="tag-list">
+            <button
+              v-for="t in data.tags"
+              :key="t"
+              type="button"
+              class="tag-chip"
+              @click="go({ tag: t, page: 1 })"
+            >
+              {{ t }}
+            </button>
+          </div>
+          <p class="problem-card__meta">
+            通过 <span class="num">{{ data.acceptCount }}</span> / {{ data.submitCount }} ·
+            {{ rate(data) }}
+          </p>
+        </article>
+      </div>
 
       <Paginator
         v-if="total > PAGE_SIZE"
@@ -727,6 +772,46 @@ async function downloadSelected() {
   padding: 8px var(--kapoj-space-3);
   color: var(--kapoj-text-secondary);
   border-color: var(--kapoj-border);
+}
+
+.problem-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-3);
+}
+
+.problem-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-2);
+  padding: var(--kapoj-space-3);
+  background: var(--kapoj-surface);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.problem-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kapoj-space-2);
+}
+
+.problem-card__title {
+  color: var(--kapoj-text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.problem-card__title:hover {
+  color: var(--kapoj-primary);
+}
+
+.problem-card__meta {
+  margin: 0;
+  color: var(--kapoj-text-secondary);
+  font-size: 12px;
 }
 
 .problem-link {
