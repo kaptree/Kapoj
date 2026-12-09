@@ -20,10 +20,39 @@ const (
 	maxLogoBytes = 2 << 20
 	// maxFaviconBytes caps an uploaded favicon at 1 MiB.
 	maxFaviconBytes = 1 << 20
+	// maxThanksQRBytes caps an uploaded donation QR image at 2 MiB.
+	maxThanksQRBytes = 2 << 20
 
-	logoDir    = "site/logo"
-	faviconDir = "site/favicon"
+	logoDir     = "site/logo"
+	faviconDir  = "site/favicon"
+	thanksQRDir = "site/thanks-qr"
 )
+
+// imageKind identifies one of the singleton site images stored in settings.
+type imageKind int
+
+const (
+	imageLogo imageKind = iota
+	imageFavicon
+	imageThanksQR
+)
+
+type imageSpec struct {
+	dir      string
+	label    string
+	maxBytes int64
+}
+
+func specFor(kind imageKind) imageSpec {
+	switch kind {
+	case imageFavicon:
+		return imageSpec{dir: faviconDir, label: "站点图标", maxBytes: maxFaviconBytes}
+	case imageThanksQR:
+		return imageSpec{dir: thanksQRDir, label: "捐赠二维码", maxBytes: maxThanksQRBytes}
+	default:
+		return imageSpec{dir: logoDir, label: "Logo", maxBytes: maxLogoBytes}
+	}
+}
 
 // ErrNotFound reports that no image has been uploaded or the stored object is
 // missing.
@@ -38,55 +67,71 @@ type Image struct {
 // UploadLogo validates and stores a logo image, then points the settings row at
 // it. The previous upload is best-effort deleted after the DB write succeeds.
 func (s *Service) UploadLogo(ctx context.Context, actorID int64, r io.Reader) (*AdminView, error) {
-	return s.uploadImage(ctx, actorID, r, false)
+	return s.uploadImage(ctx, actorID, r, imageLogo)
 }
 
 // DeleteLogo clears the logo reference and removes the stored file. It is
 // idempotent: deleting when no logo exists succeeds.
 func (s *Service) DeleteLogo(ctx context.Context, actorID int64) (*AdminView, error) {
-	return s.deleteImage(ctx, actorID, false)
+	return s.deleteImage(ctx, actorID, imageLogo)
 }
 
 // UploadFavicon validates and stores a favicon image, then points the settings
 // row at it. The previous upload is best-effort deleted after the DB write
 // succeeds.
 func (s *Service) UploadFavicon(ctx context.Context, actorID int64, r io.Reader) (*AdminView, error) {
-	return s.uploadImage(ctx, actorID, r, true)
+	return s.uploadImage(ctx, actorID, r, imageFavicon)
 }
 
 // DeleteFavicon clears the favicon reference and removes the stored file. It is
 // idempotent: deleting when no favicon exists succeeds.
 func (s *Service) DeleteFavicon(ctx context.Context, actorID int64) (*AdminView, error) {
-	return s.deleteImage(ctx, actorID, true)
+	return s.deleteImage(ctx, actorID, imageFavicon)
+}
+
+// UploadThanksQR validates and stores a donation QR image, then points the
+// settings row at it. The previous upload is best-effort deleted after the DB
+// write succeeds.
+func (s *Service) UploadThanksQR(ctx context.Context, actorID int64, r io.Reader) (*AdminView, error) {
+	return s.uploadImage(ctx, actorID, r, imageThanksQR)
+}
+
+// DeleteThanksQR clears the donation QR reference and removes the stored file.
+// It is idempotent: deleting when no QR image exists succeeds.
+func (s *Service) DeleteThanksQR(ctx context.Context, actorID int64) (*AdminView, error) {
+	return s.deleteImage(ctx, actorID, imageThanksQR)
 }
 
 // Logo returns the uploaded logo bytes and content type, or ErrNotFound when
 // nothing has been uploaded.
 func (s *Service) Logo(ctx context.Context) (*Image, error) {
-	return s.readImage(ctx, false)
+	return s.readImage(ctx, imageLogo)
 }
 
 // Favicon returns the uploaded favicon bytes and content type, or ErrNotFound
 // when nothing has been uploaded.
 func (s *Service) Favicon(ctx context.Context) (*Image, error) {
-	return s.readImage(ctx, true)
+	return s.readImage(ctx, imageFavicon)
 }
 
-func (s *Service) uploadImage(ctx context.Context, actorID int64, r io.Reader, favicon bool) (*AdminView, error) {
-	dir, label, maxBytes := logoDir, "Logo", int64(maxLogoBytes)
-	if favicon {
-		dir, label, maxBytes = faviconDir, "站点图标", int64(maxFaviconBytes)
-	}
+// ThanksQR returns the uploaded donation QR bytes and content type, or
+// ErrNotFound when nothing has been uploaded.
+func (s *Service) ThanksQR(ctx context.Context) (*Image, error) {
+	return s.readImage(ctx, imageThanksQR)
+}
 
-	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+func (s *Service) uploadImage(ctx context.Context, actorID int64, r io.Reader, kind imageKind) (*AdminView, error) {
+	spec := specFor(kind)
+
+	data, err := io.ReadAll(io.LimitReader(r, spec.maxBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(data) == 0 {
 		return nil, httpx.ErrValidation("请选择要上传的图片")
 	}
-	if int64(len(data)) > maxBytes {
-		return nil, httpx.ErrValidation(label + "不能超过 " + byteLimitLabel(maxBytes))
+	if int64(len(data)) > spec.maxBytes {
+		return nil, httpx.ErrValidation(spec.label + "不能超过 " + byteLimitLabel(spec.maxBytes))
 	}
 	contentType := http.DetectContentType(data)
 	if !allowedImageType(contentType) {
@@ -98,23 +143,16 @@ func (s *Service) uploadImage(ctx context.Context, actorID int64, r io.Reader, f
 		return nil, err
 	}
 
-	key := fmt.Sprintf("%s/%s", dir, randomHex(16))
-	if _, err := s.store.Put(ctx, key, bytes.NewReader(data), maxBytes); err != nil {
+	key := fmt.Sprintf("%s/%s", spec.dir, randomHex(16))
+	if _, err := s.store.Put(ctx, key, bytes.NewReader(data), spec.maxBytes); err != nil {
 		if errors.Is(err, storage.ErrTooLarge) {
-			return nil, httpx.ErrValidation(label + "不能超过 " + byteLimitLabel(maxBytes))
+			return nil, httpx.ErrValidation(spec.label + "不能超过 " + byteLimitLabel(spec.maxBytes))
 		}
 		return nil, err
 	}
 
-	oldKey := settings.LogoKey
-	if favicon {
-		oldKey = settings.FaviconKey
-		settings.FaviconKey = key
-		settings.FaviconContentType = contentType
-	} else {
-		settings.LogoKey = key
-		settings.LogoContentType = contentType
-	}
+	oldKey, _ := imageKey(settings, kind)
+	setImage(settings, kind, key, contentType)
 	settings.UpdatedBy = actorID
 
 	if err := s.repo.Update(ctx, settings); err != nil {
@@ -128,24 +166,15 @@ func (s *Service) uploadImage(ctx context.Context, actorID int64, r io.Reader, f
 	return s.Admin(ctx)
 }
 
-func (s *Service) deleteImage(ctx context.Context, actorID int64, favicon bool) (*AdminView, error) {
+func (s *Service) deleteImage(ctx context.Context, actorID int64, kind imageKind) (*AdminView, error) {
 	settings, err := s.repo.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	oldKey := settings.LogoKey
-	if favicon {
-		oldKey = settings.FaviconKey
-	}
+	oldKey, _ := imageKey(settings, kind)
 	if oldKey != "" {
-		if favicon {
-			settings.FaviconKey = ""
-			settings.FaviconContentType = ""
-		} else {
-			settings.LogoKey = ""
-			settings.LogoContentType = ""
-		}
+		clearImage(settings, kind)
 		settings.UpdatedBy = actorID
 		if err := s.repo.Update(ctx, settings); err != nil {
 			return nil, err
@@ -155,15 +184,12 @@ func (s *Service) deleteImage(ctx context.Context, actorID int64, favicon bool) 
 	return s.Admin(ctx)
 }
 
-func (s *Service) readImage(ctx context.Context, favicon bool) (*Image, error) {
+func (s *Service) readImage(ctx context.Context, kind imageKind) (*Image, error) {
 	settings, err := s.repo.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	key, contentType, maxBytes := settings.LogoKey, settings.LogoContentType, int64(maxLogoBytes)
-	if favicon {
-		key, contentType, maxBytes = settings.FaviconKey, settings.FaviconContentType, int64(maxFaviconBytes)
-	}
+	key, contentType := imageKey(settings, kind)
 	if key == "" || s.store == nil {
 		return nil, ErrNotFound
 	}
@@ -177,6 +203,7 @@ func (s *Service) readImage(ctx context.Context, favicon bool) (*Image, error) {
 	}
 	defer func() { _ = f.Close() }()
 
+	maxBytes := specFor(kind).maxBytes
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil {
 		return nil, err
@@ -185,6 +212,35 @@ func (s *Service) readImage(ctx context.Context, favicon bool) (*Image, error) {
 		return nil, ErrNotFound
 	}
 	return &Image{ContentType: contentType, Data: data}, nil
+}
+
+func imageKey(settings *Settings, kind imageKind) (key, contentType string) {
+	switch kind {
+	case imageFavicon:
+		return settings.FaviconKey, settings.FaviconContentType
+	case imageThanksQR:
+		return settings.ThanksQRKey, settings.ThanksQRContentType
+	default:
+		return settings.LogoKey, settings.LogoContentType
+	}
+}
+
+func setImage(settings *Settings, kind imageKind, key, contentType string) {
+	switch kind {
+	case imageFavicon:
+		settings.FaviconKey = key
+		settings.FaviconContentType = contentType
+	case imageThanksQR:
+		settings.ThanksQRKey = key
+		settings.ThanksQRContentType = contentType
+	default:
+		settings.LogoKey = key
+		settings.LogoContentType = contentType
+	}
+}
+
+func clearImage(settings *Settings, kind imageKind) {
+	setImage(settings, kind, "", "")
 }
 
 func allowedImageType(contentType string) bool {

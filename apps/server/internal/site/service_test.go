@@ -436,3 +436,41 @@ func TestSiteEmptyContentRestoresDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, site.DefaultAboutContent(), stored.About.Data)
 }
+
+func TestSiteThanksQRLifecycle(t *testing.T) {
+	svc, repo, store := newSite(t)
+	ctx := context.Background()
+	png := pngBytes(t)
+
+	view, err := svc.UploadThanksQR(ctx, 1, bytes.NewReader(png))
+	require.NoError(t, err)
+	assert.Contains(t, view.Thanks.QRURL, "/api/site/thanks-qr?v=")
+	oldURL := view.Thanks.QRURL
+
+	settings, err := repo.Get(ctx)
+	require.NoError(t, err)
+	oldKey := settings.ThanksQRKey
+
+	img, err := svc.ThanksQR(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "image/png", img.ContentType)
+	assert.Equal(t, png, img.Data)
+
+	view, err = svc.UploadThanksQR(ctx, 1, bytes.NewReader(png))
+	require.NoError(t, err)
+	assert.NotEqual(t, oldURL, view.Thanks.QRURL)
+	_, err = store.Open(ctx, oldKey)
+	assert.ErrorIs(t, err, storage.ErrNotFound)
+
+	view, err = svc.DeleteThanksQR(ctx, 1)
+	require.NoError(t, err)
+	assert.Empty(t, view.Thanks.QRURL)
+	_, err = svc.ThanksQR(ctx)
+	assert.ErrorIs(t, err, site.ErrNotFound)
+}
+
+func TestSiteThanksQRRejectsNonImage(t *testing.T) {
+	svc, _, _ := newSite(t)
+	_, err := svc.UploadThanksQR(context.Background(), 1, bytes.NewBufferString("<svg/>"))
+	assertCode(t, err, 40001)
+}
