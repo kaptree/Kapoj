@@ -88,11 +88,49 @@ describe('SiteFooter', () => {
 
     expect(wrapper.find('.site-footer__brand').exists()).toBe(false)
     expect(wrapper.find('.site-footer__col').exists()).toBe(false)
-    expect(wrapper.find('.site-footer__text').exists()).toBe(false)
-    expect(wrapper.find('.site-footer__filing').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('帮助文档')
     expect(wrapper.text()).not.toContain('隐私政策')
     expect(wrapper.text()).not.toContain('服务条款')
+  })
+
+  it('renders copyright, filing links and custom footer text', async () => {
+    const wrapper = await mountFooter({
+      footer: {
+        icpNumber: '京ICP备12345678号',
+        policeNumber: '京公网安备11010102000001号',
+        policeUrl: 'https://beian.mps.gov.cn/#/query',
+        copyright: '© 2026 kapOJ',
+        text: '联系邮箱：hi@example.com\n工作日 9:00-18:00',
+      },
+    })
+
+    const legal = wrapper.find('[data-test="footer-legal"]')
+    expect(legal.text()).toContain('© 2026 kapOJ')
+    expect(legal.text()).toContain('京ICP备12345678号')
+    expect(legal.text()).toContain('京公网安备11010102000001号')
+    expect(wrapper.find('a.site-footer__icp').attributes('href')).toBe('https://beian.miit.gov.cn/')
+    expect(wrapper.find('a.site-footer__police').attributes('href')).toBe(
+      'https://beian.mps.gov.cn/#/query',
+    )
+    expect(wrapper.find('.site-footer__text').text()).toContain('联系邮箱：hi@example.com')
+    expect(wrapper.find('.site-footer__text').text()).toContain('工作日 9:00-18:00')
+  })
+
+  it('renders a police number without a URL as plain text', async () => {
+    const wrapper = await mountFooter({
+      footer: { policeNumber: '京公网安备11010102000001号', policeUrl: '' },
+    })
+
+    expect(wrapper.find('a.site-footer__police').exists()).toBe(false)
+    expect(wrapper.text()).toContain('京公网安备11010102000001号')
+  })
+
+  it('hides the legal row when copyright, filings and text are empty', async () => {
+    const wrapper = await mountFooter({
+      footer: { copyright: '', icpNumber: '', policeNumber: '', policeUrl: '', text: '' },
+    })
+
+    expect(wrapper.find('[data-test="footer-legal"]').exists()).toBe(false)
   })
 
   it('hides the visit count when showVisits is false', async () => {

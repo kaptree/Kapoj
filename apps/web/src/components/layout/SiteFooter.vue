@@ -8,6 +8,11 @@ const GITHUB_URL = 'https://github.com/kaptree/Kapoj'
 
 const site = useSiteStore()
 const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(site.visitCount))
+const hasFiling = computed(() => Boolean(site.footer.icpNumber || site.footer.policeNumber))
+const hasPoliceLink = computed(() => Boolean(site.footer.policeNumber && site.footer.policeUrl))
+const hasLegal = computed(() =>
+  Boolean(site.footer.copyright || hasFiling.value || site.footer.text),
+)
 </script>
 
 <template>
@@ -55,6 +60,45 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
         data-test="footer-github"
       />
     </nav>
+
+    <div v-if="hasLegal" class="site-footer__legal" data-test="footer-legal">
+      <span v-if="site.footer.copyright" class="site-footer__copyright">
+        {{ site.footer.copyright }}
+      </span>
+
+      <span v-if="hasFiling" class="site-footer__filing">
+        <a
+          v-if="site.footer.icpNumber"
+          class="site-footer__icp"
+          href="https://beian.miit.gov.cn/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ site.footer.icpNumber }}
+        </a>
+        <span
+          v-if="site.footer.icpNumber && site.footer.policeNumber"
+          class="site-footer__divider"
+          aria-hidden="true"
+        >
+          ·
+        </span>
+        <a
+          v-if="hasPoliceLink"
+          class="site-footer__police"
+          :href="site.footer.policeUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ site.footer.policeNumber }}
+        </a>
+        <span v-else-if="site.footer.policeNumber" class="site-footer__police-text">
+          {{ site.footer.policeNumber }}
+        </span>
+      </span>
+
+      <span v-if="site.footer.text" class="site-footer__text">{{ site.footer.text }}</span>
+    </div>
   </footer>
 </template>
 
@@ -145,6 +189,50 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
   flex-wrap: wrap;
   gap: var(--kapoj-space-2);
   align-items: center;
+}
+
+.site-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding-top: var(--kapoj-space-2);
+  margin-top: 2px;
+  color: var(--kapoj-text-muted);
+  font-size: 11px;
+  border-top: 1px dashed var(--kapoj-border);
+}
+
+.site-footer__copyright,
+.site-footer__text,
+.site-footer__filing {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.site-footer__text {
+  white-space: pre-line;
+}
+
+.site-footer__filing {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.site-footer__filing a {
+  color: var(--kapoj-text-muted);
+  text-decoration: none;
+}
+
+.site-footer__filing a:hover {
+  color: var(--kapoj-primary);
+  text-decoration: underline;
+}
+
+.site-footer__divider {
+  color: var(--kapoj-text-muted);
 }
 
 @keyframes site-footer-pulse {

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('public pages', () => {
-  test('footer shows two rows and four items on mobile', async ({ page }) => {
+  test('footer shows status, four items and legal meta on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 })
     await page.goto('/')
 
     await expect(page.locator('[data-test="footer-status"]')).toContainText('运行中')
+    await expect(page.locator('[data-test="footer-legal"]')).toBeVisible()
     await expect(page.locator('[data-test="footer-version"]')).toContainText('V1.0')
     await expect(page.locator('[data-test="footer-links"] > *')).toHaveCount(4)
     await expect(page.locator('[data-test="footer-link-thanks"]')).toHaveAttribute(
