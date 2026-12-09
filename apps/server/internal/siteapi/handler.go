@@ -36,21 +36,29 @@ func RegisterRoutes(public, api, uploads gin.IRouter, svc *site.Service, auth *r
 	public.GET("/site", h.getPublic)
 	public.GET("/site/logo", h.logo)
 	public.GET("/site/favicon", h.favicon)
+	public.GET("/site/thanks", h.getThanks)
+	public.GET("/site/thanks-qr", h.thanksQR)
+	public.GET("/site/about", h.getAbout)
 	public.POST("/site/visit", h.visit)
 
 	api.GET("/admin/site", admin(h.getAdmin)...)
 	api.PUT("/admin/site/home", admin(h.updateHome)...)
 	api.PUT("/admin/site/footer", admin(h.updateFooter)...)
 	api.PUT("/admin/site/appearance", admin(h.updateAppearance)...)
+	api.PUT("/admin/site/version", admin(h.updateVersion)...)
+	api.PUT("/admin/site/thanks", admin(h.updateThanks)...)
+	api.PUT("/admin/site/about", admin(h.updateAbout)...)
 	api.GET("/admin/site/companion", admin(h.getCompanion)...)
 	api.PUT("/admin/site/companion", admin(h.updateCompanion)...)
 	api.GET("/admin/site/deployment", admin(h.getDeployment)...)
 	api.PUT("/admin/site/deployment", admin(h.updateDeployment)...)
 	api.DELETE("/admin/site/logo", admin(h.deleteLogo)...)
 	api.DELETE("/admin/site/favicon", admin(h.deleteFavicon)...)
+	api.DELETE("/admin/site/thanks-qr", admin(h.deleteThanksQR)...)
 
 	uploads.POST("/admin/site/logo", admin(h.uploadLogo)...)
 	uploads.POST("/admin/site/favicon", admin(h.uploadFavicon)...)
+	uploads.POST("/admin/site/thanks-qr", admin(h.uploadThanksQR)...)
 }
 
 type handler struct {
@@ -60,6 +68,24 @@ type handler struct {
 
 func (h *handler) getPublic(c *gin.Context) {
 	view, err := h.svc.Public(c.Request.Context())
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, view)
+}
+
+func (h *handler) getThanks(c *gin.Context) {
+	view, err := h.svc.PublicThanks(c.Request.Context())
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, view)
+}
+
+func (h *handler) getAbout(c *gin.Context) {
+	view, err := h.svc.PublicAbout(c.Request.Context())
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -101,6 +127,48 @@ func (h *handler) updateFooter(c *gin.Context) {
 		return
 	}
 	h.recordAudit(c, rbac.AuditTargetSiteSettings, "修改页脚内容")
+	httpx.OK(c, view)
+}
+
+func (h *handler) updateVersion(c *gin.Context) {
+	in, ok := httpx.BindJSON[site.VersionInput](c)
+	if !ok {
+		return
+	}
+	view, err := h.svc.UpdateVersion(c.Request.Context(), actorID(c), in)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.recordAudit(c, rbac.AuditTargetSiteSettings, "修改系统版本")
+	httpx.OK(c, view)
+}
+
+func (h *handler) updateThanks(c *gin.Context) {
+	in, ok := httpx.BindJSON[site.ThanksContent](c)
+	if !ok {
+		return
+	}
+	view, err := h.svc.UpdateThanks(c.Request.Context(), actorID(c), in)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.recordAudit(c, rbac.AuditTargetSiteSettings, "修改感谢页内容")
+	httpx.OK(c, view)
+}
+
+func (h *handler) updateAbout(c *gin.Context) {
+	in, ok := httpx.BindJSON[site.AboutContent](c)
+	if !ok {
+		return
+	}
+	view, err := h.svc.UpdateAbout(c.Request.Context(), actorID(c), in)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.recordAudit(c, rbac.AuditTargetSiteSettings, "修改关于平台内容")
 	httpx.OK(c, view)
 }
 
@@ -203,6 +271,38 @@ func (h *handler) uploadImage(c *gin.Context, favicon bool) {
 	httpx.OK(c, view)
 }
 
+func (h *handler) uploadThanksQR(c *gin.Context) {
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		httpx.Fail(c, uploadFormError(err))
+		return
+	}
+	file, err := fileHeader.Open()
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	view, err := h.svc.UploadThanksQR(c.Request.Context(), actorID(c), file)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.recordAudit(c, rbac.AuditTargetSiteAsset, "更新捐赠二维码")
+	httpx.OK(c, view)
+}
+
+func (h *handler) deleteThanksQR(c *gin.Context) {
+	view, err := h.svc.DeleteThanksQR(c.Request.Context(), actorID(c))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.recordAudit(c, rbac.AuditTargetSiteAsset, "移除捐赠二维码")
+	httpx.OK(c, view)
+}
+
 func (h *handler) deleteLogo(c *gin.Context) {
 	view, err := h.svc.DeleteLogo(c.Request.Context(), actorID(c))
 	if err != nil {
@@ -243,6 +343,20 @@ func (h *handler) favicon(c *gin.Context) {
 // serveImage streams a stored site image with a long-lived immutable cache:
 // the URL carries a version query derived from the settings row update time, so
 // replacing an image changes the URL.
+func (h *handler) thanksQR(c *gin.Context) {
+	image, err := h.svc.ThanksQR(c.Request.Context())
+	if errors.Is(err, site.ErrNotFound) {
+		httpx.Fail(c, httpx.ErrNotFound)
+		return
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	c.Data(http.StatusOK, image.ContentType, image.Data)
+}
+
 func (h *handler) serveImage(c *gin.Context, favicon bool) {
 	var image *site.Image
 	var err error

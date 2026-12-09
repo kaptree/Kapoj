@@ -378,3 +378,96 @@ func TestSiteUploadAndVisitHTTP(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.EqualValues(t, 2, resp["data"].(map[string]any)["visitCount"])
 }
+
+func TestSiteVersionHTTP(t *testing.T) {
+	f := newSiteFx(t)
+	_, resp := f.do(http.MethodGet, "/api/site", "", nil)
+	assert.Equal(t, "V1.0", resp["data"].(map[string]any)["version"])
+
+	userToken := f.tokenForRole(t, "site_user", nil)
+	w, _ := f.do(http.MethodPut, "/api/admin/site/version", userToken, map[string]string{"version": "V1.1"})
+	assert.Equal(t, http.StatusForbidden, w.Code)
+
+	manager := f.tokenForRole(t, "site_manager", []string{"site.settings.manage"})
+	w, resp = f.do(http.MethodPut, "/api/admin/site/version", manager, map[string]string{"version": "v1.1"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "V1.1", resp["data"].(map[string]any)["version"])
+
+	_, public := f.do(http.MethodGet, "/api/site", "", nil)
+	assert.Equal(t, "V1.1", public["data"].(map[string]any)["version"])
+
+	w, _ = f.do(http.MethodPut, "/api/admin/site/version", manager, map[string]string{"version": "1.1"})
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	var audit rbac.AdminAuditLog
+	require.NoError(t, f.db.Where("action = ? AND target_type = ? AND summary = ?",
+		"site.settings.manage", "site_settings", "修改系统版本").Order("id DESC").First(&audit).Error)
+	assert.NotZero(t, audit.ActorID)
+}
+
+func TestSiteThanksHTTP(t *testing.T) {
+	f := newSiteFx(t)
+	_, resp := f.do(http.MethodGet, "/api/site/thanks", "", nil)
+	data := resp["data"].(map[string]any)
+	assert.NotEmpty(t, data["message"])
+	assert.Empty(t, data["donors"])
+
+	manager := f.tokenForRole(t, "site_manager", []string{"site.settings.manage"})
+	w, resp := f.do(http.MethodPut, "/api/admin/site/thanks", manager, map[string]any{
+		"message": "感谢大家", "donors": []string{" Alice ", "Bob", "Alice"},
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []any{"Alice", "Bob"}, resp["data"].(map[string]any)["thanks"].(map[string]any)["donors"])
+
+	_, public := f.do(http.MethodGet, "/api/site/thanks", "", nil)
+	assert.Equal(t, "感谢大家", public["data"].(map[string]any)["message"])
+
+	var audit rbac.AdminAuditLog
+	require.NoError(t, f.db.Where("action = ? AND target_type = ? AND summary = ?",
+		"site.settings.manage", "site_settings", "修改感谢页内容").Order("id DESC").First(&audit).Error)
+	assert.NotZero(t, audit.ActorID)
+}
+
+func TestSiteAboutHTTP(t *testing.T) {
+	f := newSiteFx(t)
+	_, resp := f.do(http.MethodGet, "/api/site/about", "", nil)
+	assert.Contains(t, resp["data"].(map[string]any)["about"], "kapOJ")
+
+	manager := f.tokenForRole(t, "site_manager", []string{"site.settings.manage"})
+	w, resp := f.do(http.MethodPut, "/api/admin/site/about", manager, map[string]string{
+		"about": "关于", "contact": "联系", "privacy": "隐私", "terms": "条款", "help": "帮助",
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "关于", resp["data"].(map[string]any)["about"].(map[string]any)["about"])
+
+	_, public := f.do(http.MethodGet, "/api/site/about", "", nil)
+	assert.Equal(t, "联系", public["data"].(map[string]any)["contact"])
+
+	var audit rbac.AdminAuditLog
+	require.NoError(t, f.db.Where("action = ? AND target_type = ? AND summary = ?",
+		"site.settings.manage", "site_settings", "修改关于平台内容").Order("id DESC").First(&audit).Error)
+	assert.NotZero(t, audit.ActorID)
+}
+
+func TestSiteThanksQRHTTP(t *testing.T) {
+	f := newSiteFx(t)
+	manager := f.tokenForRole(t, "site_manager", []string{"site.settings.manage"})
+
+	w, resp := f.multipart("/api/admin/site/thanks-qr", manager, pngBytes(t))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	qrURL := resp["data"].(map[string]any)["thanks"].(map[string]any)["qrUrl"].(string)
+	assert.Contains(t, qrURL, "/api/site/thanks-qr")
+
+	w, _ = f.do(http.MethodGet, qrURL, "", nil)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	w, _ = f.do(http.MethodDelete, "/api/admin/site/thanks-qr", manager, nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	w, _ = f.do(http.MethodGet, qrURL, "", nil)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	var assetAudit rbac.AdminAuditLog
+	require.NoError(t, f.db.Where("action = ? AND target_type = ? AND summary = ?",
+		"site.settings.manage", "site_asset", "移除捐赠二维码").Order("id DESC").First(&assetAudit).Error)
+	assert.NotZero(t, assetAudit.ActorID)
+}
