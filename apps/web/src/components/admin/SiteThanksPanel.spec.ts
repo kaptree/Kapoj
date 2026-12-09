@@ -2,11 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  deleteAdminSiteThanksQR,
-  updateAdminSiteThanks,
-  uploadAdminSiteThanksQR,
-} from '@/api/site'
+import { deleteAdminSiteThanksQR, updateAdminSiteThanks, uploadAdminSiteThanksQR } from '@/api/site'
 import type { SiteAdminView } from '@/api/types'
 import { DEFAULT_COMPANION, DEFAULT_FOOTER, DEFAULT_HOME } from '@/stores/site'
 import SiteThanksPanel from './SiteThanksPanel.vue'

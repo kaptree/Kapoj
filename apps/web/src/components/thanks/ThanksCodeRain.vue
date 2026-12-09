@@ -200,8 +200,7 @@ onBeforeUnmount(() => {
   min-height: 420px;
   overflow: hidden;
   background:
-    radial-gradient(circle at 20% 10%, rgb(53 207 224 / 10%), transparent 36%),
-    rgb(7 11 18 / 82%);
+    radial-gradient(circle at 20% 10%, rgb(53 207 224 / 10%), transparent 36%), rgb(7 11 18 / 82%);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-lg);
   mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 92%, transparent 100%);

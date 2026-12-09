@@ -37,7 +37,9 @@ function siteView(overrides: Partial<SiteAdminView> = {}): SiteAdminView {
   }
 }
 
-function mountPanel(about = { about: '关于', contact: '联系', privacy: '隐私', terms: '条款', help: '帮助' }) {
+function mountPanel(
+  about = { about: '关于', contact: '联系', privacy: '隐私', terms: '条款', help: '帮助' },
+) {
   return mount(SiteAboutPanel, {
     props: { about },
     global: { plugins: [PrimeVue], stubs: { MarkdownEditor: MarkdownEditorStub } },
@@ -64,9 +66,7 @@ describe('SiteAboutPanel', () => {
     await wrapper.find('form[data-test="about-form"]').trigger('submit')
     await flushPromises()
 
-    expect(updateAdminSiteAbout).toHaveBeenCalledWith(
-      expect.objectContaining({ help: '新的帮助' }),
-    )
+    expect(updateAdminSiteAbout).toHaveBeenCalledWith(expect.objectContaining({ help: '新的帮助' }))
     expect(wrapper.emitted('updated')).toBeTruthy()
     expect(wrapper.text()).toContain('清空全部内容并保存，将恢复默认内容')
     wrapper.unmount()

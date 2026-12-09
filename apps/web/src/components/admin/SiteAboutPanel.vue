@@ -93,7 +93,9 @@ async function save() {
       >
         <summary>
           <span>{{ section.label }}</span>
-          <span class="about-panel__len">{{ [...form[section.key]].length }}/{{ MAX_SECTION }}</span>
+          <span class="about-panel__len"
+            >{{ [...form[section.key]].length }}/{{ MAX_SECTION }}</span
+          >
         </summary>
         <MarkdownEditor
           v-model="form[section.key]"

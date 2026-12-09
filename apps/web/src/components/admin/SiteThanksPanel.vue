@@ -7,11 +7,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 
 import { ApiError } from '@/api/http'
-import {
-  deleteAdminSiteThanksQR,
-  updateAdminSiteThanks,
-  uploadAdminSiteThanksQR,
-} from '@/api/site'
+import { deleteAdminSiteThanksQR, updateAdminSiteThanks, uploadAdminSiteThanksQR } from '@/api/site'
 import type { SiteAdminView, SiteThanksView } from '@/api/types'
 
 const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif'
@@ -249,12 +245,7 @@ function confirmRemoveQR() {
       </div>
 
       <div class="thanks-panel__qr-preview">
-        <img
-          v-if="qrUrl"
-          :src="qrUrl"
-          alt="捐赠二维码预览"
-          data-test="thanks-qr-preview"
-        />
+        <img v-if="qrUrl" :src="qrUrl" alt="捐赠二维码预览" data-test="thanks-qr-preview" />
         <span v-else class="thanks-panel__qr-empty">
           <i class="pi pi-qrcode" aria-hidden="true" />
           未上传二维码

@@ -117,7 +117,9 @@ async function save() {
       <p v-if="error" class="version-panel__error" data-test="version-error" role="alert">
         {{ error }}
       </p>
-      <p v-else class="version-panel__hint">格式示例：V1.0、V1.12、V2.0；留空或非法格式不会保存。</p>
+      <p v-else class="version-panel__hint">
+        格式示例：V1.0、V1.12、V2.0；留空或非法格式不会保存。
+      </p>
     </form>
   </section>
 </template>
@@ -130,8 +132,7 @@ async function save() {
   padding: var(--kapoj-space-4);
   margin-bottom: var(--kapoj-space-5);
   background:
-    linear-gradient(135deg, rgb(53 207 224 / 6%), transparent 55%),
-    var(--kapoj-surface-raised);
+    linear-gradient(135deg, rgb(53 207 224 / 6%), transparent 55%), var(--kapoj-surface-raised);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-lg);
 }

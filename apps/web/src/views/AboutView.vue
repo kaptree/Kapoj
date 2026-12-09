@@ -51,9 +51,7 @@ onMounted(load)
     <header class="about-hero">
       <p class="about-hero__eyebrow">ABOUT // PLATFORM</p>
       <h1 class="about-hero__title" data-test="about-title">关于平台</h1>
-      <p class="about-hero__lead">
-        了解 kapOJ 的定位、联系方式、隐私政策、服务条款与帮助文档。
-      </p>
+      <p class="about-hero__lead">了解 kapOJ 的定位、联系方式、隐私政策、服务条款与帮助文档。</p>
     </header>
 
     <AppLoadingState v-if="loading && !data" label="正在加载关于平台" />
@@ -104,8 +102,7 @@ onMounted(load)
   overflow: hidden;
   background:
     radial-gradient(circle at 10% 20%, rgb(53 207 224 / 12%), transparent 36%),
-    linear-gradient(135deg, rgb(167 139 250 / 7%), transparent 55%),
-    var(--kapoj-surface);
+    linear-gradient(135deg, rgb(167 139 250 / 7%), transparent 55%), var(--kapoj-surface);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-lg);
 }

@@ -101,8 +101,7 @@ onMounted(load)
   overflow: hidden;
   background:
     radial-gradient(circle at 12% 20%, rgb(53 207 224 / 14%), transparent 38%),
-    linear-gradient(135deg, rgb(167 139 250 / 8%), transparent 52%),
-    var(--kapoj-surface);
+    linear-gradient(135deg, rgb(167 139 250 / 8%), transparent 52%), var(--kapoj-surface);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-lg);
 }
@@ -269,8 +268,7 @@ onMounted(load)
   padding: var(--kapoj-space-3);
   margin: var(--kapoj-space-2) 0;
   background:
-    linear-gradient(135deg, rgb(53 207 224 / 8%), transparent 60%),
-    var(--kapoj-bg-elevated);
+    linear-gradient(135deg, rgb(53 207 224 / 8%), transparent 60%), var(--kapoj-bg-elevated);
   border: 1px solid var(--kapoj-border-strong);
   border-radius: var(--kapoj-radius-md);
 }
