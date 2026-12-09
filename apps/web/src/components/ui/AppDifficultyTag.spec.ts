@@ -4,22 +4,22 @@ import { describe, expect, it } from 'vitest'
 import AppDifficultyTag from './AppDifficultyTag.vue'
 
 describe('AppDifficultyTag', () => {
-  it('renders the score with its band tone', () => {
-    for (const [score, band] of [
-      [1, 1],
-      [20, 1],
-      [21, 2],
-      [62, 4],
-      [100, 5],
+  it('renders the score with its band label and tone', () => {
+    for (const [score, band, text] of [
+      [1, 1, '1 · 入门'],
+      [20, 1, '20 · 入门'],
+      [21, 2, '21 · 普及'],
+      [62, 4, '62 · 省选'],
+      [100, 5, '100 · NOI'],
     ] as const) {
       const wrapper = mount(AppDifficultyTag, { props: { difficulty: score } })
 
-      expect(wrapper.text()).toBe(String(score))
+      expect(wrapper.text()).toBe(text)
       expect(wrapper.classes()).toContain(`app-difficulty-tag--${band}`)
     }
   })
 
-  it('shows the score and band label with showLabel', () => {
+  it('keeps the same format with showLabel', () => {
     const wrapper = mount(AppDifficultyTag, { props: { difficulty: 62, showLabel: true } })
 
     expect(wrapper.text()).toBe('62 · 省选')

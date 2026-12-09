@@ -132,7 +132,7 @@ describe('ProblemListView', () => {
       pageSize: 20,
     })
     expect(wrapper.text()).toContain('两数之和')
-    expect(wrapper.find('.app-difficulty-tag').text()).toBe('3')
+    expect(wrapper.find('.app-difficulty-tag').text()).toBe('3 · 入门')
   })
 
   it('trims filters and resets the page when searching', async () => {

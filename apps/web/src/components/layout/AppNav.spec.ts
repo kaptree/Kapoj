@@ -164,7 +164,7 @@ describe('AppNav', () => {
 
     const agents = wrapper.find('a[href="/agents"]')
     expect(agents.exists()).toBe(true)
-    expect(agents.text()).toContain('Agents')
+    expect(agents.text()).toContain('Agent 榜单')
     expect(agents.attributes('aria-disabled')).toBeUndefined()
   })
 

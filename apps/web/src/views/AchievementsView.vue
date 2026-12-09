@@ -171,10 +171,9 @@ watch(
             <span class="achievement-icon" :aria-label="`成就分类：${item.categoryName}`">
               <i :class="[item.icon, 'category-icon']" aria-hidden="true" />
             </span>
-            <span class="card-ref">{{ item.code }}</span>
             <span class="status" :class="{ 'is-on': item.unlocked }">
               <i class="status-dot" aria-hidden="true" />
-              {{ item.unlocked ? 'UNLOCKED' : 'LOCKED' }}
+              {{ item.unlocked ? '已解锁' : '未解锁' }}
             </span>
           </div>
 
@@ -192,7 +191,7 @@ watch(
           </div>
 
           <div v-if="item.unlocked" class="card-footer unlocked-at">
-            <span class="foot-label">UNLOCKED AT</span>
+            <span class="foot-label">解锁于</span>
             <span class="foot-value">{{
               item.unlockedAt ? formatDateTime(item.unlockedAt) : '—'
             }}</span>
@@ -373,27 +372,17 @@ watch(
   border-color: color-mix(in srgb, var(--kapoj-success) 25%, var(--kapoj-border));
 }
 
-.card-ref {
-  overflow: hidden;
-  color: var(--kapoj-text-secondary);
-  font-family: var(--kapoj-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .status {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 5px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   margin-left: auto;
   color: var(--kapoj-text-secondary);
   font-family: var(--kapoj-font-mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   border: 1px solid var(--kapoj-border);
   border-radius: 999px;
@@ -453,7 +442,7 @@ watch(
   min-height: 24px;
   padding-top: 10px;
   color: var(--kapoj-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   border-top: 1px solid var(--kapoj-border);
 }
 
@@ -485,7 +474,7 @@ watch(
   margin-left: auto;
   color: color-mix(in srgb, var(--kapoj-warning) 78%, var(--kapoj-text));
   font-family: var(--kapoj-font-mono);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -507,14 +496,14 @@ watch(
   gap: var(--kapoj-space-2);
   color: var(--kapoj-text-muted);
   font-family: var(--kapoj-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  letter-spacing: 0.02em;
 }
 
 .foot-label {
   color: var(--kapoj-text-secondary);
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
 }
 
 .foot-value {
@@ -526,7 +515,7 @@ watch(
   justify-content: space-between;
   gap: var(--kapoj-space-2);
   color: var(--kapoj-text-secondary);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .progress-name {

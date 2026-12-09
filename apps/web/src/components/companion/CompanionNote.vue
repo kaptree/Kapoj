@@ -38,9 +38,9 @@ const emit = defineEmits<{ dismiss: [] }>()
   box-sizing: border-box;
   min-height: 44px;
   padding: 6px 10px;
-  background: var(--kapoj-kapo-soft);
+  background: var(--kapoj-primary-soft);
   border: 1px solid var(--kapoj-manga-line);
-  border-left: 3px solid var(--kapoj-kapo);
+  border-left: 3px solid var(--kapoj-primary);
   border-radius: var(--kapoj-radius-sm);
 }
 
@@ -80,7 +80,7 @@ const emit = defineEmits<{ dismiss: [] }>()
 }
 
 .companion-note__close:focus-visible {
-  outline: 2px solid var(--kapoj-kapo);
+  outline: 2px solid var(--kapoj-primary);
   outline-offset: 1px;
 }
 </style>

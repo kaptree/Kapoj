@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const adminUser = process.env.E2E_ADMIN_USER ?? 'm2badmin'
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? 'correct-horse'
+const solverUser = process.env.E2E_SOLVER_USER ?? 'm2bsolver1'
+const solverPassword = process.env.E2E_SOLVER_PASSWORD ?? 'correct-horse'
 
 async function login(page: Page, account: string, password: string) {
   await page.goto('/login')
@@ -25,7 +27,10 @@ test.describe('platform layout', () => {
       const footerRect = footer.getBoundingClientRect()
 
       const footerHitsNav = document
-        .elementsFromPoint(footerRect.left + footerRect.width / 2, footerRect.top + footerRect.height / 2)
+        .elementsFromPoint(
+          footerRect.left + footerRect.width / 2,
+          footerRect.top + footerRect.height / 2,
+        )
         .some((el) => el.closest('.admin-nav__item') !== null)
 
       nav.scrollTop = nav.scrollHeight
@@ -53,5 +58,61 @@ test.describe('platform layout', () => {
     expect(layout.footerBottom).toBeLessThanOrEqual(layout.viewportHeight)
     expect(layout.lastVisible).toBe(true)
     expect(layout.lastHits).toBe(true)
+  })
+
+  test('companion note uses an informational accent, not the danger color', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+    await page.goto('/problems')
+    const note = page.locator('.companion-note').first()
+    await expect(note).toBeVisible()
+
+    const colors = await note.evaluate((el) => {
+      const probe = document.createElement('div')
+      probe.style.borderLeftColor = 'var(--kapoj-kapo)'
+      probe.style.borderLeftWidth = '3px'
+      document.body.append(probe)
+      const danger = getComputedStyle(probe).borderLeftColor
+      const border = getComputedStyle(el).borderLeftColor
+      probe.remove()
+      return { border, danger }
+    })
+
+    expect(colors.border).not.toBe(colors.danger)
+  })
+
+  test('difficulty labels keep the same band format on list and detail pages', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+
+    const format = /^(\d+ · (入门|普及|提高|省选|NOI)|未知)$/
+
+    await page.goto('/problems')
+    const listTags = page.locator('.app-difficulty-tag')
+    await expect(listTags.first()).toBeVisible()
+    for (const text of (await listTags.allInnerTexts()).slice(0, 10)) {
+      expect(text.trim()).toMatch(format)
+    }
+
+    await page.goto('/problems/1')
+    const detail = page.locator('.app-difficulty-tag').first()
+    await expect(detail).toBeVisible()
+    expect((await detail.innerText()).trim()).toMatch(format)
+  })
+
+  test('companion dock only captures pointer events on its own controls', async ({ page }) => {
+    await login(page, solverUser, solverPassword)
+    await page.goto('/submissions')
+    const dock = page.locator('.companion-dock')
+    await expect(dock).toBeVisible()
+
+    const events = await dock.evaluate((el) => {
+      const character = el.querySelector('.companion-dock__character') as HTMLElement
+      return {
+        dock: getComputedStyle(el).pointerEvents,
+        character: getComputedStyle(character).pointerEvents,
+      }
+    })
+
+    expect(events.dock).toBe('none')
+    expect(events.character).toBe('auto')
   })
 })

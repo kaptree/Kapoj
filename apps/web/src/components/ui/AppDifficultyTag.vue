@@ -6,10 +6,7 @@ import { difficultyBand, difficultyText } from '@/utils/difficulty'
 const props = defineProps<{ difficulty: number; showLabel?: boolean }>()
 
 const band = computed(() => difficultyBand(props.difficulty))
-const text = computed(() => {
-  if (props.showLabel) return difficultyText(props.difficulty)
-  return band.value === 0 ? '未知' : String(props.difficulty)
-})
+const text = computed(() => difficultyText(props.difficulty))
 </script>
 
 <template>

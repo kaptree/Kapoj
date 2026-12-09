@@ -615,25 +615,34 @@ onBeforeUnmount(() => {
 <style scoped>
 .companion-dock {
   position: fixed;
-  right: var(--kapoj-space-5);
-  bottom: calc(var(--kapoj-space-5) + env(safe-area-inset-bottom, 0px));
+  right: var(--kapoj-space-3);
+  bottom: calc(var(--kapoj-space-3) + env(safe-area-inset-bottom, 0px));
   z-index: 25;
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-end;
   gap: 10px;
+  pointer-events: none;
 }
 
 .companion-dock__anchor {
   display: flex;
   gap: 6px;
   align-items: flex-end;
+  pointer-events: none;
+}
+
+.companion-dock__signin,
+.companion-dock__character,
+.companion-dock__toggle,
+.companion-dock__panel {
+  pointer-events: auto;
 }
 
 .companion-dock__character {
   display: inline-flex;
-  width: 104px;
-  height: 104px;
+  width: 96px;
+  height: 96px;
   padding: 0;
   cursor: pointer;
   background: transparent;
