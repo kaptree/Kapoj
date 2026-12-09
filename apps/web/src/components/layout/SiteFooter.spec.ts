@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,11 +18,12 @@ function siteView(overrides: {
   footer?: Partial<SiteFooterView>
   runningDays?: number
   visitCount?: number
+  version?: string
 }): SitePublicView {
   return {
     logoUrl: '',
     faviconUrl: '',
-    version: 'V1.0',
+    version: overrides.version ?? 'V1.0',
     home: DEFAULT_HOME,
     footer: { ...DEFAULT_FOOTER, ...overrides.footer },
     appearance: { badgeSize: 22 },
@@ -46,9 +46,6 @@ async function mountFooter(overrides: Parameters<typeof siteView>[0] = {}) {
       { path: '/', component: { template: '<div />' } },
       { path: '/about', component: { template: '<div />' } },
       { path: '/thanks', component: { template: '<div />' } },
-      { path: '/problems', component: { template: '<div />' } },
-      { path: '/contests', component: { template: '<div />' } },
-      { path: '/leaderboard', component: { template: '<div />' } },
     ],
   })
   await router.push('/')
@@ -62,31 +59,40 @@ describe('SiteFooter', () => {
     siteApi.recordSiteVisit.mockReset()
   })
 
-  it('renders the copyright, filing links, custom text and live counters', async () => {
-    const wrapper = await mountFooter({
-      footer: {
-        icpNumber: '京ICP备12345678号',
-        policeNumber: '京公网安备11010102000001号',
-        policeUrl: 'https://beian.mps.gov.cn/#/query',
-        copyright: '© 2026 kapOJ',
-        text: '联系邮箱：hi@example.com\n工作日 9:00-18:00',
-        showVisits: true,
-      },
-      runningDays: 123,
-      visitCount: 1234,
-    })
+  it('renders two rows: run status and four footer items', async () => {
+    const wrapper = await mountFooter({ runningDays: 123, visitCount: 1234, version: 'V1.2' })
 
-    expect(wrapper.text()).toContain('© 2026 kapOJ')
-    expect(wrapper.text()).toContain('京ICP备12345678号')
-    expect(wrapper.text()).toContain('京公网安备11010102000001号')
-    expect(wrapper.find('a.site-footer__icp').attributes('href')).toBe('https://beian.miit.gov.cn/')
-    expect(wrapper.find('a.site-footer__police').attributes('href')).toBe(
-      'https://beian.mps.gov.cn/#/query',
-    )
-    expect(wrapper.find('.site-footer__text').text()).toContain('联系邮箱：hi@example.com')
-    expect(wrapper.find('.site-footer__text').text()).toContain('工作日 9:00-18:00')
-    expect(wrapper.text()).toContain('本站已运行 123 天')
-    expect(wrapper.text()).toContain('总访问量 1,234')
+    const status = wrapper.find('[data-test="footer-status"]')
+    expect(status.text()).toContain('运行中')
+    expect(status.text()).toContain('本站已运行 123 天')
+    expect(status.text()).toContain('总访问量 1,234')
+
+    const links = wrapper.find('[data-test="footer-links"]')
+    const children = links.element.children
+    expect(children).toHaveLength(4)
+
+    expect(links.find('[data-test="footer-link-thanks"]').text()).toBe('致谢名单')
+    expect(links.find('[data-test="footer-link-thanks"]').attributes('href')).toBe('/thanks')
+    expect(links.find('[data-test="footer-link-about"]').text()).toBe('关于平台')
+    expect(links.find('[data-test="footer-link-about"]').attributes('href')).toBe('/about')
+    expect(links.find('[data-test="footer-version"]').text()).toBe('V1.2')
+
+    const github = links.find('[data-test="footer-github"]')
+    expect(github.attributes('href')).toBe('https://github.com/kaptree/Kapoj')
+    expect(github.attributes('target')).toBe('_blank')
+    expect(github.attributes('rel')).toContain('noopener')
+  })
+
+  it('does not bring back the old brand block or three link groups', async () => {
+    const wrapper = await mountFooter()
+
+    expect(wrapper.find('.site-footer__brand').exists()).toBe(false)
+    expect(wrapper.find('.site-footer__col').exists()).toBe(false)
+    expect(wrapper.find('.site-footer__text').exists()).toBe(false)
+    expect(wrapper.find('.site-footer__filing').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('帮助文档')
+    expect(wrapper.text()).not.toContain('隐私政策')
+    expect(wrapper.text()).not.toContain('服务条款')
   })
 
   it('hides the visit count when showVisits is false', async () => {
@@ -99,73 +105,5 @@ describe('SiteFooter', () => {
     expect(wrapper.text()).toContain('本站已运行 12 天')
     expect(wrapper.text()).not.toContain('总访问量')
     expect(wrapper.text()).not.toContain('9,876')
-  })
-
-  it('renders a police number without a URL as plain text', async () => {
-    const wrapper = await mountFooter({
-      footer: { policeNumber: '京公网安备11010102000001号', policeUrl: '' },
-    })
-
-    expect(wrapper.find('a.site-footer__police').exists()).toBe(false)
-    expect(wrapper.text()).toContain('京公网安备11010102000001号')
-  })
-
-  it('does not render separators for empty fields', async () => {
-    const wrapper = await mountFooter({
-      footer: {
-        icpNumber: '',
-        policeNumber: '',
-        policeUrl: '',
-        copyright: '© kapOJ',
-        text: '',
-        showVisits: false,
-      },
-    })
-
-    expect(wrapper.text()).toContain('© kapOJ')
-    expect(wrapper.text()).not.toContain('·')
-    expect(wrapper.find('.site-footer__filing').exists()).toBe(false)
-    expect(wrapper.find('.site-footer__text').exists()).toBe(false)
-  })
-
-  it('renders exactly one separator between ICP and police filings', async () => {
-    const wrapper = await mountFooter({
-      footer: {
-        icpNumber: '京ICP备12345678号',
-        policeNumber: '',
-        showVisits: false,
-      },
-    })
-
-    const filing = wrapper.find('.site-footer__filing')
-    expect(filing.text()).toBe('京ICP备12345678号')
-    expect(filing.text()).not.toContain('·')
-  })
-
-  it('hardens editable footer text against long unbroken strings', () => {
-    const source = readFileSync('src/components/layout/SiteFooter.vue', 'utf8')
-
-    expect(source).toMatch(/\.site-footer__copyright\s*\{[^}]*overflow-wrap:\s*anywhere/s)
-    expect(source).toMatch(/\.site-footer__filing\s*\{[^}]*overflow-wrap:\s*anywhere/s)
-    expect(source).toMatch(/\.site-footer__filing a\s*\{[^}]*overflow-wrap:\s*anywhere/s)
-  })
-
-  it('renders the redesigned footer with version and platform links', async () => {
-    const wrapper = await mountFooter({ runningDays: 123, visitCount: 1234 })
-
-    expect(wrapper.find('[data-test="footer-version"]').text()).toBe('V1.0')
-    expect(wrapper.find('[data-test="footer-link-about"]').attributes('href')).toBe('/about')
-    expect(wrapper.find('[data-test="footer-link-thanks"]').attributes('href')).toBe('/thanks')
-    expect(wrapper.find('[data-test="footer-link-help"]').attributes('href')).toBe('/about#help')
-    expect(wrapper.find('[data-test="footer-link-contact"]').attributes('href')).toBe(
-      '/about#contact',
-    )
-    expect(wrapper.find('[data-test="footer-link-privacy"]').attributes('href')).toBe(
-      '/about#privacy',
-    )
-    expect(wrapper.find('[data-test="footer-link-terms"]').attributes('href')).toBe('/about#terms')
-    expect(wrapper.text()).toContain('运行中')
-    expect(wrapper.text()).toContain('本站已运行 123 天')
-    expect(wrapper.text()).toContain('总访问量 1,234')
   })
 })
