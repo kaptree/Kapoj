@@ -18,7 +18,6 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 
 import { ApiError } from '@/api/http'
-import { APP_VERSION } from '@/config/app'
 import {
   deleteAdminSiteFavicon,
   deleteAdminSiteLogo,
@@ -108,6 +107,7 @@ type FieldErrors = Record<string, string>
 const toast = useToast()
 const confirm = useConfirm()
 const site = useSiteStore()
+const siteVersion = computed(() => site.version)
 
 const tab = ref('branding')
 
@@ -1308,7 +1308,7 @@ onMounted(() => {
                       <span class="home-preview__dot" aria-hidden="true" />
                       {{ previewGreeting }}
                     </span>
-                    <span class="home-preview__version">{{ APP_VERSION }}</span>
+                    <span class="home-preview__version">{{ siteVersion }}</span>
                   </div>
                   <h3 class="home-preview__title">
                     {{ homeForm.title || '主标题' }}

@@ -64,6 +64,14 @@ describe('site store', () => {
     expect(store.visitCount).toBe(42)
   })
 
+  it('exposes the site version from the public config', async () => {
+    siteApi.getSite.mockResolvedValue(siteView({ version: 'V1.2' }))
+    const store = useSiteStore()
+    expect(store.version).toBe('V1.0')
+    await store.ensureLoaded()
+    expect(store.version).toBe('V1.2')
+  })
+
   it('applies the site-wide companion switch to the companion store', async () => {
     siteApi.getSite.mockResolvedValue(
       siteView({ companion: { ...DEFAULT_COMPANION, enabled: false, name: '小 K' } }),

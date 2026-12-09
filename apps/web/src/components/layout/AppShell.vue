@@ -8,9 +8,9 @@ import AppBrand from '@/components/layout/AppBrand.vue'
 import NotificationBell from '@/components/layout/NotificationBell.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import AppThemeToggle from '@/components/ui/AppThemeToggle.vue'
-import { APP_VERSION } from '@/config/app'
 import { useLayoutDrawer, type LayoutMenuButtonHandle } from '@/composables/useLayoutDrawer'
 import { useSidebarState } from '@/composables/useSidebarState'
+import { useSiteStore } from '@/stores/site'
 
 const props = withDefaults(
   defineProps<{
@@ -26,11 +26,13 @@ const props = withDefaults(
     kicker: 'KAPOJ // CONSOLE',
     brandBadge: '',
     sidebarFooterText: '系统在线',
-    sidebarVersion: APP_VERSION,
+    sidebarVersion: '',
     showUserMenu: true,
   },
 )
 
+const site = useSiteStore()
+const sidebarVersionText = computed(() => props.sidebarVersion || site.version)
 const route = useRoute()
 const menuButton = ref<LayoutMenuButtonHandle | null>(null)
 const { menuOpen, openMenu, closeMenu, onDrawerHide } = useLayoutDrawer(menuButton)
@@ -100,7 +102,7 @@ async function showSidebar() {
       <div class="app-sidebar__footer">
         <span class="app-sidebar__pulse" aria-hidden="true" />
         <span>{{ sidebarFooterText }}</span>
-        <span class="app-sidebar__version">{{ sidebarVersion }}</span>
+        <span class="app-sidebar__version">{{ sidebarVersionText }}</span>
       </div>
     </aside>
 

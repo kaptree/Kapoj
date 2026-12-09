@@ -106,6 +106,9 @@ export const DEFAULT_HOME: SiteHomeContent = {
   guestDescription: '保存每一次提交，积累 Rating，领取任务奖励，并用金币装扮你的徽章与称号。',
 }
 
+/** Mirror of DefaultSiteVersion on the server; shown before /site resolves. */
+export const DEFAULT_VERSION = 'V1.0'
+
 /** Mirrors DefaultFooterInput on the server. */
 export const DEFAULT_FOOTER: SiteFooterView = {
   icpNumber: '',
@@ -185,6 +188,7 @@ export const useSiteStore = defineStore('site', () => {
   const home = computed<SiteHomeContent>(() =>
     config.value ? normalizeHome(config.value.home) : DEFAULT_HOME,
   )
+  const version = computed(() => config.value?.version ?? DEFAULT_VERSION)
   const footer = computed<SiteFooterView>(() => config.value?.footer ?? DEFAULT_FOOTER)
   const companion = computed<SiteCompanionSettings>(
     () => config.value?.companion ?? DEFAULT_COMPANION,
@@ -272,6 +276,7 @@ export const useSiteStore = defineStore('site', () => {
   return {
     config,
     home,
+    version,
     footer,
     companion,
     deployment,

@@ -12,7 +12,6 @@ import HomeProfileCard from '@/components/home/HomeProfileCard.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
 import AppStatusTag from '@/components/ui/AppStatusTag.vue'
 import RatingLevelName from '@/components/RatingLevelName.vue'
-import { APP_VERSION } from '@/config/app'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { pickCompanionLine } from '@/content/companion/lines.zh-CN'
 import { useHomeData } from '@/composables/useHomeData'
@@ -376,7 +375,7 @@ onBeforeUnmount(() => {
             <span class="status__live-dot" :class="`is-${healthMeta.tone}`" aria-hidden="true" />
             平台状态
           </span>
-          <span class="status__version">{{ APP_VERSION }}</span>
+          <span class="status__version">{{ site.version }}</span>
         </div>
 
         <div v-for="group in statusGroups" :key="group.key" class="status__group">
