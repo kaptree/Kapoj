@@ -41,7 +41,12 @@ function bump(kind: 'minor' | 'major') {
   if (!match) return
   const major = Number(match[1])
   const minor = Number(match[2])
-  versionForm.value = kind === 'minor' ? `V${major}.${minor + 1}` : `V${major + 1}.0`
+  const candidate = kind === 'minor' ? `V${major}.${minor + 1}` : `V${major + 1}.0`
+  if (!/^V\d{1,3}\.\d{1,3}$/.test(candidate)) {
+    error.value = '系统版本格式必须为 V主版本.次版本，且每段最多 3 位数字'
+    return
+  }
+  versionForm.value = candidate
   error.value = ''
 }
 

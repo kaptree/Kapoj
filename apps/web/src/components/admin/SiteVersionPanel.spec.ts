@@ -78,4 +78,22 @@ describe('SiteVersionPanel', () => {
     )
     wrapper.unmount()
   })
+
+  it('does not populate a bumped version outside the 1-3 digit limit', async () => {
+    const wrapper = mountPanel('V1.999')
+
+    await wrapper.find('[data-test="version-bump-minor"]').trigger('click')
+    expect((wrapper.find('[data-test="version-input"]').element as HTMLInputElement).value).toBe(
+      'V1.999',
+    )
+    expect(wrapper.find('[data-test="version-error"]').text()).toContain('V主版本.次版本')
+
+    await wrapper.find('[data-test="version-input"]').setValue('V999.2')
+    await wrapper.find('[data-test="version-bump-major"]').trigger('click')
+    expect((wrapper.find('[data-test="version-input"]').element as HTMLInputElement).value).toBe(
+      'V999.2',
+    )
+    expect(wrapper.find('[data-test="version-error"]').text()).toContain('V主版本.次版本')
+    wrapper.unmount()
+  })
 })

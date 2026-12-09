@@ -252,7 +252,9 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
 }
 
 .site-footer__copyright {
+  min-width: 0;
   color: var(--kapoj-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .site-footer__filing {
@@ -260,11 +262,15 @@ const formattedVisits = computed(() => new Intl.NumberFormat('zh-CN').format(sit
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .site-footer__filing a {
+  min-width: 0;
   color: var(--kapoj-text-muted);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .site-footer__filing a:hover {

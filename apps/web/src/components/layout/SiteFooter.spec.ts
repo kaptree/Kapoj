@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -139,6 +140,14 @@ describe('SiteFooter', () => {
     const filing = wrapper.find('.site-footer__filing')
     expect(filing.text()).toBe('京ICP备12345678号')
     expect(filing.text()).not.toContain('·')
+  })
+
+  it('hardens editable footer text against long unbroken strings', () => {
+    const source = readFileSync('src/components/layout/SiteFooter.vue', 'utf8')
+
+    expect(source).toMatch(/\.site-footer__copyright\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+    expect(source).toMatch(/\.site-footer__filing\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+    expect(source).toMatch(/\.site-footer__filing a\s*\{[^}]*overflow-wrap:\s*anywhere/s)
   })
 
   it('renders the redesigned footer with version and platform links', async () => {
