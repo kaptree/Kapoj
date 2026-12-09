@@ -208,7 +208,7 @@ async function showSidebar() {
   gap: var(--kapoj-space-6);
   height: 100vh;
   padding: var(--kapoj-space-5) var(--kapoj-space-4);
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--kapoj-bg-elevated);
   border-right: 1px solid var(--kapoj-border);
 }
@@ -245,8 +245,13 @@ async function showSidebar() {
 }
 
 .app-sidebar__nav {
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--kapoj-border-strong) transparent;
 }
 
 .app-sidebar__footer {
