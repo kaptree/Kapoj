@@ -50,6 +50,13 @@ interface RulesSection {
   accent: string
   icon: string
   items: string[]
+  /** Optional formula lines rendered above the item list (Rating only). */
+  formula?: FormulaLine[]
+}
+
+interface FormulaLine {
+  label: string
+  expr: string
 }
 
 /** Cards and full tables share one row shape; only Rating rows carry a level. */
@@ -133,6 +140,11 @@ const rulesSections: RulesSection[] = [
     label: 'Rating 榜',
     accent: '#22d3ee',
     icon: 'pi pi-star',
+    formula: [
+      { label: '期望得分', expr: 'E = Σ 1 / (1 + 10^((Rⱼ − Rᵢ) / 400))' },
+      { label: '实际得分', expr: 'A = 参赛人数 − 名次' },
+      { label: 'Rating 变动', expr: 'ΔR = round(32 × (A − E))，限制 ±100' },
+    ],
     items: [
       '初始 Rating 为 1500。',
       'Rated 比赛采用 Elo v1 计分，K = 32。',
@@ -696,6 +708,16 @@ watch(activeTab, (key) => {
             </span>
             <h3 class="rules-section__title">{{ section.label }}</h3>
           </header>
+          <dl
+            v-if="section.formula?.length"
+            class="rules-formula"
+            :data-test="`rules-formula-${section.key}`"
+          >
+            <div v-for="line in section.formula" :key="line.label" class="rules-formula__line">
+              <dt class="rules-formula__label">{{ line.label }}</dt>
+              <dd class="rules-formula__expr num">{{ line.expr }}</dd>
+            </div>
+          </dl>
           <ul class="rules-section__items">
             <li v-for="item in section.items" :key="item">{{ item }}</li>
           </ul>
@@ -1322,6 +1344,38 @@ watch(activeTab, (key) => {
   color: var(--kapoj-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.55;
+}
+
+/* Formula sheet above the rule bullets: terminal-like, monospace. */
+.rules-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--kapoj-space-2) var(--kapoj-space-3);
+  margin: var(--kapoj-space-2) 0 0;
+  background: var(--kapoj-bg-elevated);
+  border: 1px solid color-mix(in srgb, var(--rule-accent) 26%, var(--kapoj-border));
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.rules-formula__line {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: var(--kapoj-space-2);
+  align-items: baseline;
+}
+
+.rules-formula__label {
+  color: var(--kapoj-text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.rules-formula__expr {
+  margin: 0;
+  color: color-mix(in srgb, var(--rule-accent) 70%, var(--kapoj-text));
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
 }
 
 .rules-section__items li::marker {

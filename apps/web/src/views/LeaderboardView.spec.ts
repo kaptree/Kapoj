@@ -358,6 +358,25 @@ describe('LeaderboardView', () => {
     expect(wrapper.find('[data-test="full-rankings"]').exists()).toBe(false)
   })
 
+  it('shows the Elo formula above the rating rules list', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-test="rules-button"]').trigger('click')
+    await flushPromises()
+
+    const formula = document.querySelector('[data-test="rules-formula-rating"]')
+    expect(formula).not.toBeNull()
+    expect(formula!.textContent).toContain('ΔR = round(32 × (A − E))')
+    expect(formula!.textContent).toContain('10^((Rⱼ − Rᵢ) / 400)')
+
+    // The formula block precedes the bullet list inside the rating section.
+    const ratingSection = formula!.closest('.rules-section')!
+    const items = ratingSection.querySelector('.rules-section__items')!
+    expect(formula!.compareDocumentPosition(items) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    // Other boards have no formula block.
+    expect(document.querySelectorAll('.rules-formula')).toHaveLength(1)
+  })
+
   it('opens the four-board scoring rules dialog', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-test="rules-button"]').trigger('click')
