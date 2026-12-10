@@ -31,6 +31,8 @@ describe('learning utils', () => {
       title: '路线',
       descriptionMd: '',
       coverUrl: '',
+      coverImageUrl: '',
+      coverUploaded: false,
       isOfficial: false,
       isPublic: false,
       isActive: true,
@@ -155,5 +157,7 @@ function problem(problemId: number): LearningProblemSummary {
     slug: `problem-${problemId}`,
     difficulty: 2,
     solved: false,
+    createdBy: 1,
+    isPublic: true,
   }
 }

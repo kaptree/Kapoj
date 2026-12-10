@@ -64,6 +64,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
     title: '算法入门',
     descriptionMd: '从零开始学习。',
     coverUrl: '',
+    coverImageUrl: '',
+    coverUploaded: false,
     isOfficial: false,
     isPublic: true,
     isActive: true,

@@ -47,6 +47,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
     title: '算法入门',
     descriptionMd: '从零开始学习。\n\n逐步掌握算法。',
     coverUrl: '',
+    coverImageUrl: '',
+    coverUploaded: false,
     isOfficial: true,
     isPublic: true,
     isActive: true,
@@ -68,7 +70,7 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
 }
 
 function problem(problemId: number, title = `题目 ${problemId}`, solved = false) {
-  return { problemId, title, slug: `problem-${problemId}`, difficulty: 1, solved }
+  return { problemId, title, slug: `problem-${problemId}`, difficulty: 1, solved, createdBy: 1, isPublic: true }
 }
 
 function node(overrides: Partial<LearningPathNodeItem> = {}): LearningPathNodeItem {

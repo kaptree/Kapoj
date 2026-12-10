@@ -47,7 +47,7 @@ function problem(id: number, title: string): ProblemListItem {
 }
 
 function summary(problemId: number, title = `题目 ${problemId}`) {
-  return { problemId, title, slug: `problem-${problemId}`, difficulty: 1, solved: false }
+  return { problemId, title, slug: `problem-${problemId}`, difficulty: 1, solved: false, createdBy: 1, isPublic: true }
 }
 
 function node(overrides: Partial<LearningPathNodeItem> = {}): LearningPathNodeItem {
