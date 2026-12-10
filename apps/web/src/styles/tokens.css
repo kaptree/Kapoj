@@ -18,6 +18,19 @@
   --kapoj-border-strong: rgb(148 163 184 / 24%);
   --kapoj-border-focus: rgb(53 207 224 / 55%);
 
+  /* Background decoration (brand aura + dot grid) */
+  --kapoj-aura-primary: radial-gradient(
+    120% 90% at 100% 0%,
+    rgb(53 207 224 / 10%),
+    transparent 62%
+  );
+  --kapoj-aura-kapo: radial-gradient(
+    90% 70% at 0% 100%,
+    rgb(226 58 78 / 7%),
+    transparent 58%
+  );
+  --kapoj-grid-dot: rgb(148 163 184 / 5%);
+
   /* Text */
   --kapoj-text: #e6edf3;
   --kapoj-text-secondary: #94a3b8;
@@ -92,10 +105,13 @@
   --kapoj-radius-sm: 8px;
   --kapoj-radius-md: 10px;
   --kapoj-radius-lg: 12px;
+  --kapoj-radius-xl: 16px;
 
   /* Effects and motion */
+  --kapoj-shadow-xs: 0 1px 2px rgb(0 0 0 / 22%);
   --kapoj-shadow-sm: 0 1px 2px rgb(0 0 0 / 35%);
   --kapoj-shadow-md: 0 12px 32px rgb(0 0 0 / 30%);
+  --kapoj-shadow-lg: 0 24px 56px rgb(0 0 0 / 45%);
   --kapoj-shadow-hover: 0 18px 42px rgb(0 0 0 / 38%), 0 0 0 1px rgb(53 207 224 / 8%);
   --kapoj-glow-primary: 0 0 0 1px rgb(53 207 224 / 25%), 0 0 24px rgb(53 207 224 / 12%);
   --kapoj-grid-line: rgb(148 163 184 / 4%);
@@ -122,6 +138,19 @@
   --kapoj-border: #dfe7ef;
   --kapoj-border-strong: #c7d5e2;
   --kapoj-border-focus: rgb(7 151 166 / 48%);
+
+  /* Background decoration (brand aura + dot grid) */
+  --kapoj-aura-primary: radial-gradient(
+    120% 90% at 100% 0%,
+    rgb(7 151 166 / 5%),
+    transparent 62%
+  );
+  --kapoj-aura-kapo: radial-gradient(
+    90% 70% at 0% 100%,
+    rgb(200 30 54 / 3%),
+    transparent 58%
+  );
+  --kapoj-grid-dot: rgb(23 43 77 / 4%);
 
   --kapoj-text: #172b4d;
   --kapoj-text-secondary: #5e6f86;
@@ -166,9 +195,12 @@
   --kapoj-difficulty-4: #c2410c;
   --kapoj-difficulty-5: #b91c1c;
 
+  --kapoj-shadow-xs: 0 1px 2px rgb(23 43 77 / 5%);
   --kapoj-shadow-sm: 0 1px 2px rgb(23 43 77 / 6%), 0 4px 12px rgb(23 43 77 / 4%);
   --kapoj-shadow-md: 0 12px 32px rgb(23 43 77 / 10%);
+  --kapoj-shadow-lg: 0 18px 44px rgb(23 43 77 / 12%);
   --kapoj-shadow-hover: 0 14px 32px rgb(23 43 77 / 10%), 0 2px 6px rgb(23 43 77 / 5%);
   --kapoj-glow-primary: 0 0 0 1px rgb(7 151 166 / 18%), 0 0 0 6px rgb(7 151 166 / 4%);
   --kapoj-grid-line: rgb(23 43 77 / 3.5%);
+  --kapoj-radius-xl: 16px;
 }
