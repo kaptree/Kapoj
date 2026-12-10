@@ -197,15 +197,15 @@ func TestSiteAppearanceHTTP(t *testing.T) {
 	assert.EqualValues(t, 22, appearance["badgeSize"])
 
 	userToken := f.tokenForRole(t, "site_user", nil)
-	w, _ := f.do(http.MethodPut, "/api/admin/site/appearance", userToken, map[string]int{"badgeSize": 40})
+	w, _ := f.do(http.MethodPut, "/api/admin/site/appearance", userToken, map[string]any{"badgeSize": 40, "coverMaxBytes": 2 << 20})
 	assert.Equal(t, http.StatusForbidden, w.Code)
 
 	managerToken := f.tokenForRole(t, "site_manager", []string{"site.settings.manage"})
-	w, resp = f.do(http.MethodPut, "/api/admin/site/appearance", managerToken, map[string]int{"badgeSize": 40})
+	w, resp = f.do(http.MethodPut, "/api/admin/site/appearance", managerToken, map[string]any{"badgeSize": 40, "coverMaxBytes": 2 << 20})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.EqualValues(t, 40, resp["data"].(map[string]any)["appearance"].(map[string]any)["badgeSize"])
 
-	w, _ = f.do(http.MethodPut, "/api/admin/site/appearance", managerToken, map[string]int{"badgeSize": 15})
+	w, _ = f.do(http.MethodPut, "/api/admin/site/appearance", managerToken, map[string]any{"badgeSize": 15, "coverMaxBytes": 2 << 20})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	_, resp = f.do(http.MethodGet, "/api/site", "", nil)

@@ -21,7 +21,7 @@ function siteView(logoUrl: string): SitePublicView {
     version: 'V1.0',
     home: DEFAULT_HOME,
     footer: { ...DEFAULT_FOOTER },
-    appearance: { badgeSize: 22 },
+    appearance: { badgeSize: 22, coverMaxBytes: 2097152 },
     companion: { ...DEFAULT_COMPANION },
     startedAt: '2026-01-01T00:00:00Z',
     runningDays: 1,
