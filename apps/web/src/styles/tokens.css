@@ -24,11 +24,7 @@
     rgb(53 207 224 / 10%),
     transparent 62%
   );
-  --kapoj-aura-kapo: radial-gradient(
-    90% 70% at 0% 100%,
-    rgb(226 58 78 / 7%),
-    transparent 58%
-  );
+  --kapoj-aura-kapo: radial-gradient(90% 70% at 0% 100%, rgb(226 58 78 / 7%), transparent 58%);
   --kapoj-grid-dot: rgb(148 163 184 / 5%);
 
   /* Text */
@@ -140,16 +136,8 @@
   --kapoj-border-focus: rgb(7 151 166 / 48%);
 
   /* Background decoration (brand aura + dot grid) */
-  --kapoj-aura-primary: radial-gradient(
-    120% 90% at 100% 0%,
-    rgb(7 151 166 / 5%),
-    transparent 62%
-  );
-  --kapoj-aura-kapo: radial-gradient(
-    90% 70% at 0% 100%,
-    rgb(200 30 54 / 3%),
-    transparent 58%
-  );
+  --kapoj-aura-primary: radial-gradient(120% 90% at 100% 0%, rgb(7 151 166 / 5%), transparent 62%);
+  --kapoj-aura-kapo: radial-gradient(90% 70% at 0% 100%, rgb(200 30 54 / 3%), transparent 58%);
   --kapoj-grid-dot: rgb(23 43 77 / 4%);
 
   --kapoj-text: #172b4d;

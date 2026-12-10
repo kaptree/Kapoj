@@ -109,5 +109,106 @@ export const KapojPreset = definePreset(Aura, {
         padding: '1.25rem',
       },
     },
+    // Form fields share the button radius and transition.
+    inputtext: {
+      root: {
+        borderRadius: '8px',
+        transitionDuration: '180ms',
+      },
+    },
+    textarea: {
+      root: {
+        borderRadius: '8px',
+        transitionDuration: '180ms',
+      },
+    },
+    select: {
+      root: {
+        borderRadius: '8px',
+        transitionDuration: '180ms',
+      },
+    },
+    // Overlays read as a layer above the page: rounder shell, heavier title.
+    dialog: {
+      root: {
+        borderRadius: '14px',
+      },
+      title: {
+        fontWeight: '650',
+      },
+      header: {
+        padding: '1.125rem 1.375rem 0.75rem',
+      },
+    },
+    drawer: {
+      title: {
+        fontWeight: '650',
+      },
+    },
+    // Small chips stay tighter than cards.
+    tag: {
+      root: {
+        borderRadius: '6px',
+        fontWeight: '600',
+      },
+    },
+    tabs: {
+      root: {
+        transitionDuration: '180ms',
+      },
+      activeBar: {
+        height: '2px',
+        bottom: '-1px',
+      },
+    },
+    // Tables: headers inherit the scheme-aware content tokens the views
+    // already restyle, so only the header color and motion live here.
+    datatable: {
+      root: {
+        transitionDuration: '180ms',
+      },
+      headerCell: {
+        color: '{text.muted.color}',
+      },
+    },
+    paginator: {
+      root: {
+        transitionDuration: '180ms',
+      },
+      navButton: {
+        borderRadius: '8px',
+      },
+    },
+    tooltip: {
+      root: {
+        borderRadius: '8px',
+      },
+    },
+    message: {
+      root: {
+        borderRadius: '10px',
+        transitionDuration: '180ms',
+      },
+    },
+    toast: {
+      root: {
+        borderRadius: '10px',
+        transitionDuration: '180ms',
+      },
+    },
+    menu: {
+      root: {
+        borderRadius: '10px',
+        transitionDuration: '180ms',
+      },
+      item: {
+        borderRadius: '8px',
+      },
+    },
+    avatar: {
+      root: {
+        borderRadius: '8px',
+      },
+    },
   },
 })
