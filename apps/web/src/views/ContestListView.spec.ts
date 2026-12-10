@@ -88,6 +88,22 @@ beforeEach(() => {
 })
 
 describe('ContestListView', () => {
+  it('loads the running/upcoming/ended spotlight and renders a countdown', async () => {
+    const { wrapper } = await mountPage()
+
+    expect(listContests).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'running', pageSize: 3 }),
+    )
+    expect(listContests).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'upcoming', pageSize: 3 }),
+    )
+    expect(listContests).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'ended', pageSize: 3 }),
+    )
+    expect(wrapper.find('[data-test="contest-spotlight"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('loads from the route query and renders a contest row', async () => {
     const { wrapper } = await mountPage(
       '/contests?keyword=spring&mode=icpc&status=running&mine=true&includeHidden=true&page=2',
@@ -108,7 +124,9 @@ describe('ContestListView', () => {
     expect(wrapper.text()).toContain('ICPC')
     expect(wrapper.text()).toContain('进行中')
     expect(wrapper.text()).toContain('5 题 / 20 人')
-    expect(wrapper.find('a[href="/contests/1"]').exists()).toBe(false)
+    // The table row itself stays click-to-navigate; only the spotlight band
+    // renders plain links to a contest.
+    expect(wrapper.find('.contests-table a[href="/contests/1"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -241,7 +259,8 @@ describe('ContestListView', () => {
     options.accept?.()
     await flushPromises()
     expect(deleteContest).toHaveBeenCalledWith(1)
-    expect(listContests).toHaveBeenCalledTimes(2)
+    // Main load + reload, plus the three spotlight reads fired once on mount.
+    expect(listContests).toHaveBeenCalledTimes(5)
     expect(toast.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }))
     wrapper.unmount()
   })
