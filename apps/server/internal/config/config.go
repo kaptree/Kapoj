@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,6 +48,10 @@ type Config struct {
 	MailTimeout              time.Duration
 	TrustedProxies           []string
 	DevAutoMigrate           bool
+	// SiteVersion is the platform version shown in the shell and footer. It is
+	// owned by the release process (KAPOJ_SITE_VERSION in .env), not editable in
+	// the admin console.
+	SiteVersion string
 
 	BackupDir                  string
 	BackupMaxUploadBytes       int64
@@ -54,6 +60,24 @@ type Config struct {
 }
 
 const minSecretLen = 32
+
+// DefaultSiteVersion matches the historical default shown before versions moved
+// to KAPOJ_SITE_VERSION.
+const DefaultSiteVersion = "V1.0"
+
+var siteVersionPattern = regexp.MustCompile(`^[Vv](\d{1,3})\.(\d{1,3})$`)
+
+// normalizeSiteVersion canonicalizes a release version such as v1.09 to V1.9.
+func normalizeSiteVersion(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	m := siteVersionPattern.FindStringSubmatch(raw)
+	if m == nil {
+		return "", fmt.Errorf("KAPOJ_SITE_VERSION must look like V1.0, got %q", raw)
+	}
+	major, _ := strconv.Atoi(m[1])
+	minor, _ := strconv.Atoi(m[2])
+	return fmt.Sprintf("V%d.%d", major, minor), nil
+}
 
 // loadConfigFile reads the single dotenv config when KAPOJ_CONFIG_FILE is set.
 // Explicit non-empty environment variables take precedence, so a developer can
@@ -151,12 +175,17 @@ func Load() (*Config, error) {
 	v.SetDefault("mail_timeout", "20s")
 	v.SetDefault("trusted_proxies", "")
 	v.SetDefault("dev_automigrate", false)
+	v.SetDefault("site_version", DefaultSiteVersion)
 	v.SetDefault("backup_dir", "")
 	v.SetDefault("backup_max_upload_bytes", int64(2<<30))
 	v.SetDefault("backup_max_uncompressed_bytes", int64(20<<30))
 	v.SetDefault("backup_max_entries", 200_000)
 
 	trustedProxies, err := parseTrustedProxies(v.GetString("trusted_proxies"))
+	if err != nil {
+		return nil, err
+	}
+	siteVersion, err := normalizeSiteVersion(v.GetString("site_version"))
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +226,7 @@ func Load() (*Config, error) {
 		MailTimeout:                v.GetDuration("mail_timeout"),
 		TrustedProxies:             trustedProxies,
 		DevAutoMigrate:             v.GetBool("dev_automigrate"),
+		SiteVersion:                siteVersion,
 		BackupDir:                  v.GetString("backup_dir"),
 		BackupMaxUploadBytes:       v.GetInt64("backup_max_upload_bytes"),
 		BackupMaxUncompressedBytes: v.GetInt64("backup_max_uncompressed_bytes"),

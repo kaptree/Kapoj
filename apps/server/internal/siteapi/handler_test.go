@@ -59,6 +59,7 @@ func newSiteFx(t *testing.T) *fx {
 			AccessTokenTTL:  15 * time.Minute,
 			RefreshTokenTTL: time.Hour,
 			SubmitCooldown:  time.Second,
+			SiteVersion:     "V1.0",
 		},
 		Enqueuer: noopQueue{},
 		RBAC:     rbacSvc,
@@ -384,25 +385,10 @@ func TestSiteVersionHTTP(t *testing.T) {
 	_, resp := f.do(http.MethodGet, "/api/site", "", nil)
 	assert.Equal(t, "V1.0", resp["data"].(map[string]any)["version"])
 
-	userToken := f.tokenForRole(t, "site_user", nil)
-	w, _ := f.do(http.MethodPut, "/api/admin/site/version", userToken, map[string]string{"version": "V1.1"})
-	assert.Equal(t, http.StatusForbidden, w.Code)
-
+	// Version now comes from the release configuration, not the admin API.
 	manager := f.tokenForRole(t, "site_manager", []string{"site.settings.manage"})
-	w, resp = f.do(http.MethodPut, "/api/admin/site/version", manager, map[string]string{"version": "v1.1"})
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, "V1.1", resp["data"].(map[string]any)["version"])
-
-	_, public := f.do(http.MethodGet, "/api/site", "", nil)
-	assert.Equal(t, "V1.1", public["data"].(map[string]any)["version"])
-
-	w, _ = f.do(http.MethodPut, "/api/admin/site/version", manager, map[string]string{"version": "1.1"})
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-
-	var audit rbac.AdminAuditLog
-	require.NoError(t, f.db.Where("action = ? AND target_type = ? AND summary = ?",
-		"site.settings.manage", "site_settings", "修改系统版本").Order("id DESC").First(&audit).Error)
-	assert.NotZero(t, audit.ActorID)
+	w, _ := f.do(http.MethodPut, "/api/admin/site/version", manager, map[string]string{"version": "V1.1"})
+	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
 func TestSiteThanksHTTP(t *testing.T) {

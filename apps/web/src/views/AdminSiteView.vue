@@ -45,7 +45,6 @@ import type {
 import AdminProblemImportSettings from '@/components/admin/AdminProblemImportSettings.vue'
 import SiteAboutPanel from '@/components/admin/SiteAboutPanel.vue'
 import SiteThanksPanel from '@/components/admin/SiteThanksPanel.vue'
-import SiteVersionPanel from '@/components/admin/SiteVersionPanel.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppFormField from '@/components/ui/AppFormField.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
@@ -119,7 +118,6 @@ const tab = ref('branding')
 const loading = ref(false)
 const error = ref('')
 const view = ref<SiteAdminView | null>(null)
-const currentVersion = computed(() => view.value?.version ?? 'V1.0')
 const currentThanks = computed<SiteThanksView>(
   () => view.value?.thanks ?? { message: '', donors: [], qrUrl: '' },
 )
@@ -1925,8 +1923,6 @@ onMounted(() => {
           </TabPanel>
 
           <TabPanel value="footer">
-            <SiteVersionPanel :version="currentVersion" @updated="applyMutation" />
-
             <form class="site-form" data-test="footer-form" @submit.prevent="saveFooter">
               <section class="section">
                 <h2 class="section__title">备案信息</h2>

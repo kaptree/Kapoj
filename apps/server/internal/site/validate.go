@@ -3,8 +3,6 @@ package site
 import (
 	"fmt"
 	"net/url"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -40,8 +38,6 @@ const (
 	maxDonorNameLen     = 30
 	maxAboutSectionLen  = 20000
 )
-
-var versionPattern = regexp.MustCompile(`^[Vv](\d{1,3})\.(\d{1,3})$`)
 
 // validateDeployment normalizes origin domains and notes. Domains are origin
 // only: scheme + host (plus optional port), no path, query, fragment or
@@ -279,19 +275,6 @@ func hasControl(s string, allowNewlines bool) bool {
 		}
 	}
 	return false
-}
-
-// normalizeVersion trims and canonicalizes a site version such as v1.09 to
-// V1.9. Only V<major>.<minor> with one to three digits per segment is allowed.
-func normalizeVersion(raw string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	m := versionPattern.FindStringSubmatch(raw)
-	if m == nil {
-		return "", httpx.ErrValidation("系统版本格式必须为 V主版本.次版本，例如 V1.0")
-	}
-	major, _ := strconv.Atoi(m[1])
-	minor, _ := strconv.Atoi(m[2])
-	return fmt.Sprintf("V%d.%d", major, minor), nil
 }
 
 // validateThanks trims the message, validates donor limits and removes blank

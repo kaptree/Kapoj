@@ -306,3 +306,20 @@ func TestMailConfigRejectsInvalidValues(t *testing.T) {
 	_, err = Load()
 	assert.Error(t, err)
 }
+
+func TestLoadSiteVersion(t *testing.T) {
+	t.Setenv("KAPOJ_JWT_SECRET", strings.Repeat("a", 32))
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, "V1.0", cfg.SiteVersion)
+
+	t.Setenv("KAPOJ_SITE_VERSION", " v2.07 ")
+	cfg, err = Load()
+	require.NoError(t, err)
+	assert.Equal(t, "V2.7", cfg.SiteVersion)
+
+	t.Setenv("KAPOJ_SITE_VERSION", "2.0")
+	_, err = Load()
+	require.Error(t, err)
+}

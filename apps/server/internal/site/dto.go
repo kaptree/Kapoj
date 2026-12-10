@@ -30,11 +30,6 @@ type HomeContent struct {
 	GuestDescription string `json:"guestDescription"`
 }
 
-// VersionInput is the admin request body for updating the site version.
-type VersionInput struct {
-	Version string `json:"version"`
-}
-
 // ThanksContent is the editable thanks page content stored in
 // site_settings.thanks_json.
 type ThanksContent struct {

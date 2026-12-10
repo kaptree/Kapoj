@@ -18,14 +18,20 @@ const (
 
 // Service implements site configuration reads and writes.
 type Service struct {
-	repo  Repository
-	store storage.Storage
-	now   func() time.Time
+	repo    Repository
+	store   storage.Storage
+	version string
+	now     func() time.Time
 }
 
-// NewService constructs a site service backed by repo and store.
-func NewService(repo Repository, store storage.Storage) *Service {
-	return &Service{repo: repo, store: store, now: time.Now}
+// NewService constructs a site service backed by repo and store. version comes
+// from the release configuration (KAPOJ_SITE_VERSION); an empty value falls
+// back to the historical default.
+func NewService(repo Repository, store storage.Storage, version string) *Service {
+	if version == "" {
+		version = DefaultSiteVersion
+	}
+	return &Service{repo: repo, store: store, version: version, now: time.Now}
 }
 
 // Public returns the public site configuration.
@@ -157,24 +163,6 @@ func (s *Service) UpdateDeployment(ctx context.Context, actorID int64, in Deploy
 	return s.Admin(ctx)
 }
 
-// UpdateVersion validates and stores the site version string.
-func (s *Service) UpdateVersion(ctx context.Context, actorID int64, in VersionInput) (*AdminView, error) {
-	version, err := normalizeVersion(in.Version)
-	if err != nil {
-		return nil, err
-	}
-	settings, err := s.repo.Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	settings.SiteVersion = version
-	settings.UpdatedBy = actorID
-	if err := s.repo.Update(ctx, settings); err != nil {
-		return nil, err
-	}
-	return s.Admin(ctx)
-}
-
 // UpdateThanks validates and stores the thanks page content.
 func (s *Service) UpdateThanks(ctx context.Context, actorID int64, in ThanksContent) (*AdminView, error) {
 	if err := validateThanks(&in); err != nil {
@@ -270,13 +258,8 @@ func (s *Service) view(settings *Settings, visitCount int64) *PublicView {
 		badgeSize = defaultBadgeSize
 	}
 
-	version := settings.SiteVersion
-	if version == "" {
-		version = DefaultSiteVersion
-	}
-
 	view := &PublicView{
-		Version: version,
+		Version: s.version,
 		Home:    home,
 		Footer: FooterView{
 			ICPNumber:    settings.FooterICP,

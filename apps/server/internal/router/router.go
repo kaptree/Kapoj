@@ -209,7 +209,7 @@ func New(d Deps) *gin.Engine {
 	if d.Certificate != nil {
 		certificateapi.RegisterRoutes(public, api, uploads, d.Certificate, certificateapi.Options{RBAC: d.RBAC})
 	}
-	siteSvc := site.NewService(site.NewGormRepository(d.DB), d.Storage)
+	siteSvc := site.NewService(site.NewGormRepository(d.DB), d.Storage, d.Config.SiteVersion)
 	if d.Companion != nil {
 		d.Companion.SetCompanionNameProvider(siteCompanionName{svc: siteSvc})
 	}

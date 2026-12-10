@@ -45,7 +45,6 @@ func RegisterRoutes(public, api, uploads gin.IRouter, svc *site.Service, auth *r
 	api.PUT("/admin/site/home", admin(h.updateHome)...)
 	api.PUT("/admin/site/footer", admin(h.updateFooter)...)
 	api.PUT("/admin/site/appearance", admin(h.updateAppearance)...)
-	api.PUT("/admin/site/version", admin(h.updateVersion)...)
 	api.PUT("/admin/site/thanks", admin(h.updateThanks)...)
 	api.PUT("/admin/site/about", admin(h.updateAbout)...)
 	api.GET("/admin/site/companion", admin(h.getCompanion)...)
@@ -127,20 +126,6 @@ func (h *handler) updateFooter(c *gin.Context) {
 		return
 	}
 	h.recordAudit(c, rbac.AuditTargetSiteSettings, "修改页脚内容")
-	httpx.OK(c, view)
-}
-
-func (h *handler) updateVersion(c *gin.Context) {
-	in, ok := httpx.BindJSON[site.VersionInput](c)
-	if !ok {
-		return
-	}
-	view, err := h.svc.UpdateVersion(c.Request.Context(), actorID(c), in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	h.recordAudit(c, rbac.AuditTargetSiteSettings, "修改系统版本")
 	httpx.OK(c, view)
 }
 

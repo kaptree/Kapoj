@@ -10,7 +10,6 @@ import type {
   SitePublicView,
   SiteThanksContent,
   SiteThanksView,
-  SiteVersionInput,
 } from './types'
 
 /** Public site configuration: branding, home content, footer, uptime and visits. */
@@ -39,10 +38,6 @@ export const getSiteThanks = () => http.get<SiteThanksView>('/site/thanks')
 
 /** Public about page Markdown sections. */
 export const getSiteAbout = () => http.get<SiteAboutContent>('/site/about')
-
-/** Update the site version (site.settings.manage). */
-export const updateAdminSiteVersion = (input: SiteVersionInput) =>
-  http.put<SiteAdminView>('/admin/site/version', input)
 
 /** Update thanks page copy and donors (site.settings.manage). */
 export const updateAdminSiteThanks = (input: SiteThanksContent) =>

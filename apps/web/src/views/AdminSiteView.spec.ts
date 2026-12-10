@@ -662,10 +662,10 @@ describe('AdminSiteView', () => {
     wrapper.unmount()
   })
 
-  it('renders the version, thanks and about admin tabs', async () => {
+  it('renders the thanks and about admin tabs without a version form', async () => {
     const wrapper = await mountPage()
     await openTab(wrapper, '页脚')
-    expect(wrapper.find('[data-test="version-form"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="version-form"]').exists()).toBe(false)
 
     await openTab(wrapper, '感谢页')
     expect(wrapper.find('[data-test="thanks-form"]').exists()).toBe(true)

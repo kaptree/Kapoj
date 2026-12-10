@@ -11242,52 +11242,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/site/version": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * 更新系统版本（site.settings.manage，写审计）
-         * @description 版本格式为 V主版本.次版本，例如 V1.0；保存时统一大写并去掉多余前导零。
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SiteVersionInput"];
-                };
-            };
-            responses: {
-                /** @description 更新后的管理视图 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SiteAdminResponse"];
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Error"];
-                403: components["responses"]["Error"];
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/site/thanks": {
         parameters: {
             query?: never;
@@ -14974,10 +14928,6 @@ export interface components {
             text: string;
             /** @description 仅控制页脚是否显示访问量，不停止计数 */
             showVisits: boolean;
-        };
-        /** @description 系统版本更新请求体。 */
-        SiteVersionInput: {
-            version: string;
         };
         /** @description 感谢页可编辑内容，存储在 site_settings.thanks_json。 */
         SiteThanksContent: {

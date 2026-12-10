@@ -27,7 +27,7 @@ func newSite(t *testing.T) (*site.Service, site.Repository, storage.Storage) {
 	store, err := storage.NewLocal(t.TempDir())
 	require.NoError(t, err)
 	repo := site.NewGormRepository(g)
-	return site.NewService(repo, store), repo, store
+	return site.NewService(repo, store, site.DefaultSiteVersion), repo, store
 }
 
 func pngBytes(t *testing.T) []byte {
@@ -234,7 +234,7 @@ func TestSiteCompanionFallsBackForEmptyJSON(t *testing.T) {
 	g := testutil.PG(t)
 	store, err := storage.NewLocal(t.TempDir())
 	require.NoError(t, err)
-	svc := site.NewService(site.NewGormRepository(g), store)
+	svc := site.NewService(site.NewGormRepository(g), store, site.DefaultSiteVersion)
 	ctx := context.Background()
 
 	require.NoError(t, g.Exec(`
@@ -337,26 +337,22 @@ func TestSiteRejectsNonImage(t *testing.T) {
 	assertCode(t, err, 40001)
 }
 
-func TestSiteVersionDefaultsAndNormalization(t *testing.T) {
-	svc, _, _ := newSite(t)
+func TestSiteVersionComesFromConfig(t *testing.T) {
+	g := testutil.PG(t)
+	store, err := storage.NewLocal(t.TempDir())
+	require.NoError(t, err)
+	svc := site.NewService(site.NewGormRepository(g), store, "V2.7")
 	ctx := context.Background()
 
 	public, err := svc.Public(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "V1.0", public.Version)
+	assert.Equal(t, "V2.7", public.Version)
 
-	view, err := svc.UpdateVersion(ctx, 1, site.VersionInput{Version: " v1.9 "})
+	// An empty configured version falls back to the historical default.
+	fallback := site.NewService(site.NewGormRepository(g), store, "")
+	public, err = fallback.Public(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "V1.9", view.Version)
-
-	view, err = svc.UpdateVersion(ctx, 1, site.VersionInput{Version: "V01.02"})
-	require.NoError(t, err)
-	assert.Equal(t, "V1.2", view.Version)
-
-	for _, bad := range []string{"", "1.0", "V1", "V1.0.0", "V1000.0", "V1.x"} {
-		_, err := svc.UpdateVersion(ctx, 1, site.VersionInput{Version: bad})
-		assertCode(t, err, 40001)
-	}
+	assert.Equal(t, site.DefaultSiteVersion, public.Version)
 }
 
 func TestSiteThanksDefaultsAndValidation(t *testing.T) {
