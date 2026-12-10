@@ -204,7 +204,7 @@ func New(d Deps) *gin.Engine {
 		}
 	}
 	if d.Learning != nil {
-		learningapi.RegisterRoutes(api, d.Learning, learningapi.Options{RBAC: d.RBAC})
+		learningapi.RegisterRoutes(public, api, uploads, d.Learning, learningapi.Options{RBAC: d.RBAC})
 	}
 	if d.Certificate != nil {
 		certificateapi.RegisterRoutes(public, api, uploads, d.Certificate, certificateapi.Options{RBAC: d.RBAC})

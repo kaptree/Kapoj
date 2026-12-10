@@ -167,7 +167,7 @@ func run() error {
 		JudgeGrace:   cfg.RatingJudgeGrace,
 		ScanInterval: cfg.RatingScanInterval,
 	})
-	learningSvc := learning.NewService(learning.NewRepository(g))
+	learningSvc := learning.NewService(learning.NewRepository(g), learning.WithStorage(store))
 	rbacSvc := rbac.NewService(g)
 	backupSvc, err := backup.NewService(g, cfg.DatabaseURL, backup.Options{
 		Files:                files,

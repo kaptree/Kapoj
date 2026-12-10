@@ -3,6 +3,7 @@ package learning
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // pathItemColumns selects path metadata plus author, node count and the
 // viewer's stored completed-node count. The first argument is the viewer ID.
 const pathItemColumns = `p.id, p.title, p.description_md, p.cover_url,
+	p.cover_key, p.cover_content_type,
 	p.is_official, p.is_public, p.is_active, p.sort_order,
 	p.price_coins, p.participant_count, p.recommend_count,
 	p.created_at, p.updated_at,
@@ -54,6 +56,8 @@ type pathRow struct {
 	Title            string
 	DescriptionMD    string
 	CoverURL         string
+	CoverKey         string
+	CoverContentType string
 	IsOfficial       bool
 	IsPublic         bool
 	IsActive         bool
@@ -74,11 +78,19 @@ type pathRow struct {
 }
 
 func (r pathRow) item() PathItem {
+	coverImageURL := r.CoverURL
+	coverUploaded := r.CoverKey != ""
+	if coverUploaded {
+		coverImageURL = "/api/learning-paths/" + strconv.FormatInt(r.ID, 10) +
+			"/cover?v=" + strconv.FormatInt(r.UpdatedAt.UnixNano(), 10)
+	}
 	return PathItem{
 		ID:            r.ID,
 		Title:         r.Title,
 		DescriptionMD: r.DescriptionMD,
 		CoverURL:      r.CoverURL,
+		CoverImageURL: coverImageURL,
+		CoverUploaded: coverUploaded,
 		IsOfficial:    r.IsOfficial,
 		IsPublic:      r.IsPublic,
 		IsActive:      r.IsActive,
@@ -114,8 +126,8 @@ func (r *Repository) FindByID(ctx context.Context, id int64) (*LearningPath, err
 }
 
 var pathUpdateColumns = []string{
-	"title", "description_md", "cover_url", "is_official", "is_public",
-	"is_active", "sort_order", "price_coins", "updated_at",
+	"title", "description_md", "cover_url", "cover_key", "cover_content_type",
+	"is_official", "is_public", "is_active", "sort_order", "price_coins", "updated_at",
 }
 
 func (r *Repository) Update(ctx context.Context, p *LearningPath) error {

@@ -14,6 +14,7 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/httpx"
 	"github.com/kaptree/kapoj/apps/server/internal/learning"
 	"github.com/kaptree/kapoj/apps/server/internal/problem"
+	"github.com/kaptree/kapoj/apps/server/internal/storage"
 	"github.com/kaptree/kapoj/apps/server/internal/testutil"
 	"github.com/kaptree/kapoj/apps/server/internal/user"
 )
@@ -21,6 +22,7 @@ import (
 type pathEnv struct {
 	db     *gorm.DB
 	svc    *learning.Service
+	store  storage.Storage
 	admin  *user.User
 	author *user.User
 	other  *user.User
@@ -40,9 +42,12 @@ func newPathEnv(t *testing.T) *pathEnv {
 		require.NoError(t, g.Create(u).Error)
 		return u
 	}
+	store, err := storage.NewLocal(t.TempDir())
+	require.NoError(t, err)
 	return &pathEnv{
 		db:     g,
-		svc:    learning.NewService(learning.NewRepository(g)),
+		svc:    learning.NewService(learning.NewRepository(g), learning.WithStorage(store)),
+		store:  store,
 		admin:  createUser("path-admin", user.RoleProblemAdmin),
 		author: createUser("path-author", user.RoleUser),
 		other:  createUser("path-other", user.RoleUser),

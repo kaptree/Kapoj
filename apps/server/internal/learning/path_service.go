@@ -5,14 +5,29 @@ import (
 	"errors"
 
 	"github.com/kaptree/kapoj/apps/server/internal/httpx"
+	"github.com/kaptree/kapoj/apps/server/internal/storage"
 )
 
 // Service 实现学习路线的权限、软删除与恢复校验。
 type Service struct {
-	repo *Repository
+	repo  *Repository
+	store storage.Storage
 }
 
-func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+type Option func(*Service)
+
+// WithStorage enables learning path cover uploads.
+func WithStorage(store storage.Storage) Option {
+	return func(s *Service) { s.store = store }
+}
+
+func NewService(repo *Repository, opts ...Option) *Service {
+	s := &Service{repo: repo}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
 
 // IsProblemInActivePath reports whether the problem is referenced by any node
 // of an active learning path. Used by the problem service's LearningGuard.

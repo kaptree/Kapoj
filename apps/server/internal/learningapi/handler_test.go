@@ -52,7 +52,7 @@ func newFx(t *testing.T) *fx {
 	require.NoError(t, err)
 	h := router.New(router.Deps{
 		DB: g, Redis: rdb, Storage: store, Enqueuer: noopQueue{},
-		Learning: learning.NewService(learning.NewRepository(g)),
+		Learning: learning.NewService(learning.NewRepository(g), learning.WithStorage(store)),
 		RBAC:     rbacSvc,
 		Config: &config.Config{
 			JWTSecret: testJWTSecret, AccessTokenTTL: 15 * time.Minute,

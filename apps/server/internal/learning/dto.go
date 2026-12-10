@@ -32,6 +32,8 @@ type PathItem struct {
 	Title            string      `json:"title"`
 	DescriptionMD    string      `json:"descriptionMd"`
 	CoverURL         string      `json:"coverUrl"`
+	CoverImageURL    string      `json:"coverImageUrl"`
+	CoverUploaded    bool        `json:"coverUploaded"`
 	IsOfficial       bool        `json:"isOfficial"`
 	IsPublic         bool        `json:"isPublic"`
 	IsActive         bool        `json:"isActive"`

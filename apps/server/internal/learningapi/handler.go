@@ -2,6 +2,9 @@
 package learningapi
 
 import (
+	"errors"
+	"mime/multipart"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -25,7 +28,7 @@ const auditTargetLearningPath = "learning_path"
 // middleware.Authenticate so GET requests can treat guests as anonymous. 所有
 // 路由都挂 LoadAccess 以派生 viewer 能力；写路由不强制权限（普通作者可写自己
 // 的路线），但挂 AuditAdminAction 记录拥有 official.manage 权限者的管理审计。
-func RegisterRoutes(r gin.IRouter, s *learning.Service, opts ...Options) {
+func RegisterRoutes(public, api, uploads gin.IRouter, s *learning.Service, opts ...Options) {
 	var o Options
 	if len(opts) > 0 {
 		o = opts[0]
@@ -41,19 +44,22 @@ func RegisterRoutes(r gin.IRouter, s *learning.Service, opts ...Options) {
 	load := middleware.LoadAccess(resolver)
 	audit := middleware.AuditAdminAction(h.rbac, string(rbac.PermLearningPathOfficialManage), auditTargetLearningPath)
 
-	r.GET("/learning-paths", load, h.list)
-	r.GET("/learning-paths/:id", load, h.find)
-	r.GET("/learning-paths/:id/tree", load, h.tree)
-	r.POST("/learning-paths/:id/purchase", middleware.RequireAuth(), load, h.purchase)
-	r.POST("/learning-paths/:id/recommend", middleware.RequireAuth(), load, h.recommend)
-	r.DELETE("/learning-paths/:id/recommend", middleware.RequireAuth(), load, h.unrecommend)
-	r.POST("/learning-paths", middleware.RequireAuth(), load, audit, h.create)
-	r.PUT("/learning-paths/:id", middleware.RequireAuth(), load, audit, h.update)
-	r.DELETE("/learning-paths/:id", middleware.RequireAuth(), load, audit, h.delete)
-	r.POST("/learning-paths/:id/nodes", middleware.RequireAuth(), load, audit, h.createNode)
-	r.PUT("/learning-paths/:id/nodes/:nodeId", middleware.RequireAuth(), load, audit, h.updateNode)
-	r.DELETE("/learning-paths/:id/nodes/:nodeId", middleware.RequireAuth(), load, audit, h.deleteNode)
-	r.POST("/learning-paths/:id/hide-problems", middleware.RequireAuth(), load, audit, h.hideProblems)
+	api.GET("/learning-paths", load, h.list)
+	api.GET("/learning-paths/:id", load, h.find)
+	api.GET("/learning-paths/:id/tree", load, h.tree)
+	api.POST("/learning-paths/:id/purchase", middleware.RequireAuth(), load, h.purchase)
+	api.POST("/learning-paths/:id/recommend", middleware.RequireAuth(), load, h.recommend)
+	api.DELETE("/learning-paths/:id/recommend", middleware.RequireAuth(), load, h.unrecommend)
+	api.POST("/learning-paths", middleware.RequireAuth(), load, audit, h.create)
+	api.PUT("/learning-paths/:id", middleware.RequireAuth(), load, audit, h.update)
+	api.DELETE("/learning-paths/:id", middleware.RequireAuth(), load, audit, h.delete)
+	api.POST("/learning-paths/:id/nodes", middleware.RequireAuth(), load, audit, h.createNode)
+	api.PUT("/learning-paths/:id/nodes/:nodeId", middleware.RequireAuth(), load, audit, h.updateNode)
+	api.DELETE("/learning-paths/:id/nodes/:nodeId", middleware.RequireAuth(), load, audit, h.deleteNode)
+	api.POST("/learning-paths/:id/hide-problems", middleware.RequireAuth(), load, audit, h.hideProblems)
+	public.GET("/learning-paths/:id/cover", h.cover)
+	uploads.POST("/learning-paths/:id/cover", middleware.RequireAuth(), load, audit, h.uploadCover)
+	uploads.DELETE("/learning-paths/:id/cover", middleware.RequireAuth(), load, audit, h.deleteCover)
 }
 
 type handler struct {
@@ -288,6 +294,61 @@ func (h *handler) updateNode(c *gin.Context) {
 	httpx.OK(c, item)
 }
 
+func (h *handler) uploadCover(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		httpx.Fail(c, uploadFormError(err))
+		return
+	}
+	file, err := fileHeader.Open()
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	defer func() { _ = file.Close() }()
+	item, err := h.svc.UploadCover(c.Request.Context(), viewer(c), id, file)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, item)
+}
+
+func (h *handler) deleteCover(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	item, err := h.svc.DeleteCover(c.Request.Context(), viewer(c), id)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, item)
+}
+
+func (h *handler) cover(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	image, err := h.svc.Cover(c.Request.Context(), id)
+	if errors.Is(err, learning.ErrCoverNotFound) {
+		httpx.Fail(c, httpx.ErrNotFound)
+		return
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	c.Data(http.StatusOK, image.ContentType, image.Data)
+}
+
 func (h *handler) hideProblems(c *gin.Context) {
 	id, ok := pathID(c)
 	if !ok {
@@ -315,4 +376,18 @@ func (h *handler) deleteNode(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, gin.H{"deleted": true})
+}
+
+func uploadFormError(err error) *httpx.AppError {
+	var maxBytesErr *http.MaxBytesError
+	switch {
+	case errors.As(err, &maxBytesErr), errors.Is(err, multipart.ErrMessageTooLarge):
+		return httpx.ErrValidation("上传文件过大")
+	case errors.Is(err, http.ErrMissingBoundary):
+		return httpx.ErrValidation("上传格式错误")
+	case errors.Is(err, http.ErrMissingFile):
+		return httpx.ErrValidation("缺少文件字段 file")
+	default:
+		return httpx.ErrValidation("上传格式错误")
+	}
 }
