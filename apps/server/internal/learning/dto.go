@@ -82,6 +82,8 @@ type ProblemSummary struct {
 	Slug       string `json:"slug"`
 	Difficulty int    `json:"difficulty"`
 	Solved     bool   `json:"solved"`
+	CreatedBy  int64  `json:"createdBy"`
+	IsPublic   bool   `json:"isPublic"`
 }
 
 // NodeItem 是学习路线树中的一个节点。Problems 只包含公开题目的摘要；

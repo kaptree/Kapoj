@@ -32,7 +32,7 @@ func (s *Service) CreateNode(ctx context.Context, v Viewer, pathID int64, in Nod
 	if err := validateNodeHierarchy(nodes, 0, in.ParentID); err != nil {
 		return nil, err
 	}
-	if err := s.validateNodeProblems(ctx, path.PriceCoins > 0, in.ProblemIDs); err != nil {
+	if err := s.validateNodeProblems(ctx, v, in.ProblemIDs); err != nil {
 		return nil, err
 	}
 	required, err := nodeRequiredCount(in)
@@ -76,7 +76,7 @@ func (s *Service) UpdateNode(ctx context.Context, v Viewer, pathID, nodeID int64
 	if err := validateNodeHierarchy(nodes, n.ID, in.ParentID); err != nil {
 		return nil, err
 	}
-	if err := s.validateNodeProblems(ctx, path.PriceCoins > 0, in.ProblemIDs); err != nil {
+	if err := s.validateNodeProblems(ctx, v, in.ProblemIDs); err != nil {
 		return nil, err
 	}
 	required, err := nodeRequiredCount(in)
@@ -145,10 +145,10 @@ func (s *Service) Tree(ctx context.Context, v Viewer, pathID int64) (*Tree, erro
 		return nil, err
 	}
 	ids := uniqueProblemIDs(nodes)
-	// A paid path exposes its private problems to viewers who passed the access
-	// check above (author, administrator or purchaser). Free paths keep the
-	// existing public-only behavior.
-	summaries, err := s.repo.ProblemSummaries(ctx, ids, rawPath.PriceCoins > 0)
+	// Anyone who passed the access check may see every problem referenced by the
+	// path, including hidden ones. Hidden only removes a problem from the public
+	// problem library; the path keeps showing it to its audience.
+	summaries, err := s.repo.ProblemSummaries(ctx, ids, true)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func nodeRequiredCount(in NodeInput) (int, error) {
 	return *in.RequiredCount, nil
 }
 
-func (s *Service) validateNodeProblems(ctx context.Context, paid bool, ids []int64) error {
+func (s *Service) validateNodeProblems(ctx context.Context, v Viewer, ids []int64) error {
 	states, err := s.repo.ProblemStates(ctx, ids)
 	if err != nil {
 		return err
@@ -246,19 +246,15 @@ func (s *Service) validateNodeProblems(ctx context.Context, paid bool, ids []int
 	if len(states) != len(ids) {
 		return invalid("题目不存在")
 	}
-	var public []string
 	for _, id := range ids {
 		state := states[id]
-		if paid {
-			if state.IsPublic {
-				public = append(public, state.Title)
-			}
-		} else if !state.IsPublic {
-			return invalid("题目不存在或未公开")
+		if state.IsPublic {
+			continue
 		}
-	}
-	if len(public) > 0 {
-		return invalid("付费路线只能引用未公开题目：%s", strings.Join(public, "、"))
+		if state.CreatedBy == v.UserID || v.CanManageOfficial {
+			continue
+		}
+		return invalid("题目不存在或不可用")
 	}
 	return nil
 }
@@ -418,16 +414,19 @@ func newNodeItem(n *LearningPathNode, summaries map[int64]ProblemSummary, fullPr
 	}
 	for _, id := range n.ProblemIDs {
 		summary, ok := summaries[id]
-		if !ok && !fullProblemIDs {
+		if !ok {
+			// Missing problems are only visible to editors so they can repair
+			// the node; viewers never see dangling IDs.
+			if fullProblemIDs {
+				item.ProblemIDs = append(item.ProblemIDs, id)
+			}
 			continue
 		}
 		item.ProblemIDs = append(item.ProblemIDs, id)
-		if ok {
-			if _, solved := accepted[id]; solved {
-				summary.Solved = true
-			}
-			item.Problems = append(item.Problems, summary)
+		if _, solved := accepted[id]; solved {
+			summary.Solved = true
 		}
+		item.Problems = append(item.Problems, summary)
 	}
 	return item
 }

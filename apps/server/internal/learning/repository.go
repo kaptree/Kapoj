@@ -227,9 +227,9 @@ func (r *Repository) IsProblemInActivePath(ctx context.Context, problemID int64)
 	return exists, err
 }
 
-// CountUnavailableNodeProblems counts distinct problems referenced by the
-// path's nodes that no longer exist or are not public.
-func (r *Repository) CountUnavailableNodeProblems(ctx context.Context, pathID int64) (int64, error) {
+// CountMissingNodeProblems counts distinct problems referenced by the path's
+// nodes that no longer exist. Hidden problems remain valid path content.
+func (r *Repository) CountMissingNodeProblems(ctx context.Context, pathID int64) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT COUNT(*)
@@ -240,7 +240,7 @@ func (r *Repository) CountUnavailableNodeProblems(ctx context.Context, pathID in
 			WHERE path_id = ?
 		) AS refs
 		LEFT JOIN problems AS p ON p.id = refs.problem_id
-		WHERE p.id IS NULL OR p.is_public = false`, pathID).Scan(&count).Error
+		WHERE p.id IS NULL`, pathID).Scan(&count).Error
 	return count, err
 }
 
@@ -321,7 +321,7 @@ func (r *Repository) ProblemSummaries(ctx context.Context, ids []int64, includeP
 	}
 	var rows []ProblemSummary
 	q := r.db.WithContext(ctx).Table("problems").
-		Select("id AS problem_id, title, slug, difficulty")
+		Select("id AS problem_id, title, slug, difficulty, created_by, is_public")
 	if !includePrivate {
 		q = q.Where("is_public = ?", true)
 	}
@@ -337,9 +337,10 @@ func (r *Repository) ProblemSummaries(ctx context.Context, ids []int64, includeP
 
 // ProblemState is the internal visibility state used while validating nodes.
 type ProblemState struct {
-	ID       int64  `gorm:"column:id"`
-	Title    string `gorm:"column:title"`
-	IsPublic bool   `gorm:"column:is_public"`
+	ID        int64  `gorm:"column:id"`
+	Title     string `gorm:"column:title"`
+	IsPublic  bool   `gorm:"column:is_public"`
+	CreatedBy int64  `gorm:"column:created_by"`
 }
 
 // ProblemStates returns existence and visibility for the given problem IDs.
@@ -350,7 +351,7 @@ func (r *Repository) ProblemStates(ctx context.Context, ids []int64) (map[int64]
 	}
 	var rows []ProblemState
 	if err := r.db.WithContext(ctx).Table("problems").
-		Select("id, title, is_public").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+		Select("id, title, is_public, created_by").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range rows {

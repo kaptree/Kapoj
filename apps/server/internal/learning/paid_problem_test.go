@@ -2,7 +2,6 @@ package learning_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -55,7 +54,7 @@ func TestPaidPathTreeIsLockedUntilPurchased(t *testing.T) {
 	assert.Equal(t, "题目-tree-paid-private", unlocked.Nodes[0].Problems[0].Title)
 }
 
-func TestPaidPathNodesRejectPublicProblems(t *testing.T) {
+func TestPaidPathNodesAllowPublicProblems(t *testing.T) {
 	e := newPathEnv(t)
 	ctx := context.Background()
 	authorView := viewerFor(e.author)
@@ -66,9 +65,9 @@ func TestPaidPathNodesRejectPublicProblems(t *testing.T) {
 	private := e.addProblem(t, "node-paid-private", false)
 
 	_, err := e.svc.CreateNode(ctx, authorView, path.ID, learning.NodeInput{
-		Title: "公开冲突", ProblemIDs: []int64{pub.ID},
+		Title: "公开题节点", ProblemIDs: []int64{pub.ID},
 	})
-	requireAppError(t, err, 400, 40001)
+	require.NoError(t, err, "付费路线允许公开题")
 
 	_, err = e.svc.CreateNode(ctx, authorView, path.ID, learning.NodeInput{
 		Title: "私有节点", ProblemIDs: []int64{private.ID},
@@ -76,32 +75,22 @@ func TestPaidPathNodesRejectPublicProblems(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestProblemPublishAndReadUsePaidPathGuard(t *testing.T) {
+func TestPaidPathPurchaserCanReadPrivateProblem(t *testing.T) {
 	e := newPathEnv(t)
 	ctx := context.Background()
-	e.addProblem(t, "guard-seed", false)
 	paidProblem := &problem.Problem{
 		Title: "付费守卫题", Slug: "paid-guard-problem",
 		StatementMD: "题干", Type: problem.TypeObjective,
 		Answers: dbtypes.List[string]{"A"}, Difficulty: 1,
-		TimeLimitMS: 1000, MemoryLimitMB: 256, IsPublic: false,
+		TimeLimitMS: 1000, MemoryLimitMB: 256, IsPublic: false, CreatedBy: e.author.ID,
 	}
 	require.NoError(t, e.db.Create(paidProblem).Error)
 	path := e.createPaidPath(t, []int64{paidProblem.ID})
 
 	problemSvc := problem.NewService(problem.NewGormRepository(e.db), nil,
 		problem.WithLearningGuard(e.svc))
-	in := problem.Input{
-		Title: "付费守卫题", Slug: "paid-guard-problem", StatementMD: "题干",
-		Type: problem.TypeObjective, Answers: []string{"A"}, Difficulty: 1,
-		TimeLimitMS: 1000, MemoryLimitMB: 256, IsPublic: true,
-	}
-	_, err := problemSvc.Update(ctx, paidProblem.ID, in)
-	requireAppError(t, err, 400, 40001)
-
-	// A purchaser may read the private problem through the paid path.
 	e.setCoins(t, e.other.ID, 100)
-	_, err = e.svc.Purchase(ctx, viewerFor(e.other), path.ID)
+	_, err := e.svc.Purchase(ctx, viewerFor(e.other), path.ID)
 	require.NoError(t, err)
 	got, err := problemSvc.Get(ctx, problem.Viewer{UserID: e.other.ID}, paidProblem.ID)
 	require.NoError(t, err)
@@ -109,9 +98,4 @@ func TestProblemPublishAndReadUsePaidPathGuard(t *testing.T) {
 
 	_, err = problemSvc.Get(ctx, problem.Viewer{UserID: e.admin.ID, CanViewHidden: true}, paidProblem.ID)
 	require.NoError(t, err, "administrators may read hidden problems")
-
-	// Removing the paid reference allows publishing again.
-	require.NoError(t, e.db.Exec(fmt.Sprintf(`UPDATE learning_path_nodes SET problem_ids_json = '[]' WHERE path_id = %d`, path.ID)).Error)
-	_, err = problemSvc.Update(ctx, paidProblem.ID, in)
-	require.NoError(t, err)
 }

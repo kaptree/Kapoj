@@ -33,7 +33,7 @@ func TestNodeValidation(t *testing.T) {
 	otherPath := e.createPath(t, authorView, learning.PathInput{Title: "另一路线"})
 	pubA := e.addProblem(t, "node-pub-a", true)
 	pubB := e.addProblem(t, "node-pub-b", true)
-	private := e.addProblem(t, "node-private", false)
+	privateOther := e.addProblemFor(t, "node-private-other", false, e.other.ID)
 	otherParent := e.createNode(t, authorView, otherPath.ID, learning.NodeInput{
 		Title: "他路父节点", ProblemIDs: []int64{pubA.ID},
 	})
@@ -56,7 +56,7 @@ func TestNodeValidation(t *testing.T) {
 		{"题目过多", learning.NodeInput{Title: "节点", ProblemIDs: manyIDs}},
 		{"题目重复", learning.NodeInput{Title: "节点", ProblemIDs: []int64{pubA.ID, pubA.ID}}},
 		{"题目不存在", learning.NodeInput{Title: "节点", ProblemIDs: []int64{999999}}},
-		{"题目未公开", learning.NodeInput{Title: "节点", ProblemIDs: []int64{private.ID}}},
+		{"他人隐藏题", learning.NodeInput{Title: "节点", ProblemIDs: []int64{privateOther.ID}}},
 		{"必做数过小", learning.NodeInput{
 			Title: "节点", ProblemIDs: []int64{pubA.ID}, RequiredCount: intPtr(0),
 		}},
@@ -91,8 +91,17 @@ func TestNodeValidation(t *testing.T) {
 	require.Len(t, root.Problems, 2)
 	assert.Equal(t, learning.ProblemSummary{
 		ProblemID: pubA.ID, Title: "题目-node-pub-a", Slug: "node-pub-a", Difficulty: 1, Solved: false,
+		CreatedBy: e.author.ID, IsPublic: true,
 	}, root.Problems[0])
 	assert.Empty(t, root.Children)
+
+	ownHidden := e.addProblemFor(t, "node-own-hidden", false, e.author.ID)
+	hiddenNode := e.createNode(t, authorView, path.ID, learning.NodeInput{
+		Title: "自有隐藏题节点", ProblemIDs: []int64{ownHidden.ID},
+	})
+	require.Len(t, hiddenNode.Problems, 1)
+	assert.False(t, hiddenNode.Problems[0].IsPublic)
+	assert.Equal(t, e.author.ID, hiddenNode.Problems[0].CreatedBy)
 
 	child := e.createNode(t, authorView, path.ID, learning.NodeInput{
 		Title: "子节点", ParentID: &root.ID, ProblemIDs: []int64{pubA.ID, pubB.ID},

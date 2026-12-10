@@ -88,13 +88,4 @@ func TestBulkActionsReportGuardFailuresPerProblem(t *testing.T) {
 	_, err = e.repo.FindByID(ctx, p.ID)
 	require.NoError(t, err)
 
-	paid := problem.NewService(e.repo, e.store, problem.WithLearningGuard(&fakeGuard{paidBlocked: true}))
-	results, err = paid.BulkAction(ctx, problem.BulkActionPublish, []int64{p.ID})
-	require.NoError(t, err)
-	require.Len(t, results, 1)
-	assert.Equal(t, "failed", results[0].Status)
-	assert.Contains(t, results[0].Error, "付费学习路线")
-	published, err := e.repo.FindByID(ctx, p.ID)
-	require.NoError(t, err)
-	assert.False(t, published.IsPublic)
 }
