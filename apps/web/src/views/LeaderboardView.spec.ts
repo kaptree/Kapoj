@@ -178,27 +178,40 @@ describe('LeaderboardView', () => {
     expect(wrapper.find('[data-board="wealth"]').text()).toContain('23,000')
   })
 
-  it('collapses the full rankings by default and expands on demand', async () => {
+  it('opens a zoom overlay on card click and closes it with the close button', async () => {
     const wrapper = await mountPage()
 
-    const body = wrapper.find('.full-rankings__body')
-    expect(body.exists()).toBe(true)
-    expect(body.isVisible()).toBe(false)
+    expect(wrapper.find('[data-test="board-overlay"]').exists()).toBe(false)
 
-    const toggle = wrapper.find('[data-test="toggle-full-rankings"]')
-    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await wrapper.find('[data-board="wealth"]').trigger('click')
+    await flushPromises()
 
-    await toggle.trigger('click')
-    expect(wrapper.find('[data-test="toggle-full-rankings"]').attributes('aria-expanded')).toBe(
-      'true',
-    )
-    expect(wrapper.find('.full-rankings__body').isVisible()).toBe(true)
+    const overlay = wrapper.find('[data-test="board-overlay"]')
+    expect(overlay.exists()).toBe(true)
+    const panel = overlay.find('.board-overlay__panel')
+    expect(panel.attributes('role')).toBe('dialog')
+    expect(panel.attributes('aria-modal')).toBe('true')
+    expect(overlay.text()).toContain('富豪榜')
 
-    await toggle.trigger('click')
-    expect(wrapper.find('.full-rankings__body').isVisible()).toBe(false)
+    await wrapper.find('[data-test="board-overlay-close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="board-overlay"]').exists()).toBe(false)
   })
 
-  it('switches to a board full table and scrolls when its card is clicked', async () => {
+  it('closes the overlay on Escape and renders no bottom full-rankings section', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="full-rankings"]').exists()).toBe(false)
+
+    await wrapper.find('[data-board="rating"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="board-overlay"]').exists()).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[data-test="board-overlay"]').exists()).toBe(false)
+  })
+
+  it('opens the clicked board inside the overlay instead of scrolling the page', async () => {
     vi.mocked(listWealthLeaderboard).mockImplementation(async ({ pageSize }) =>
       pageSize === 10 ? { total: 1, items: [wealthRow] } : { total: 21, items: [wealthFullRow] },
     )
@@ -214,19 +227,21 @@ describe('LeaderboardView', () => {
       .find((tab) => tab.attributes('aria-selected') === 'true')
     expect(activeTab?.text()).toContain('富豪榜')
 
-    const full = wrapper.find('[data-test="full-rankings"]')
-    expect(full.exists()).toBe(true)
-    expect(full.text()).toContain('富豪完整榜用户')
-    expect(scrollIntoView).toHaveBeenCalled()
+    const overlay = wrapper.find('[data-test="board-overlay"]')
+    expect(overlay.text()).toContain('富豪完整榜用户')
+    expect(overlay.find('.board-overlay__title').text()).toContain('富豪榜')
+    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
   it('does not refetch an already loaded table', async () => {
     const wrapper = await mountPage()
-    const card = wrapper.find('[data-board="contribution"]')
+    const card = () => wrapper.find('[data-board="contribution"]')
 
-    await card.trigger('click')
+    await card().trigger('click')
     await flushPromises()
-    await card.trigger('click')
+    await wrapper.find('[data-test="board-overlay-close"]').trigger('click')
+    await flushPromises()
+    await card().trigger('click')
     await flushPromises()
 
     const pageSizes = vi.mocked(listSharingLeaderboard).mock.calls.map(([query]) => query.pageSize)
@@ -263,6 +278,9 @@ describe('LeaderboardView', () => {
       pageSize === 10 ? { total: 1, items: [ratingRow] } : { total: 45, items: [ratingRow] },
     )
     const wrapper = await mountPage()
+
+    await wrapper.find('[data-board="rating"]').trigger('click')
+    await flushPromises()
 
     wrapper.findComponent(Paginator).vm.$emit('page', { page: 1 })
     await flushPromises()
@@ -332,12 +350,12 @@ describe('LeaderboardView', () => {
     expect(gutter.attributes('aria-hidden')).toBeUndefined()
   })
 
-  it('keeps the page structure with boards and full rankings inside the page container', async () => {
+  it('keeps the page structure with boards inside the page container', async () => {
     const wrapper = await mountPage()
 
     expect(wrapper.find('.leaderboard-page').exists()).toBe(true)
     expect(wrapper.find('.leaderboard-page .boards-grid').exists()).toBe(true)
-    expect(wrapper.find('.leaderboard-page [data-test="full-rankings"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="full-rankings"]').exists()).toBe(false)
   })
 
   it('opens the four-board scoring rules dialog', async () => {
