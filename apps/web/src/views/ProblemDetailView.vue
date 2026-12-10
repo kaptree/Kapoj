@@ -389,11 +389,12 @@ async function downloadPackage() {
                       size="small"
                       icon="pi pi-copy"
                       label="复制"
+                      class="sample-copy"
                       :aria-label="`复制输入 ${i + 1}`"
                       @click="copy(s.input)"
                     />
                   </div>
-                  <pre tabindex="0">{{ s.input }}</pre>
+                  <pre tabindex="0" class="sample-block">{{ s.input }}</pre>
                 </div>
                 <div class="sample-panel">
                   <div class="sample-head">
@@ -404,11 +405,12 @@ async function downloadPackage() {
                       size="small"
                       icon="pi pi-copy"
                       label="复制"
+                      class="sample-copy"
                       :aria-label="`复制输出 ${i + 1}`"
                       @click="copy(s.output)"
                     />
                   </div>
-                  <pre tabindex="0">{{ s.output }}</pre>
+                  <pre tabindex="0" class="sample-block">{{ s.output }}</pre>
                 </div>
               </div>
             </section>
@@ -617,6 +619,15 @@ async function downloadPackage() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 10px;
+  background: var(--kapoj-surface-raised);
+  border: 1px solid var(--kapoj-border);
+  border-radius: 999px;
+}
+
+.meta-item .num,
+.meta-item .author-link {
+  font-family: var(--kapoj-font-mono);
 }
 
 .meta-item i {
@@ -782,7 +793,8 @@ async function downloadPackage() {
   border-bottom: 1px solid var(--kapoj-border);
 }
 
-.sample-panel pre {
+.sample-panel pre,
+.sample-panel .sample-block {
   padding: var(--kapoj-space-3);
   margin: 0;
   overflow: auto;

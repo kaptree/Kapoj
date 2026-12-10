@@ -555,3 +555,40 @@ M4-C 排行榜、签到与 Rating 历史（UI-30）、M4-7 学习路线（UI-31�
 ## 下一个建议任务
 
 **全部现有页面迁移已完成**（UI-00～UI-20 与 UI-30～UI-39），旧 UI 组件库依赖与过渡样式已彻底移除；`UI-33` 证书认证也已用 PrimeVue 4 完成。
+
+## 视觉优化阶段（2026-12，第一阶段）
+
+> 本节为迁移完成后的独立视觉升级记录；以上迁移记录保持原样。设计文档
+> `docs/superpowers/specs/2026-12-09-visual-upgrade-design.md`，实施计划
+> `docs/superpowers/plans/2026-12-10-visual-upgrade.md`（分支 `feat/visual-upgrade`）。
+
+本阶段目标：在 PrimeVue 迁移成果之上建立「品牌层」并为五个代表页面赋予视觉签名，不改动任何业务逻辑、API 与权限。
+
+### 品牌层（全局）
+
+- `styles/tokens.css`：新增 `--kapoj-radius-xl`（16px）、`--kapoj-shadow-xs/--kapoj-shadow-lg`（elevation 补全）、背景装饰 token `--kapoj-aura-primary` / `--kapoj-aura-kapo` / `--kapoj-grid-dot`（暗/亮两套，亮色更弱）。
+- `theme/preset.ts`：`components` 从 button/card 扩展到 datatable、dialog、inputtext、select、textarea、tag、tabs、paginator、drawer、tooltip、message、toast、menu、avatar（统一 8–16px 圆角、180ms 过渡；颜色全部走 `{primary.*}`/`{surface.*}`/`{content.*}` 语义引用）。`dialog.root.borderRadius=14px`，表单控件 8px，tag 6px。
+- `components/layout/AppShell.vue`：`.app-shell::after` 品牌光晕层（品牌青右上 + kAPO 红左下），与既有网格 `::before` 叠放，`z-index:-1`、不遮挡内容。
+- 新增 `theme/preset.spec.ts`、`components/layout/AppShell.spec.ts` 扩展（原文件保留，仅追加 aura 断言）。
+
+### 五个代表页面
+
+| 页面 | 签名 | 主要变化 |
+| --- | --- | --- |
+| 首页 `/` | 个人竞技控制台 | Hero 新增 `data-test="hero-code-art"` 抽象代码行装饰层（token 配色、≤980px 隐藏）；Rating 趋势 SVG 折线下新增面积填充（独立 `ratingAreaPath` computed，不改 `ratingChart`） |
+| 题库 `/problems` | 算法竞技场 | 5 档难度快捷筛选芯片（`DIFFICULTY_BANDS`，命中高亮、再点清除、写回 URL query）；通过/提交列新增 `.accept-progress` 细进度条（桌面表格 + 移动卡片）；编号列按难度档着色左缘 |
+| 题目详情 `/problems/:id` | 双栏工作台 | 样例输入/输出 `<pre>` 增加 `.sample-block`，复制按钮增加 `.sample-copy`；`.meta-item` 升级为 chip（surface-raised 底 + 999px 圆角） |
+| 比赛 `/contests` | 赛事竞技场 | 表格上方新增 `data-test="contest-spotlight"` 赛事速览区：进行中（live 脉冲）/ 即将开始（真实开始时间倒计时，1s ticker）/ 最近结束 三组，各取 3 条真实数据，读取失败整组隐藏；完整列表与筛选保留 |
+| 排行榜 `/leaderboard` | 码榜（Code Board） | 四榜卡片改为终端窗格语言（`board-card--terminal`、等宽头部）；排名行改为行号 gutter（01…）+ 前三名 `#N` 冠军块（金/银/铜保留，附 ▌ 光标闪烁）；Rating 卡静态扫描线纹理；点击卡片后以 FLIP 放大动画展开为占满右侧的浮层面板（`board-overlay`，四榜 Tab + 分页 + Esc/关闭按钮/点击遮罩关闭、锁定页面滚动），不再使用底部「完整排名」板块 |
+
+### 约束遵守
+
+- 未引入任何新依赖；未改路由、store、API、权限、SSE、query 同步与草稿逻辑。
+- 题库「已通过勾选」**deferred**：`ProblemListItem` 无 solved 字段，按"不改后端"约束不做。
+- 新增动画（光标闪烁、live 脉冲、进度条过渡）均在 `prefers-reduced-motion: reduce` 下关闭。
+- 验证：`test` 175 文件 / 1448 用例全绿，`lint` 与 `build` 通过。
+
+### 已知风险 / 后续
+
+- 视觉效果（光晕强度、码榜终端感、spotlight 排版）待日/夜双主题人工走查确认。
+- 后续批次：提交页「在线 IDE」、学习路线、成就/任务、用户主页、测评记录、管理后台。

@@ -202,6 +202,18 @@ async function showSidebar() {
   mask-image: radial-gradient(ellipse at 68% 0%, black 0%, transparent 68%);
 }
 
+/* Brand aura sits behind the grid: brand cyan from the top-right, the kapo
+   red accent from the bottom-left. Strength lives in the tokens so both
+   themes stay legible. */
+.app-shell::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+  background: var(--kapoj-aura-primary), var(--kapoj-aura-kapo);
+}
+
 .app-sidebar {
   position: sticky;
   top: 0;

@@ -788,4 +788,23 @@ describe('ProblemDetailView', () => {
     expect(wrapper.find('.app-difficulty-tag').text()).toBe('62 · 省选')
     wrapper.unmount()
   })
+
+  it('renders sample blocks with a copy affordance', async () => {
+    vi.mocked(getProblem).mockResolvedValue(
+      detail(1, {
+        statementMd: 'statement text',
+        samples: [
+          { input: '1 2', output: '3' },
+          { input: '4 5', output: '9' },
+        ],
+      }),
+    )
+    vi.mocked(getStatistics).mockResolvedValue(stats(10, 5))
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.sample-block').exists()).toBe(true)
+    expect(wrapper.findAll('.sample-copy').length).toBeGreaterThanOrEqual(2)
+    wrapper.unmount()
+  })
 })

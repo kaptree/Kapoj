@@ -27,3 +27,19 @@ describe('companion tokens', () => {
     }
   })
 })
+
+describe('visual upgrade tokens', () => {
+  it('defines the visual-upgrade tokens in both themes', () => {
+    const upgradeRequired = [
+      '--kapoj-radius-xl:',
+      '--kapoj-shadow-xs:',
+      '--kapoj-shadow-lg:',
+      '--kapoj-aura-primary:',
+      '--kapoj-aura-kapo:',
+      '--kapoj-grid-dot:',
+    ]
+    for (const token of upgradeRequired) {
+      expect(tokens.split(token).length - 1).toBeGreaterThanOrEqual(2)
+    }
+  })
+})

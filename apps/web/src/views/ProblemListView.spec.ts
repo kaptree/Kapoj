@@ -90,6 +90,27 @@ function button(wrapper: ReturnType<typeof mount>, label: string) {
 }
 
 describe('ProblemListView', () => {
+  it('renders the difficulty quick filter and acceptance progress bar', async () => {
+    problemsApi.listProblems.mockResolvedValue({ total: 1, items: [problem()] })
+    const { wrapper } = await mountPage()
+
+    const quick = wrapper.find('[data-test="difficulty-quick"]')
+    expect(quick.exists()).toBe(true)
+    for (const label of ['入门', '普及', '提高', '省选', 'NOI']) {
+      expect(quick.text()).toContain(label)
+    }
+    expect(wrapper.find('.accept-progress').exists()).toBe(true)
+  })
+
+  it('keeps the page structure with the quick filter inside the page container', async () => {
+    problemsApi.listProblems.mockResolvedValue({ total: 1, items: [problem()] })
+    const { wrapper } = await mountPage()
+
+    expect(wrapper.find('.problem-page').exists()).toBe(true)
+    expect(wrapper.find('.problem-page [data-test="difficulty-quick"]').exists()).toBe(true)
+    expect(wrapper.find('.problem-page .problem-surface').exists()).toBe(true)
+  })
+
   it('loads from the route query and renders a problem row', async () => {
     problemsApi.listProblems.mockResolvedValue({ total: 1, items: [problem()] })
     const { wrapper } = await mountPage(

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
@@ -34,11 +34,69 @@ import {
 import { formatDateTime } from '@/utils/format'
 
 const PAGE_SIZE = 20
+const SPOTLIGHT_SIZE = 3
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
 const confirm = useConfirm()
+
+/** Spotlight band above the table: real reads only, hidden when they fail. */
+const spotlightRunning = ref<ContestListItem[]>([])
+const spotlightUpcoming = ref<ContestListItem[]>([])
+const spotlightEnded = ref<ContestListItem[]>([])
+const spotlightLoaded = ref(false)
+const now = ref(Date.now())
+let spotlightTimer: number | undefined
+
+const hasSpotlight = computed(
+  () =>
+    spotlightLoaded.value &&
+    (spotlightRunning.value.length > 0 ||
+      spotlightUpcoming.value.length > 0 ||
+      spotlightEnded.value.length > 0),
+)
+
+async function loadSpotlight() {
+  try {
+    const [running, upcoming, ended] = await Promise.all([
+      listContests({ status: 'running', pageSize: SPOTLIGHT_SIZE }),
+      listContests({ status: 'upcoming', pageSize: SPOTLIGHT_SIZE }),
+      listContests({ status: 'ended', pageSize: SPOTLIGHT_SIZE }),
+    ])
+    spotlightRunning.value = running.items
+    spotlightUpcoming.value = upcoming.items
+    spotlightEnded.value = ended.items
+  } catch {
+    // Decorative band: a failed read hides the whole section instead of
+    // interrupting the main table.
+    spotlightRunning.value = []
+    spotlightUpcoming.value = []
+    spotlightEnded.value = []
+  } finally {
+    spotlightLoaded.value = true
+  }
+}
+
+/** HH:MM:SS until the contest starts; stable for the 1s ticker. */
+function countdown(target: string): string {
+  const ms = new Date(target).getTime() - now.value
+  if (!Number.isFinite(ms) || ms <= 0) return '即将开始'
+  const total = Math.floor(ms / 1000)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
+}
+
+onMounted(() => {
+  void loadSpotlight()
+  spotlightTimer = window.setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (spotlightTimer !== undefined) window.clearInterval(spotlightTimer)
+})
 
 const canViewHidden = computed(() => auth.can(PERM.contest.viewHidden))
 const canCreate = computed(() => auth.can(PERM.contest.create))
@@ -282,6 +340,97 @@ watch(
       </template>
     </AppPageHeader>
 
+    <section
+      v-if="hasSpotlight"
+      class="spotlight"
+      data-test="contest-spotlight"
+      aria-label="赛事速览"
+    >
+      <article
+        v-for="item in spotlightRunning"
+        :key="`running-${item.id}`"
+        class="spotlight-card is-running"
+      >
+        <header class="spotlight-card__head">
+          <span class="spotlight-badge is-live">
+            <i aria-hidden="true" />
+            进行中
+          </span>
+          <span class="spotlight-mode">{{ contestModeLabel(item.mode) }}</span>
+        </header>
+        <RouterLink
+          class="spotlight-card__title"
+          :to="{ name: 'contest-detail', params: { id: item.id } }"
+        >
+          {{ item.title }}
+        </RouterLink>
+        <p class="spotlight-card__meta">
+          <span class="num">{{ formatDateTime(item.startTime) }}</span>
+          至
+          <span class="num">{{ formatDateTime(item.endTime) }}</span>
+        </p>
+        <p class="spotlight-card__meta num">
+          {{ item.problemCount }} 题 / {{ item.participantCount }} 人
+        </p>
+        <RouterLink
+          class="spotlight-card__link"
+          :to="{ name: 'contest-detail', params: { id: item.id } }"
+        >
+          进入比赛 →
+        </RouterLink>
+      </article>
+
+      <article
+        v-for="item in spotlightUpcoming"
+        :key="`upcoming-${item.id}`"
+        class="spotlight-card is-upcoming"
+      >
+        <header class="spotlight-card__head">
+          <span class="spotlight-badge is-waiting">
+            <i aria-hidden="true" />
+            未开始
+          </span>
+          <span class="spotlight-mode">{{ contestModeLabel(item.mode) }}</span>
+        </header>
+        <RouterLink
+          class="spotlight-card__title"
+          :to="{ name: 'contest-detail', params: { id: item.id } }"
+        >
+          {{ item.title }}
+        </RouterLink>
+        <p class="spotlight-card__meta">
+          <span class="num">{{ formatDateTime(item.startTime) }}</span>
+          开赛
+        </p>
+        <p class="spotlight-card__meta num">
+          {{ item.problemCount }} 题 / {{ item.participantCount }} 人
+        </p>
+        <p class="spotlight-card__countdown" :title="formatDateTime(item.startTime)">
+          倒计时 <span class="num">{{ countdown(item.startTime) }}</span>
+        </p>
+      </article>
+
+      <article
+        v-for="item in spotlightEnded"
+        :key="`ended-${item.id}`"
+        class="spotlight-card is-ended"
+      >
+        <header class="spotlight-card__head">
+          <span class="spotlight-badge is-over">已结束</span>
+          <span class="spotlight-mode">{{ contestModeLabel(item.mode) }}</span>
+        </header>
+        <RouterLink
+          class="spotlight-card__title"
+          :to="{ name: 'contest-detail', params: { id: item.id } }"
+        >
+          {{ item.title }}
+        </RouterLink>
+        <p class="spotlight-card__meta num">
+          {{ item.problemCount }} 题 / {{ item.participantCount }} 人
+        </p>
+      </article>
+    </section>
+
     <AppSurface padding="lg" class="contests-surface">
       <form class="filter-bar" role="search" @submit.prevent="search">
         <div class="filter-grid">
@@ -476,6 +625,129 @@ watch(
   gap: var(--kapoj-space-4);
 }
 
+/* Spotlight band: real reads only, three status tiers. */
+.spotlight {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--kapoj-space-3);
+}
+
+.spotlight-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-2);
+  min-width: 0;
+  padding: var(--kapoj-space-3);
+  background: var(--kapoj-surface);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-md);
+  box-shadow: var(--kapoj-shadow-xs);
+  transition:
+    border-color var(--kapoj-transition),
+    box-shadow var(--kapoj-transition),
+    transform var(--kapoj-transition);
+}
+
+.spotlight-card:hover {
+  border-color: var(--kapoj-border-strong);
+  box-shadow: var(--kapoj-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.spotlight-card.is-running {
+  border-color: color-mix(in srgb, var(--kapoj-success) 40%, var(--kapoj-border));
+}
+
+.spotlight-card.is-upcoming {
+  border-color: color-mix(in srgb, var(--kapoj-warning) 40%, var(--kapoj-border));
+}
+
+.spotlight-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kapoj-space-2);
+}
+
+.spotlight-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.spotlight-badge.is-live {
+  color: var(--kapoj-success);
+  background: color-mix(in srgb, var(--kapoj-success) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kapoj-success) 30%, transparent);
+}
+
+.spotlight-badge.is-live i {
+  width: 6px;
+  height: 6px;
+  background: var(--kapoj-success);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kapoj-success) 14%, transparent);
+  animation: spotlight-pulse 1.6s ease-in-out infinite;
+}
+
+.spotlight-badge.is-waiting {
+  color: var(--kapoj-warning);
+  background: color-mix(in srgb, var(--kapoj-warning) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kapoj-warning) 30%, transparent);
+}
+
+.spotlight-badge.is-over {
+  color: var(--kapoj-text-muted);
+  background: var(--kapoj-surface-hover);
+  border: 1px solid var(--kapoj-border);
+}
+
+.spotlight-mode {
+  color: var(--kapoj-text-muted);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+}
+
+.spotlight-card__title {
+  overflow: hidden;
+  color: var(--kapoj-text);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotlight-card__title:hover {
+  color: var(--kapoj-primary);
+}
+
+.spotlight-card__meta {
+  margin: 0;
+  color: var(--kapoj-text-secondary);
+  font-size: 12px;
+}
+
+.spotlight-card__countdown {
+  margin: 0;
+  color: var(--kapoj-warning);
+  font-size: 12px;
+}
+
+@keyframes spotlight-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--kapoj-success) 14%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--kapoj-success) 4%, transparent);
+  }
+}
+
 .notice-chip {
   padding: 3px var(--kapoj-space-2);
   color: var(--kapoj-text-secondary);
@@ -604,6 +876,10 @@ watch(
 }
 
 @media (max-width: 700px) {
+  .spotlight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .filter-actions {
     width: 100%;
   }
@@ -614,6 +890,26 @@ watch(
 
   .pager {
     align-self: stretch;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .spotlight {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-badge.is-live i {
+    animation: none;
+  }
+
+  .spotlight-card {
+    transition: none;
+  }
+
+  .spotlight-card:hover {
+    transform: none;
   }
 }
 </style>

@@ -253,6 +253,17 @@ const ratingChart = computed(() => {
   }
 })
 
+/** Area fill under the trend line; separate from `ratingChart`, which stays untouched. */
+const ratingAreaPath = computed(() => {
+  const chart = ratingChart.value
+  if (!chart || chart.points.length < 2) return ''
+  const bottom = CHART_HEIGHT
+  const line = chart.points.map((point) => `L${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ')
+  const firstX = chart.points[0].x.toFixed(2)
+  const lastX = chart.points[chart.points.length - 1].x.toFixed(2)
+  return `M${firstX},${chart.points[0].y.toFixed(2)} ${line} L${lastX},${bottom} L${firstX},${bottom} Z`
+})
+
 const profileLink = computed(() => {
   const id = auth.user?.id
   return id ? { name: 'user-profile', params: { id } } : { name: 'leaderboard' }
@@ -310,6 +321,12 @@ onBeforeUnmount(() => {
       aria-labelledby="home-title"
     >
       <div class="hero__copy">
+        <div class="hero__code-art" data-test="hero-code-art" aria-hidden="true">
+          <span class="hero__code-path"><i /><i /><i /></span>
+          <span class="hero__code-line" />
+          <span class="hero__code-line is-short" />
+          <span class="hero__code-line is-faint" />
+        </div>
         <div class="hero__meta">
           <span class="hero__greeting">
             <span class="hero__greeting-dot" aria-hidden="true" />
@@ -627,6 +644,7 @@ onBeforeUnmount(() => {
                 :aria-label="ratingChart.label"
               >
                 <title>{{ ratingChart.label }}</title>
+                <path v-if="ratingAreaPath" class="rating-card__chart-area" :d="ratingAreaPath" />
                 <polyline
                   v-if="ratingChart.points.length > 1"
                   :points="ratingChart.polyline"
@@ -805,6 +823,70 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: var(--kapoj-space-3);
   padding: var(--kapoj-space-6);
+}
+
+/* Abstract code-lines motif behind the copy: token-only colors, no motion. */
+.hero__code-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero__code-line {
+  position: absolute;
+  display: block;
+  height: 6px;
+  background: var(--kapoj-primary-soft);
+  border: 1px solid var(--kapoj-border);
+  border-radius: 999px;
+}
+
+.hero__code-line:nth-of-type(2) {
+  right: 8%;
+  bottom: 30%;
+  width: 128px;
+}
+
+.hero__code-line.is-short {
+  right: 12%;
+  bottom: 21%;
+  width: 78px;
+  background: color-mix(in srgb, var(--kapoj-brand) 22%, transparent);
+}
+
+.hero__code-line.is-faint {
+  right: 6%;
+  bottom: 12%;
+  width: 190px;
+  opacity: 0.75;
+}
+
+.hero__code-path {
+  position: absolute;
+  right: 4%;
+  bottom: 40%;
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  width: 210px;
+  height: 9px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--kapoj-border-strong) 0 6px,
+    transparent 6px 18px
+  );
+  -webkit-mask-image: linear-gradient(270deg, black 30%, transparent 96%);
+  mask-image: linear-gradient(270deg, black 30%, transparent 96%);
+}
+
+.hero__code-path i {
+  width: 5px;
+  height: 5px;
+  background: var(--kapoj-brand);
+  border-radius: 50%;
+  opacity: 0.55;
 }
 
 .hero__meta {
@@ -1576,6 +1658,10 @@ onBeforeUnmount(() => {
   stroke-linejoin: round;
 }
 
+.rating-card__chart-area {
+  fill: color-mix(in srgb, var(--kapoj-brand) 18%, transparent);
+}
+
 .rating-card__chart circle {
   fill: var(--kapoj-brand);
 }
@@ -1679,6 +1765,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 980px) {
+  .hero__code-art {
+    display: none;
+  }
+
   .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--kapoj-space-4);
@@ -1803,6 +1893,10 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .home > * {
     animation: none;
+  }
+
+  .hero__code-art {
+    display: none;
   }
 
   .goal-progress > span,

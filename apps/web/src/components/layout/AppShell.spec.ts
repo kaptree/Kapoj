@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { createPinia } from 'pinia'
@@ -156,5 +157,17 @@ describe('AppShell', () => {
     expect(wrapper.html().indexOf('notification-bell-stub')).toBeLessThan(
       wrapper.html().indexOf('user-menu-stub'),
     )
+  })
+})
+
+// The aura layer is pure CSS on a ::after pseudo-element, which jsdom never
+// renders, so the assertion stays on the source text.
+describe('AppShell background', () => {
+  const src = readFileSync('src/components/layout/AppShell.vue', 'utf8')
+
+  it('adds a brand aura layer referencing the aura tokens', () => {
+    expect(src).toContain('.app-shell::after')
+    expect(src).toContain('--kapoj-aura-primary')
+    expect(src).toContain('--kapoj-aura-kapo')
   })
 })

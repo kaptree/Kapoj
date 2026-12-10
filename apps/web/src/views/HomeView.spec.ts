@@ -300,6 +300,11 @@ describe('HomeView', () => {
     expect(wrapper.find('.hero__companion').text().length).toBeGreaterThan(0)
   })
 
+  it('renders the hero code-art decorative layer', async () => {
+    const { wrapper } = await mountHome()
+    expect(wrapper.find('[data-test="hero-code-art"]').exists()).toBe(true)
+  })
+
   it('shows the abstract fallback when the companion is disabled', async () => {
     const { wrapper } = await mountHome()
     const store = useCompanionStore()

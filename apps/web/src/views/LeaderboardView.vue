@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import type { ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -27,7 +26,6 @@ import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
-import AppSurface from '@/components/ui/AppSurface.vue'
 import { formatCoins } from '@/utils/gamification'
 
 const TOP_SIZE = 10
@@ -52,6 +50,13 @@ interface RulesSection {
   accent: string
   icon: string
   items: string[]
+  /** Optional formula lines rendered above the item list (Rating only). */
+  formula?: FormulaLine[]
+}
+
+interface FormulaLine {
+  label: string
+  expr: string
 }
 
 /** Cards and full tables share one row shape; only Rating rows carry a level. */
@@ -135,6 +140,11 @@ const rulesSections: RulesSection[] = [
     label: 'Rating 榜',
     accent: '#22d3ee',
     icon: 'pi pi-star',
+    formula: [
+      { label: '期望得分', expr: 'E = Σ 1 / (1 + 10^((Rⱼ − Rᵢ) / 400))' },
+      { label: '实际得分', expr: 'A = 参赛人数 − 名次' },
+      { label: 'Rating 变动', expr: 'ΔR = round(32 × (A − E))，限制 ±100' },
+    ],
     items: [
       '初始 Rating 为 1500。',
       'Rated 比赛采用 Elo v1 计分，K = 32。',
@@ -212,14 +222,23 @@ const tableStates: Record<BoardKey, RowState> = {
 }
 
 const activeTab = ref<BoardKey>('rating')
-const rankingsExpanded = ref(false)
-const fullRankingsRef = ref<ComponentPublicInstance | null>(null)
+/** Expanded board shown in the zoom overlay; null means closed. */
+const expandedKey = ref<BoardKey | null>(null)
+const overlayPanel = ref<HTMLElement | null>(null)
+const overlayCloseButton = ref<{ $el?: HTMLElement } | null>(null)
+let lastFocusedCard: HTMLElement | null = null
 
 const season = ref<RatingSeasonView | null>(null)
 const nextResetDate = computed(() => season.value?.nextResetAt.slice(0, 10) ?? '')
 
-const activeAccent = computed(
-  () => boardDefs.find((board) => board.key === activeTab.value)?.accent ?? '#22d3ee',
+const expandedBoard = computed(
+  () => boardDefs.find((board) => board.key === expandedKey.value) ?? null,
+)
+
+/** Header follows the tab that is currently shown inside the overlay. */
+const activeBoard = computed(
+  () =>
+    boardDefs.find((board) => board.key === activeTab.value) ?? expandedBoard.value ?? boardDefs[0],
 )
 
 /** Season info is best-effort: a failed fetch silently leaves it hidden. */
@@ -305,6 +324,11 @@ function formatScore(key: BoardKey, score: number): string {
   return score.toLocaleString('zh-CN')
 }
 
+/** Zero-padded line number for the code-board gutter, e.g. 07. */
+function pad2(rank: number): string {
+  return String(rank).padStart(2, '0')
+}
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -313,30 +337,54 @@ function prefersReducedMotion(): boolean {
   )
 }
 
-function scrollToFullRankings() {
+/**
+ * Open a board as a full-height panel on the right. The panel zooms out of the
+ * clicked card's rectangle (FLIP), so the card itself appears to expand. Uses
+ * the Web Animations API; reduced motion skips straight to the final state.
+ */
+function openBoard(key: BoardKey, event?: Event) {
+  lastFocusedCard = (event?.currentTarget as HTMLElement | null) ?? null
+  activeTab.value = key
+  expandedKey.value = key
+  const state = tableStates[key]
+  if (!state.loaded && !state.loading) void fetchTable(key, 1)
+
   void nextTick(() => {
-    const el = fullRankingsRef.value?.$el as HTMLElement | undefined
-    if (!el || typeof el.scrollIntoView !== 'function') return
-    el.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start',
-    })
+    const panel = overlayPanel.value
+    overlayCloseButton.value?.$el?.focus()
+    if (!panel || !lastFocusedCard || prefersReducedMotion()) return
+    if (typeof panel.animate !== 'function') return
+
+    const from = lastFocusedCard.getBoundingClientRect()
+    const to = panel.getBoundingClientRect()
+    if (!to.width || !to.height) return
+    const dx = from.left - to.left
+    const dy = from.top - to.top
+    panel.animate(
+      [
+        {
+          transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+          transformOrigin: 'top left',
+          opacity: 0.55,
+        },
+        { transform: 'none', transformOrigin: 'top left', opacity: 1 },
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
   })
 }
 
-function openBoard(key: BoardKey) {
-  activeTab.value = key
-  rankingsExpanded.value = true
-  const state = tableStates[key]
-  if (!state.loaded && !state.loading) void fetchTable(key, 1)
-  scrollToFullRankings()
+function closeBoard() {
+  expandedKey.value = null
+  const card = lastFocusedCard
+  lastFocusedCard = null
+  void nextTick(() => card?.focus?.())
 }
 
-function toggleRankings() {
-  rankingsExpanded.value = !rankingsExpanded.value
-  const state = tableStates[activeTab.value]
-  if (rankingsExpanded.value && !state.loaded && !state.loading) {
-    void fetchTable(activeTab.value, 1)
+function onGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && expandedKey.value) {
+    event.preventDefault()
+    closeBoard()
   }
 }
 
@@ -357,6 +405,22 @@ onMounted(() => {
   void loadSeason()
   for (const board of boardDefs) void fetchTop(board.key)
   void fetchTable('rating', 1)
+  window.addEventListener('keydown', onGlobalKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  document.body.style.removeProperty('overflow')
+})
+
+// The overlay is modal: lock page scroll while it is open.
+watch(expandedKey, (key) => {
+  if (typeof document === 'undefined') return
+  if (key) {
+    document.body.style.overflow = 'hidden'
+  } else {
+    document.body.style.removeProperty('overflow')
+  }
 })
 
 // The complete table loads lazily on first visit, whether the tab is opened by
@@ -393,15 +457,15 @@ watch(activeTab, (key) => {
       <article
         v-for="(board, index) in boardDefs"
         :key="board.key"
-        class="board-card"
+        class="board-card board-card--terminal"
         :data-board="board.key"
         :style="{ '--board-accent': board.accent, '--board-delay': `${index * 40}ms` }"
         role="button"
         tabindex="0"
         :aria-label="`${board.label} Top 10，查看完整排名`"
-        @click="openBoard(board.key)"
-        @keydown.enter.prevent="openBoard(board.key)"
-        @keydown.space.prevent="openBoard(board.key)"
+        @click="openBoard(board.key, $event)"
+        @keydown.enter.prevent="openBoard(board.key, $event)"
+        @keydown.space.prevent="openBoard(board.key, $event)"
       >
         <header class="board-card__head">
           <span class="board-card__icon" aria-hidden="true">
@@ -446,7 +510,10 @@ watch(activeTab, (key) => {
             class="board-row"
             :class="{ 'is-podium': row.rank <= 3, 'is-first': row.rank === 1 }"
           >
-            <span class="board-row__rank">{{ row.rank }}</span>
+            <span class="board-row__gutter num">{{ pad2(row.rank) }}</span>
+            <span v-if="row.rank <= 3" class="board-row__rank">
+              <span class="board-row__rank-hash num">#{{ row.rank }}</span>
+            </span>
             <span class="board-row__user">
               <UserIdentityName
                 :nickname="row.nickname"
@@ -469,32 +536,37 @@ watch(activeTab, (key) => {
       </article>
     </section>
 
-    <AppSurface
-      ref="fullRankingsRef"
-      data-test="full-rankings"
-      padding="lg"
-      class="full-rankings"
-      :style="{ '--board-accent': activeAccent }"
-    >
-      <header class="full-rankings__head">
-        <div class="full-rankings__heading">
-          <h2 class="full-rankings__title">完整排名</h2>
-          <p class="full-rankings__description">四个榜单的全部上榜用户</p>
-        </div>
-        <Button
-          data-test="toggle-full-rankings"
-          :label="rankingsExpanded ? '收起完整排名' : '展开完整排名'"
-          :icon="rankingsExpanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
-          :aria-expanded="rankingsExpanded ? 'true' : 'false'"
-          aria-controls="full-rankings-body"
-          severity="secondary"
-          outlined
-          size="small"
-          @click="toggleRankings"
-        />
-      </header>
+    <div v-if="expandedBoard" class="board-overlay" data-test="board-overlay">
+      <div class="board-overlay__backdrop" @click="closeBoard" />
+      <section
+        ref="overlayPanel"
+        class="board-overlay__panel"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="`${activeBoard.label} 完整排名`"
+        :style="{ '--board-accent': activeBoard.accent }"
+      >
+        <header class="board-overlay__head">
+          <span class="board-overlay__icon" aria-hidden="true">
+            <i :class="activeBoard.icon" />
+          </span>
+          <div class="board-overlay__titles">
+            <h2 class="board-overlay__title">{{ activeBoard.label }}</h2>
+            <p class="board-overlay__english">{{ activeBoard.english }}</p>
+          </div>
+          <Button
+            ref="overlayCloseButton"
+            data-test="board-overlay-close"
+            icon="pi pi-times"
+            text
+            rounded
+            severity="secondary"
+            aria-label="关闭完整排名"
+            class="board-overlay__close"
+            @click="closeBoard"
+          />
+        </header>
 
-      <div v-show="rankingsExpanded" id="full-rankings-body" class="full-rankings__body">
         <Tabs v-model:value="activeTab" lazy>
           <TabList>
             <Tab v-for="board in boardDefs" :key="board.key" :value="board.key">
@@ -612,8 +684,8 @@ watch(activeTab, (key) => {
             </TabPanel>
           </TabPanels>
         </Tabs>
-      </div>
-    </AppSurface>
+      </section>
+    </div>
 
     <Dialog
       v-model:visible="rulesVisible"
@@ -636,6 +708,16 @@ watch(activeTab, (key) => {
             </span>
             <h3 class="rules-section__title">{{ section.label }}</h3>
           </header>
+          <dl
+            v-if="section.formula?.length"
+            class="rules-formula"
+            :data-test="`rules-formula-${section.key}`"
+          >
+            <div v-for="line in section.formula" :key="line.label" class="rules-formula__line">
+              <dt class="rules-formula__label">{{ line.label }}</dt>
+              <dd class="rules-formula__expr num">{{ line.expr }}</dd>
+            </div>
+          </dl>
           <ul class="rules-section__items">
             <li v-for="item in section.items" :key="item">{{ item }}</li>
           </ul>
@@ -795,6 +877,7 @@ watch(activeTab, (key) => {
   list-style: none;
 }
 
+/* Code-board rows: zero-padded line-number gutter + mono accents. */
 .board-row {
   display: flex;
   align-items: center;
@@ -805,27 +888,40 @@ watch(activeTab, (key) => {
   border-radius: var(--kapoj-radius-sm);
 }
 
-.board-row.is-first {
-  background: color-mix(in srgb, var(--board-accent) 9%, transparent);
-  border-color: color-mix(in srgb, var(--board-accent) 24%, transparent);
+.board-row__gutter {
+  flex: none;
+  min-width: 20px;
+  color: var(--kapoj-text-muted);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  text-align: right;
 }
 
+.board-row.is-podium .board-row__gutter {
+  color: color-mix(in srgb, var(--board-accent) 60%, var(--kapoj-text-muted));
+}
+
+/* Champion badge: #N highlight block instead of a podium pedestal. The
+   gold/silver/bronze fills stay on the nth-child rules below. */
 .board-row__rank {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  min-width: 26px;
   height: 20px;
-  color: var(--kapoj-text-muted);
-  font-family: var(--kapoj-font-mono);
-  font-size: 11px;
-  border-radius: 50%;
-}
-
-.board-row.is-podium .board-row__rank {
+  padding: 0 4px;
   color: #0b1120;
   font-weight: 700;
+  border-radius: var(--kapoj-radius-xs);
+}
+
+.board-row__rank::after {
+  content: '▌';
+  margin-left: 2px;
+  font-weight: 400;
+  opacity: 0.7;
+  animation: terminal-caret 1.2s steps(1) infinite;
 }
 
 .board-row.is-podium:nth-child(1) .board-row__rank {
@@ -838,6 +934,34 @@ watch(activeTab, (key) => {
 
 .board-row.is-podium:nth-child(3) .board-row__rank {
   background: linear-gradient(135deg, #fdba74, #b45309);
+}
+
+@keyframes terminal-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Static scanline texture, rating board only; no motion. The color layer
+   stays on the base rule's background shorthand — a color token inside
+   background-image would invalidate the whole declaration. */
+.board-card--terminal[data-board='rating'] {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--board-accent) 4%, transparent) 3px 4px
+    ),
+    radial-gradient(
+      120% 78% at 50% 0%,
+      color-mix(in srgb, var(--board-accent) 12%, transparent) 0%,
+      transparent 66%
+    );
+}
+
+.board-row.is-first {
+  background: color-mix(in srgb, var(--board-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--board-accent) 24%, transparent);
 }
 
 .board-row__user {
@@ -910,63 +1034,130 @@ watch(activeTab, (key) => {
   cursor: default;
 }
 
-/* Complete rankings */
-.full-rankings {
+/* Expanded board overlay: a panel anchored to the right edge that zooms out
+   of the clicked card and fills the viewport height. */
+.board-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.board-overlay__backdrop {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--kapoj-bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: overlay-fade var(--kapoj-transition-slow) ease-out both;
+}
+
+.board-overlay__panel {
+  position: relative;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  scroll-margin-top: calc(var(--kapoj-header-height) + var(--kapoj-space-4));
-}
-
-.full-rankings__head {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--kapoj-space-3);
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: var(--kapoj-space-3);
+  width: min(1040px, 100vw);
+  height: 100dvh;
+  padding: var(--kapoj-space-5);
+  overflow: hidden auto;
+  background: var(--kapoj-bg-elevated);
+  border-left: 1px solid color-mix(in srgb, var(--board-accent) 28%, var(--kapoj-border));
+  border-radius: var(--kapoj-radius-xl) 0 0 var(--kapoj-radius-xl);
+  box-shadow: var(--kapoj-shadow-lg);
+  animation: overlay-slide var(--kapoj-transition-slow) ease-out both;
+  will-change: transform;
 }
 
-.full-rankings__heading {
+.board-overlay__head {
+  display: flex;
+  gap: var(--kapoj-space-3);
+  align-items: center;
+  padding-bottom: var(--kapoj-space-3);
+  border-bottom: 1px solid var(--kapoj-border);
+}
+
+.board-overlay__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  color: var(--board-accent);
+  font-size: 1.1rem;
+  background: color-mix(in srgb, var(--board-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--board-accent) 34%, transparent);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.board-overlay__titles {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-.full-rankings__body {
-  min-width: 0;
-}
-
-.full-rankings__title {
+.board-overlay__title {
   margin: 0;
   color: var(--kapoj-text);
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.2;
 }
 
-.full-rankings__description {
-  margin: var(--kapoj-space-1) 0 0;
-  color: var(--kapoj-text-secondary);
-  font-size: 0.8125rem;
+.board-overlay__english {
+  margin: 2px 0 0;
+  color: var(--board-accent);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.full-rankings :deep(.p-tablist-active-bar) {
+.board-overlay__close {
+  flex: none;
+}
+
+.board-overlay__panel :deep(.p-tablist-active-bar) {
   background: var(--board-accent);
 }
 
-.full-rankings :deep(.p-tab) {
+.board-overlay__panel :deep(.p-tab) {
   color: var(--kapoj-text-secondary);
 }
 
-.full-rankings :deep(.p-tab[data-p-active='true']) {
+.board-overlay__panel :deep(.p-tab[data-p-active='true']) {
   color: var(--board-accent);
 }
 
-.full-rankings .rank--top {
+.board-overlay__panel .rank--top {
   color: color-mix(in srgb, var(--board-accent) 65%, var(--kapoj-text));
   background: color-mix(in srgb, var(--board-accent) 14%, transparent);
 }
 
-.full-rankings .score {
+.board-overlay__panel .score {
   color: color-mix(in srgb, var(--board-accent) 62%, var(--kapoj-text));
+}
+
+@keyframes overlay-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-slide {
+  from {
+    transform: translateX(14px);
+  }
+
+  to {
+    transform: none;
+  }
 }
 
 .page-error {
@@ -1155,6 +1346,38 @@ watch(activeTab, (key) => {
   line-height: 1.55;
 }
 
+/* Formula sheet above the rule bullets: terminal-like, monospace. */
+.rules-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--kapoj-space-2) var(--kapoj-space-3);
+  margin: var(--kapoj-space-2) 0 0;
+  background: var(--kapoj-bg-elevated);
+  border: 1px solid color-mix(in srgb, var(--rule-accent) 26%, var(--kapoj-border));
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.rules-formula__line {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: var(--kapoj-space-2);
+  align-items: baseline;
+}
+
+.rules-formula__label {
+  color: var(--kapoj-text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.rules-formula__expr {
+  margin: 0;
+  color: color-mix(in srgb, var(--rule-accent) 70%, var(--kapoj-text));
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 .rules-section__items li::marker {
   color: var(--rule-accent);
 }
@@ -1197,6 +1420,13 @@ watch(activeTab, (key) => {
   .pager {
     align-self: stretch;
   }
+
+  .board-overlay__panel {
+    width: 100vw;
+    padding: var(--kapoj-space-4) var(--kapoj-space-3);
+    border-left: 0;
+    border-radius: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1208,6 +1438,15 @@ watch(activeTab, (key) => {
   .board-card:hover,
   .board-card:focus-visible {
     transform: none;
+  }
+
+  .board-row__rank::after {
+    animation: none;
+  }
+
+  .board-overlay__backdrop,
+  .board-overlay__panel {
+    animation: none;
   }
 }
 </style>
