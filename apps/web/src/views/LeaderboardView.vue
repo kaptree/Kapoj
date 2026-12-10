@@ -305,6 +305,11 @@ function formatScore(key: BoardKey, score: number): string {
   return score.toLocaleString('zh-CN')
 }
 
+/** Zero-padded line number for the code-board gutter, e.g. 07. */
+function pad2(rank: number): string {
+  return String(rank).padStart(2, '0')
+}
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -393,7 +398,7 @@ watch(activeTab, (key) => {
       <article
         v-for="(board, index) in boardDefs"
         :key="board.key"
-        class="board-card"
+        class="board-card board-card--terminal"
         :data-board="board.key"
         :style="{ '--board-accent': board.accent, '--board-delay': `${index * 40}ms` }"
         role="button"
@@ -446,7 +451,10 @@ watch(activeTab, (key) => {
             class="board-row"
             :class="{ 'is-podium': row.rank <= 3, 'is-first': row.rank === 1 }"
           >
-            <span class="board-row__rank">{{ row.rank }}</span>
+            <span class="board-row__gutter num" aria-hidden="true">{{ pad2(row.rank) }}</span>
+            <span v-if="row.rank <= 3" class="board-row__rank">
+              <span class="board-row__rank-hash num">#{{ row.rank }}</span>
+            </span>
             <span class="board-row__user">
               <UserIdentityName
                 :nickname="row.nickname"
@@ -795,6 +803,7 @@ watch(activeTab, (key) => {
   list-style: none;
 }
 
+/* Code-board rows: zero-padded line-number gutter + mono accents. */
 .board-row {
   display: flex;
   align-items: center;
@@ -805,27 +814,40 @@ watch(activeTab, (key) => {
   border-radius: var(--kapoj-radius-sm);
 }
 
-.board-row.is-first {
-  background: color-mix(in srgb, var(--board-accent) 9%, transparent);
-  border-color: color-mix(in srgb, var(--board-accent) 24%, transparent);
+.board-row__gutter {
+  flex: none;
+  min-width: 20px;
+  color: var(--kapoj-text-muted);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  text-align: right;
 }
 
+.board-row.is-podium .board-row__gutter {
+  color: color-mix(in srgb, var(--board-accent) 60%, var(--kapoj-text-muted));
+}
+
+/* Champion badge: #N highlight block instead of a podium pedestal. The
+   gold/silver/bronze fills stay on the nth-child rules below. */
 .board-row__rank {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  min-width: 26px;
   height: 20px;
-  color: var(--kapoj-text-muted);
-  font-family: var(--kapoj-font-mono);
-  font-size: 11px;
-  border-radius: 50%;
-}
-
-.board-row.is-podium .board-row__rank {
+  padding: 0 4px;
   color: #0b1120;
   font-weight: 700;
+  border-radius: var(--kapoj-radius-xs);
+}
+
+.board-row__rank::after {
+  content: '▌';
+  margin-left: 2px;
+  font-weight: 400;
+  opacity: 0.7;
+  animation: terminal-caret 1.2s steps(1) infinite;
 }
 
 .board-row.is-podium:nth-child(1) .board-row__rank {
@@ -838,6 +860,37 @@ watch(activeTab, (key) => {
 
 .board-row.is-podium:nth-child(3) .board-row__rank {
   background: linear-gradient(135deg, #fdba74, #b45309);
+}
+
+@keyframes terminal-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Static scanline texture, rating board only; no motion. */
+.board-card--terminal[data-board='rating'] .board-card__head {
+  position: relative;
+}
+
+.board-card--terminal[data-board='rating'] {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--board-accent) 4%, transparent) 3px 4px
+    ),
+    radial-gradient(
+      120% 78% at 50% 0%,
+      color-mix(in srgb, var(--board-accent) 12%, transparent) 0%,
+      transparent 66%
+    ),
+    var(--kapoj-surface);
+}
+
+.board-row.is-first {
+  background: color-mix(in srgb, var(--board-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--board-accent) 24%, transparent);
 }
 
 .board-row__user {
@@ -1208,6 +1261,10 @@ watch(activeTab, (key) => {
   .board-card:hover,
   .board-card:focus-visible {
     transform: none;
+  }
+
+  .board-row__rank::after {
+    animation: none;
   }
 }
 </style>

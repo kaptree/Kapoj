@@ -300,6 +300,17 @@ describe('LeaderboardView', () => {
     expect(text).not.toContain('登录 / 注册')
   })
 
+  it('renders the code-board terminal panes with line-number gutters', async () => {
+    const wrapper = await mountPage()
+
+    const card = wrapper.find('[data-board="rating"]')
+    expect(card.classes()).toContain('board-card--terminal')
+    expect(card.text()).toContain('RATING · TOP 10')
+    expect(card.find('.board-row__gutter').exists()).toBe(true)
+    // Top-3 keep the gold/silver/bronze champion semantics.
+    expect(card.find('.board-row.is-first').exists()).toBe(true)
+  })
+
   it('opens the four-board scoring rules dialog', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-test="rules-button"]').trigger('click')
