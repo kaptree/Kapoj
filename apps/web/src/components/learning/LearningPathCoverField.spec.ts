@@ -63,6 +63,7 @@ describe('LearningPathCoverField', () => {
     const wrapper = mountField({ modelValue: 'https://example.com/a.png' })
     expect(wrapper.find('.path-cover').exists()).toBe(true)
     expect(wrapper.find('.path-cover').attributes('value')).toBe('https://example.com/a.png')
+    expect(wrapper.find('[data-test="cover-choose-upload"]').exists()).toBe(true)
 
     await wrapper.find('[data-test="cover-mode-upload"]').trigger('click')
     expect(wrapper.find('input[data-test="cover-file"]').exists()).toBe(true)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 
@@ -63,6 +63,12 @@ async function onFileChange(event: Event) {
   }
 }
 
+async function chooseUpload() {
+  mode.value = 'upload'
+  await nextTick()
+  fileInput.value?.click()
+}
+
 async function removeCover() {
   if (!props.pathId) return
   error.value = ''
@@ -110,6 +116,20 @@ async function removeCover() {
         placeholder="http(s) 封面地址（可选）"
       />
       <img v-if="externalUrl" :src="externalUrl" alt="封面预览" class="cover-field__preview" />
+      <div class="cover-field__url-actions">
+        <Button
+          type="button"
+          label="上传封面图片"
+          icon="pi pi-upload"
+          size="small"
+          outlined
+          :disabled="!pathId"
+          data-test="cover-choose-upload"
+          @click="chooseUpload"
+        />
+        <span v-if="!pathId" class="cover-field__hint">先保存路线，再上传封面。</span>
+        <span v-else class="cover-field__hint">也可以直接上传图片作为封面。</span>
+      </div>
     </div>
 
     <div v-else class="cover-field__upload">
@@ -202,6 +222,13 @@ async function removeCover() {
   display: flex;
   flex-direction: column;
   gap: var(--kapoj-space-2);
+}
+
+.cover-field__url-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-2);
+  align-items: center;
 }
 
 .cover-field__preview-box {
