@@ -208,5 +208,7 @@ function problems(count: number): LearningProblemSummary[] {
     slug: `problem-${index + 1}`,
     difficulty: 2,
     solved: index % 2 === 0,
+    createdBy: 1,
+    isPublic: true,
   }))
 }

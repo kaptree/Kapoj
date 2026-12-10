@@ -3681,6 +3681,84 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LearningTreeResponse' }
         '404': { $ref: '#/components/responses/Error' }
+  /learning-paths/{id}/hide-problems:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    post:
+      summary: 一键隐藏本路线题目（作者/learning_path.official.manage）
+      description: >-
+        将路线所有节点引用的、当前用户创建且仍公开的题目设为隐藏。只影响题库公开列表，
+        不影响路线内按权限展示。路线包含任何他人创建的题目时返回 40001，不做部分隐藏。
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 隐藏结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningPathHideProblemsResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /learning-paths/{id}/cover:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    get:
+      summary: 读取学习路线上传封面（公开）
+      description: 未上传时返回 404；URL 带 v 参数破坏缓存，响应可长缓存。
+      responses:
+        '200':
+          description: 封面图片，最大 2 MiB
+          headers:
+            Cache-Control:
+              schema: { type: string }
+              description: public, max-age=31536000, immutable
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/gif:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      summary: 上传或替换学习路线封面（作者/learning_path.official.manage；multipart）
+      description: file 字段支持 PNG、JPEG、WebP、GIF，且不超过 2 MiB；保存后返回更新后的路线。
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: 更新后的学习路线
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningPathResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: 移除学习路线上传封面（作者/learning_path.official.manage）
+      description: 无上传封面时幂等成功；不清除外链 coverUrl。
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 更新后的学习路线
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningPathResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /learning-paths/{id}/purchase:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
@@ -3735,8 +3813,8 @@ paths:
       description: >-
         只有路线作者或拥有 learning_path.official.manage 者可以写入；官方路线与已下架路线
         仅拥有 learning_path.official.manage 者可以写入（learning_path.admin.read 只读，不参与写授权）。
-        校验：标题 1–100 字、描述不超过 50000 字；`problemIds` 为 1–50 道不重复且存在的题目，
-        免费路线要求题目公开，付费路线要求题目未公开；
+        校验：标题 1–100 字、描述不超过 50000 字；`problemIds` 为 1–50 道不重复且存在的题目；
+        公开题始终可选，自己的隐藏题或管理员也可选；
         `requiredCount` 为 1–题目数，未提交时默认等于题目数；`parentId` 必须属于同一路线，
         不能是自身或形成环，节点树最大深度 8 层；`parentId` 未提交时为根节点。
       security: [{ bearer: [] }]
@@ -7508,6 +7586,8 @@ components:
         - title
         - descriptionMd
         - coverUrl
+        - coverImageUrl
+        - coverUploaded
         - isOfficial
         - isPublic
         - isActive
@@ -7528,7 +7608,9 @@ components:
         id: { type: integer, format: int64 }
         title: { type: string }
         descriptionMd: { type: string }
-        coverUrl: { type: string }
+        coverUrl: { type: string, description: 外链封面地址 }
+        coverImageUrl: { type: string, description: 实际展示地址：上传封面优先，否则回退 coverUrl }
+        coverUploaded: { type: boolean, description: 当前是否使用上传封面 }
         isOfficial: { type: boolean, description: 官方路线；官方路线强制公开 }
         isPublic: { type: boolean, description: 公开自定义路线；私有路线仅作者与拥有 learning_path.admin.read 或 learning_path.official.manage 者可见 }
         isActive: { type: boolean, description: false 表示已下架（软删除），仅拥有 learning_path.admin.read 或 learning_path.official.manage 者可查看/恢复 }
@@ -7561,7 +7643,7 @@ components:
         isPublic: { type: boolean, description: 公开后出现在路线列表，其他用户可查看树并按自己的进度挑战 }
         isActive: { type: boolean, description: 创建/更新时仅拥有 learning_path.official.manage 者可设置；false 为软删除，true 为恢复上架 }
         sortOrder: { type: integer, description: 普通用户提交会被忽略并按服务端自动追加；仅 learning_path.official.manage 可调整 }
-        priceCoins: { type: integer, format: int64, minimum: 0, maximum: 1000000, default: 0, description: 付费金币；大于 0 时路线引用的题目必须未公开 }
+        priceCoins: { type: integer, format: int64, minimum: 0, maximum: 1000000, default: 0, description: 付费金币；大于 0 不再限制题目可见性 }
     LearningNodeStatus:
       type: string
       description: 节点状态；`locked` 未解锁、`active` 进行中、`completed` 已完成（锁存，不回退）。
@@ -7569,7 +7651,7 @@ components:
     LearningProblemSummary:
       type: object
       description: 节点树中暴露的公开题目摘要，不包含题干/题解。
-      required: [problemId, title, slug, difficulty, solved]
+      required: [problemId, title, slug, difficulty, solved, createdBy, isPublic]
       properties:
         problemId: { type: integer, format: int64 }
         title: { type: string }
@@ -7578,6 +7660,8 @@ components:
         solved:
           type: boolean
           description: 当前查看者是否在该题目上有 AC；游客恒为 false；不影响节点 solvedCount 与完成锁存
+        createdBy: { type: integer, format: int64, description: 题目创建者用户 id；0 表示历史无主题目 }
+        isPublic: { type: boolean, description: 题目当前是否公开 }
     LearningPathNodeItem:
       type: object
       description: 学习路线树中的一个节点；`children` 递归嵌套，按 `sortOrder`、`id` 排序。
@@ -7698,6 +7782,18 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/LearningTree' }
+    LearningPathHideProblemsResult:
+      type: object
+      required: [hiddenCount]
+      properties:
+        hiddenCount: { type: integer, format: int64, description: 本次新隐藏的题目数量；已隐藏题目不重复计数 }
+    LearningPathHideProblemsResponse:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/LearningPathHideProblemsResult' }
     LearningPathDeleteResponse:
       allOf:
         - $ref: '#/components/schemas/Envelope'

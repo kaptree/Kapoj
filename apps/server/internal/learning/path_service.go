@@ -3,27 +3,36 @@ package learning
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/kaptree/kapoj/apps/server/internal/httpx"
+	"github.com/kaptree/kapoj/apps/server/internal/storage"
 )
 
 // Service 实现学习路线的权限、软删除与恢复校验。
 type Service struct {
-	repo *Repository
+	repo  *Repository
+	store storage.Storage
 }
 
-func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+type Option func(*Service)
+
+// WithStorage enables learning path cover uploads.
+func WithStorage(store storage.Storage) Option {
+	return func(s *Service) { s.store = store }
+}
+
+func NewService(repo *Repository, opts ...Option) *Service {
+	s := &Service{repo: repo}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
 
 // IsProblemInActivePath reports whether the problem is referenced by any node
 // of an active learning path. Used by the problem service's LearningGuard.
 func (s *Service) IsProblemInActivePath(ctx context.Context, problemID int64) (bool, error) {
 	return s.repo.IsProblemInActivePath(ctx, problemID)
-}
-
-// IsProblemInPaidPath reports whether an active paid path references the problem.
-func (s *Service) IsProblemInPaidPath(ctx context.Context, problemID int64) (bool, error) {
-	return s.repo.IsProblemInPaidPath(ctx, problemID)
 }
 
 // CanAccessPaidProblem reports whether the user bought or authored a paid path
@@ -154,12 +163,8 @@ func (s *Service) UpdatePath(ctx context.Context, v Viewer, id int64, in PathInp
 		p.IsPublic = true
 	}
 
-	if p.PriceCoins > 0 {
-		if err := s.validatePathPaidProblems(ctx, p.ID); err != nil {
-			return nil, err
-		}
-	} else if needValidation {
-		if err := s.validatePathProblemsPublic(ctx, p.ID); err != nil {
+	if needValidation {
+		if err := s.validatePathProblemsExist(ctx, p.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -300,50 +305,13 @@ func (s *Service) item(ctx context.Context, v Viewer, id int64) (*PathItem, erro
 	return item, nil
 }
 
-func (s *Service) validatePathProblemsPublic(ctx context.Context, pathID int64) error {
-	count, err := s.repo.CountUnavailableNodeProblems(ctx, pathID)
+func (s *Service) validatePathProblemsExist(ctx context.Context, pathID int64) error {
+	count, err := s.repo.CountMissingNodeProblems(ctx, pathID)
 	if err != nil {
 		return err
 	}
 	if count > 0 {
-		return httpx.ErrValidation("题目已下线，请先修复节点")
-	}
-	return nil
-}
-
-// validatePathPaidProblems enforces that a paid path never references a public
-// problem. The conflict list names the offending problems so the editor can fix
-// them without guessing.
-func (s *Service) validatePathPaidProblems(ctx context.Context, pathID int64) error {
-	nodes, err := s.repo.ListNodes(ctx, pathID)
-	if err != nil {
-		return err
-	}
-	ids := uniqueProblemIDs(nodes)
-	if len(ids) == 0 {
-		return nil
-	}
-	states, err := s.repo.ProblemStates(ctx, ids)
-	if err != nil {
-		return err
-	}
-	var public []string
-	var missing []int64
-	for _, id := range ids {
-		state, ok := states[id]
-		if !ok {
-			missing = append(missing, id)
-			continue
-		}
-		if state.IsPublic {
-			public = append(public, state.Title)
-		}
-	}
-	if len(missing) > 0 {
-		return httpx.ErrValidation("付费路线引用了不存在的题目，请先修复节点")
-	}
-	if len(public) > 0 {
-		return httpx.ErrValidation("付费路线只能引用未公开题目：" + strings.Join(public, "、"))
+		return httpx.ErrValidation("路线引用了不存在的题目，请先修复节点")
 	}
 	return nil
 }

@@ -20,6 +20,8 @@ function problem(problemId: number, solved: boolean): LearningProblemSummary {
     slug: `problem-${problemId}`,
     difficulty: 2,
     solved,
+    createdBy: 1,
+    isPublic: true,
   }
 }
 

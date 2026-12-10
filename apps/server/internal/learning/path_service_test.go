@@ -14,6 +14,7 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/httpx"
 	"github.com/kaptree/kapoj/apps/server/internal/learning"
 	"github.com/kaptree/kapoj/apps/server/internal/problem"
+	"github.com/kaptree/kapoj/apps/server/internal/storage"
 	"github.com/kaptree/kapoj/apps/server/internal/testutil"
 	"github.com/kaptree/kapoj/apps/server/internal/user"
 )
@@ -21,6 +22,7 @@ import (
 type pathEnv struct {
 	db     *gorm.DB
 	svc    *learning.Service
+	store  storage.Storage
 	admin  *user.User
 	author *user.User
 	other  *user.User
@@ -40,9 +42,12 @@ func newPathEnv(t *testing.T) *pathEnv {
 		require.NoError(t, g.Create(u).Error)
 		return u
 	}
+	store, err := storage.NewLocal(t.TempDir())
+	require.NoError(t, err)
 	return &pathEnv{
 		db:     g,
-		svc:    learning.NewService(learning.NewRepository(g)),
+		svc:    learning.NewService(learning.NewRepository(g), learning.WithStorage(store)),
+		store:  store,
 		admin:  createUser("path-admin", user.RoleProblemAdmin),
 		author: createUser("path-author", user.RoleUser),
 		other:  createUser("path-other", user.RoleUser),
@@ -96,6 +101,11 @@ func (e *pathEnv) addNode(t *testing.T, pathID int64, problemIDs ...int64) *lear
 
 func (e *pathEnv) addProblem(t *testing.T, slug string, public bool) *problem.Problem {
 	t.Helper()
+	return e.addProblemFor(t, slug, public, e.author.ID)
+}
+
+func (e *pathEnv) addProblemFor(t *testing.T, slug string, public bool, createdBy int64) *problem.Problem {
+	t.Helper()
 	p := &problem.Problem{
 		Title:         "题目-" + slug,
 		Slug:          slug,
@@ -105,6 +115,7 @@ func (e *pathEnv) addProblem(t *testing.T, slug string, public bool) *problem.Pr
 		TimeLimitMS:   1000,
 		MemoryLimitMB: 256,
 		IsPublic:      public,
+		CreatedBy:     createdBy,
 	}
 	require.NoError(t, e.db.Create(p).Error)
 	return p
@@ -326,7 +337,7 @@ func TestPathValidation(t *testing.T) {
 	assert.True(t, stored.IsOfficial, "官方标记不能被取消")
 }
 
-func TestPublicizeAndRestoreValidateProblems(t *testing.T) {
+func TestPublicizeAllowsHiddenProblemsButRejectsMissingOnes(t *testing.T) {
 	e := newPathEnv(t)
 	ctx := context.Background()
 	authorView, adminView := viewerFor(e.author), viewerFor(e.admin)
@@ -337,24 +348,25 @@ func TestPublicizeAndRestoreValidateProblems(t *testing.T) {
 	require.NoError(t, e.db.Model(&problem.Problem{}).Where("id = ?", problemPublic.ID).
 		Update("is_public", false).Error)
 
+	// 隐藏题现在可以在路线内正常展示，不再阻止路线公开。
 	_, err := e.svc.UpdatePath(ctx, authorView, private.ID, learning.PathInput{
 		Title: "待公开路线", IsPublic: boolPtr(true),
 	})
-	appErr := requireAppError(t, err, 400, 40001)
-	assert.Equal(t, "题目已下线，请先修复节点", appErr.Message)
+	require.NoError(t, err)
 	stored, err := e.svc.FindPath(ctx, authorView, private.ID)
 	require.NoError(t, err)
-	assert.False(t, stored.IsPublic, "校验失败时不能公开")
+	assert.True(t, stored.IsPublic)
 
-	// 节点引用不存在的题目同样阻止公开。
+	// 节点引用不存在的题目仍阻止公开。
 	missing := e.createPath(t, authorView, learning.PathInput{Title: "缺题路线"})
 	e.addNode(t, missing.ID, 999999)
 	_, err = e.svc.UpdatePath(ctx, authorView, missing.ID, learning.PathInput{
 		Title: "缺题路线", IsPublic: boolPtr(true),
 	})
-	_ = requireAppError(t, err, 400, 40001)
+	appErr := requireAppError(t, err, 400, 40001)
+	assert.Equal(t, "路线引用了不存在的题目，请先修复节点", appErr.Message)
 
-	// 恢复 inactive 路线前必须重新校验节点题目。
+	// 恢复 inactive 路线时隐藏题不再阻止恢复；只有缺失题目会阻止。
 	problemRestore := e.addProblem(t, "learning-restore", true)
 	official := e.createPath(t, adminView, learning.PathInput{Title: "官方待恢复", IsOfficial: boolPtr(true)})
 	e.addNode(t, official.ID, problemRestore.ID)
@@ -362,14 +374,6 @@ func TestPublicizeAndRestoreValidateProblems(t *testing.T) {
 	require.NoError(t, e.db.Model(&problem.Problem{}).Where("id = ?", problemRestore.ID).
 		Update("is_public", false).Error)
 
-	_, err = e.svc.UpdatePath(ctx, adminView, official.ID, learning.PathInput{
-		Title: "官方待恢复", IsActive: boolPtr(true),
-	})
-	appErr = requireAppError(t, err, 400, 40001)
-	assert.Equal(t, "题目已下线，请先修复节点", appErr.Message)
-
-	require.NoError(t, e.db.Model(&problem.Problem{}).Where("id = ?", problemRestore.ID).
-		Update("is_public", true).Error)
 	restored, err := e.svc.UpdatePath(ctx, adminView, official.ID, learning.PathInput{
 		Title: "官方待恢复", IsActive: boolPtr(true),
 	})

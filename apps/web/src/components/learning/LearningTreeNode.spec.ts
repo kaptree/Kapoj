@@ -75,8 +75,24 @@ describe('LearningTreeNode', () => {
     const child = node({ id: 2, parentId: 1, title: '子节点', children: [] })
     const branch = node({
       problems: [
-        { problemId: 101, title: '题目 101', slug: 'problem-101', difficulty: 1, solved: false },
-        { problemId: 102, title: '题目 102', slug: 'problem-102', difficulty: 1, solved: false },
+        {
+          problemId: 101,
+          title: '题目 101',
+          slug: 'problem-101',
+          difficulty: 1,
+          solved: false,
+          createdBy: 1,
+          isPublic: true,
+        },
+        {
+          problemId: 102,
+          title: '题目 102',
+          slug: 'problem-102',
+          difficulty: 1,
+          solved: false,
+          createdBy: 1,
+          isPublic: true,
+        },
       ],
       children: [child],
     })

@@ -24,6 +24,7 @@ vi.mock('@/api/learning', () => ({
   listLearningPaths: vi.fn(),
   deleteLearningPath: vi.fn(),
   updateLearningPath: vi.fn(),
+  getLearningTree: vi.fn(),
 }))
 
 function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
@@ -32,6 +33,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
     title: '算法入门',
     descriptionMd: '从零开始学习基础算法。',
     coverUrl: '',
+    coverImageUrl: '',
+    coverUploaded: false,
     isOfficial: true,
     isPublic: true,
     isActive: true,
@@ -136,6 +139,9 @@ describe('AdminLearningPathsView', () => {
     // Write actions present for the official manager.
     expect(buttons(wrapper, '新建官方路线')).toHaveLength(1)
     expect(buttons(wrapper, '编辑')).toHaveLength(2)
+    expect(buttons(wrapper, '上移')).toHaveLength(2)
+    expect(buttons(wrapper, '下移')).toHaveLength(2)
+    expect(buttons(wrapper, '节点排序')).toHaveLength(2)
     expect(buttons(wrapper, '下架')).toHaveLength(1)
     expect(buttons(wrapper, '恢复')).toHaveLength(1)
     wrapper.unmount()
@@ -205,6 +211,26 @@ describe('AdminLearningPathsView', () => {
     wrapper.unmount()
   })
 
+  it('moves paths within the same official/custom group', async () => {
+    auth.can.mockImplementation((code) => code === PERM.learningPath.official.manage)
+    const first = path({ id: 1, title: '甲', sortOrder: 1 })
+    const second = path({ id: 2, title: '乙', sortOrder: 2 })
+    vi.mocked(listLearningPaths).mockResolvedValue({ total: 2, items: [first, second] })
+    vi.mocked(updateLearningPath).mockResolvedValue(path())
+    const { wrapper } = await mountPage()
+
+    // Move 乙 up: the second row's up button.
+    await buttons(wrapper, '上移')[1]!.trigger('click')
+    await flushPromises()
+
+    expect(updateLearningPath).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(updateLearningPath).mock.calls[0]![0]).toBe(2)
+    expect(vi.mocked(updateLearningPath).mock.calls[0]![1]).toMatchObject({ sortOrder: 1 })
+    expect(vi.mocked(updateLearningPath).mock.calls[1]![0]).toBe(1)
+    expect(vi.mocked(updateLearningPath).mock.calls[1]![1]).toMatchObject({ sortOrder: 2 })
+    wrapper.unmount()
+  })
+
   it('admin.read sees rows but no write actions', async () => {
     auth.can.mockImplementation((code) => code === PERM.learningPath.admin.read)
     vi.mocked(listLearningPaths).mockResolvedValue({
@@ -215,7 +241,7 @@ describe('AdminLearningPathsView', () => {
 
     expect(wrapper.text()).toContain('算法入门')
     expect(wrapper.text()).toContain('已下架自定义')
-    for (const label of ['新建官方路线', '编辑', '下架', '恢复']) {
+    for (const label of ['新建官方路线', '编辑', '下架', '恢复', '上移', '下移', '节点排序']) {
       expect(buttons(wrapper, label)).toHaveLength(0)
     }
     wrapper.unmount()

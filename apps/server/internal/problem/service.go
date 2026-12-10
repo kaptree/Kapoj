@@ -77,9 +77,6 @@ type Stats struct {
 // disables the guard.
 type LearningGuard interface {
 	IsProblemInActivePath(ctx context.Context, problemID int64) (bool, error)
-	// IsProblemInPaidPath reports whether an active paid learning path
-	// references the problem; such a problem must stay private.
-	IsProblemInPaidPath(ctx context.Context, problemID int64) (bool, error)
 	// CanAccessPaidProblem reports whether the user bought or authored a paid
 	// path that references the private problem.
 	CanAccessPaidProblem(ctx context.Context, userID, problemID int64) (bool, error)
@@ -312,17 +309,6 @@ func (s *Service) update(ctx context.Context, p *Problem, in Input, d Difficulty
 		}
 		if referenced {
 			return nil, httpx.ErrValidation("题目被学习路线引用，不能下线/删除")
-		}
-	}
-	// A problem referenced by an active paid path must stay private so users
-	// cannot bypass the path purchase.
-	if p.IsPublic && s.learningGuard != nil {
-		paid, err := s.learningGuard.IsProblemInPaidPath(ctx, p.ID)
-		if err != nil {
-			return nil, err
-		}
-		if paid {
-			return nil, httpx.ErrValidation("题目被付费学习路线引用，不能公开")
 		}
 	}
 	var history *DifficultyHistory

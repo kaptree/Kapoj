@@ -244,7 +244,7 @@ func TestPathSearchFiltersAndScope(t *testing.T) {
 	requireAppError(t, err, 400, 40001)
 }
 
-func TestPaidPathCannotReferencePublicProblems(t *testing.T) {
+func TestPaidPathAllowsPublicProblems(t *testing.T) {
 	e := newPathEnv(t)
 	ctx := context.Background()
 	authorView := viewerFor(e.author)
@@ -254,12 +254,6 @@ func TestPaidPathCannotReferencePublicProblems(t *testing.T) {
 		Title: "节点", ProblemIDs: []int64{pub.ID},
 	})
 
-	_, err := e.svc.UpdatePath(ctx, authorView, path.ID, learning.PathInput{
-		Title: "改付费", IsPublic: boolPtr(true), PriceCoins: 10,
-	})
-	requireAppError(t, err, 400, 40001)
-
-	require.NoError(t, e.db.Exec(`UPDATE problems SET is_public = false WHERE id = ?`, pub.ID).Error)
 	updated, err := e.svc.UpdatePath(ctx, authorView, path.ID, learning.PathInput{
 		Title: "改付费", IsPublic: boolPtr(true), PriceCoins: 10,
 	})

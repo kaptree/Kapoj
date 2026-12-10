@@ -1,6 +1,7 @@
 import { http } from './client'
 import type {
   LearningNodeInput,
+  LearningPathHideProblemsResult,
   LearningPathInput,
   LearningPathItem,
   LearningPathNodeItem,
@@ -50,6 +51,18 @@ export const updateLearningPath = (id: number | string, input: LearningPathInput
 
 export const deleteLearningPath = (id: number | string) =>
   http.delete<{ deleted: boolean }>(`/learning-paths/${id}`)
+
+export const hideLearningPathProblems = (id: number | string) =>
+  http.post<LearningPathHideProblemsResult>(`/learning-paths/${id}/hide-problems`)
+
+export const uploadLearningPathCover = (id: number | string, file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return http.postForm<LearningPathItem>(`/learning-paths/${id}/cover`, form)
+}
+
+export const deleteLearningPathCover = (id: number | string) =>
+  http.delete<LearningPathItem>(`/learning-paths/${id}/cover`)
 
 export const purchaseLearningPath = (id: number | string) =>
   http.post<LearningPathPurchaseResult>(`/learning-paths/${id}/purchase`)

@@ -15,16 +15,18 @@ const (
 
 // LearningPath 是一条官方或用户自定义学习路线。
 type LearningPath struct {
-	ID            int64  `gorm:"primaryKey"`
-	Title         string `gorm:"size:100;not null"`
-	DescriptionMD string `gorm:"column:description_md;type:text;not null;default:''"`
-	CoverURL      string `gorm:"size:512;not null;default:''"`
-	IsOfficial    bool   `gorm:"not null"`
-	IsPublic      bool   `gorm:"not null"`
-	IsActive      bool   `gorm:"not null;index:idx_learning_paths_active"`
-	CreatedBy     int64  `gorm:"not null;index:idx_learning_paths_created_by"`
-	SortOrder     int    `gorm:"not null;default:0"`
-	PriceCoins    int64  `gorm:"column:price_coins;not null;default:0"`
+	ID               int64  `gorm:"primaryKey"`
+	Title            string `gorm:"size:100;not null"`
+	DescriptionMD    string `gorm:"column:description_md;type:text;not null;default:''"`
+	CoverURL         string `gorm:"size:512;not null;default:''"`
+	CoverKey         string `gorm:"column:cover_key;size:255;not null;default:''"`
+	CoverContentType string `gorm:"column:cover_content_type;size:100;not null;default:''"`
+	IsOfficial       bool   `gorm:"not null"`
+	IsPublic         bool   `gorm:"not null"`
+	IsActive         bool   `gorm:"not null;index:idx_learning_paths_active"`
+	CreatedBy        int64  `gorm:"not null;index:idx_learning_paths_created_by"`
+	SortOrder        int    `gorm:"not null;default:0"`
+	PriceCoins       int64  `gorm:"column:price_coins;not null;default:0"`
 	// ParticipantCount and RecommendCount are denormalized counters. They are
 	// rebuilt inside purchase/recommend/progress transactions.
 	ParticipantCount int       `gorm:"column:participant_count;not null;default:0"`

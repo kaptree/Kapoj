@@ -8733,6 +8733,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/learning-paths/{id}/hide-problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 一键隐藏本路线题目（作者/learning_path.official.manage）
+         * @description 将路线所有节点引用的、当前用户创建且仍公开的题目设为隐藏。只影响题库公开列表， 不影响路线内按权限展示。路线包含任何他人创建的题目时返回 40001，不做部分隐藏。
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 隐藏结果 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LearningPathHideProblemsResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learning-paths/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * 读取学习路线上传封面（公开）
+         * @description 未上传时返回 404；URL 带 v 参数破坏缓存，响应可长缓存。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 封面图片，最大 2 MiB */
+                200: {
+                    headers: {
+                        /** @description public, max-age=31536000, immutable */
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                        "image/webp": string;
+                        "image/gif": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * 上传或替换学习路线封面（作者/learning_path.official.manage；multipart）
+         * @description file 字段支持 PNG、JPEG、WebP、GIF，且不超过 2 MiB；保存后返回更新后的路线。
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description 更新后的学习路线 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LearningPathResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        /**
+         * 移除学习路线上传封面（作者/learning_path.official.manage）
+         * @description 无上传封面时幂等成功；不清除外链 coverUrl。
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 更新后的学习路线 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LearningPathResponse"];
+                    };
+                };
+                401: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/learning-paths/{id}/purchase": {
         parameters: {
             query?: never;
@@ -8865,7 +9025,7 @@ export interface paths {
         put?: never;
         /**
          * 创建学习路线节点（作者/learning_path.official.manage）
-         * @description 只有路线作者或拥有 learning_path.official.manage 者可以写入；官方路线与已下架路线 仅拥有 learning_path.official.manage 者可以写入（learning_path.admin.read 只读，不参与写授权）。 校验：标题 1–100 字、描述不超过 50000 字；`problemIds` 为 1–50 道不重复且存在的题目， 免费路线要求题目公开，付费路线要求题目未公开； `requiredCount` 为 1–题目数，未提交时默认等于题目数；`parentId` 必须属于同一路线， 不能是自身或形成环，节点树最大深度 8 层；`parentId` 未提交时为根节点。
+         * @description 只有路线作者或拥有 learning_path.official.manage 者可以写入；官方路线与已下架路线 仅拥有 learning_path.official.manage 者可以写入（learning_path.admin.read 只读，不参与写授权）。 校验：标题 1–100 字、描述不超过 50000 字；`problemIds` 为 1–50 道不重复且存在的题目； 公开题始终可选，自己的隐藏题或管理员也可选； `requiredCount` 为 1–题目数，未提交时默认等于题目数；`parentId` 必须属于同一路线， 不能是自身或形成环，节点树最大深度 8 层；`parentId` 未提交时为根节点。
          */
         post: {
             parameters: {
@@ -13958,7 +14118,12 @@ export interface components {
             id: number;
             title: string;
             descriptionMd: string;
+            /** @description 外链封面地址 */
             coverUrl: string;
+            /** @description 实际展示地址：上传封面优先，否则回退 coverUrl */
+            coverImageUrl: string;
+            /** @description 当前是否使用上传封面 */
+            coverUploaded: boolean;
             /** @description 官方路线；官方路线强制公开 */
             isOfficial: boolean;
             /** @description 公开自定义路线；私有路线仅作者与拥有 learning_path.admin.read 或 learning_path.official.manage 者可见 */
@@ -14010,7 +14175,7 @@ export interface components {
             sortOrder?: number;
             /**
              * Format: int64
-             * @description 付费金币；大于 0 时路线引用的题目必须未公开
+             * @description 付费金币；大于 0 不再限制题目可见性
              * @default 0
              */
             priceCoins: number;
@@ -14029,6 +14194,13 @@ export interface components {
             difficulty: number;
             /** @description 当前查看者是否在该题目上有 AC；游客恒为 false；不影响节点 solvedCount 与完成锁存 */
             solved: boolean;
+            /**
+             * Format: int64
+             * @description 题目创建者用户 id；0 表示历史无主题目
+             */
+            createdBy: number;
+            /** @description 题目当前是否公开 */
+            isPublic: boolean;
         };
         /** @description 学习路线树中的一个节点；`children` 递归嵌套，按 `sortOrder`、`id` 排序。 */
         LearningPathNodeItem: {
@@ -14102,6 +14274,16 @@ export interface components {
         };
         LearningTreeResponse: components["schemas"]["Envelope"] & {
             data: components["schemas"]["LearningTree"];
+        };
+        LearningPathHideProblemsResult: {
+            /**
+             * Format: int64
+             * @description 本次新隐藏的题目数量；已隐藏题目不重复计数
+             */
+            hiddenCount: number;
+        };
+        LearningPathHideProblemsResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["LearningPathHideProblemsResult"];
         };
         LearningPathDeleteResponse: components["schemas"]["Envelope"] & {
             data: {

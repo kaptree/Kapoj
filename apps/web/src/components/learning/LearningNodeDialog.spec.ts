@@ -47,7 +47,15 @@ function problem(id: number, title: string): ProblemListItem {
 }
 
 function summary(problemId: number, title = `题目 ${problemId}`) {
-  return { problemId, title, slug: `problem-${problemId}`, difficulty: 1, solved: false }
+  return {
+    problemId,
+    title,
+    slug: `problem-${problemId}`,
+    difficulty: 1,
+    solved: false,
+    createdBy: 1,
+    isPublic: true,
+  }
 }
 
 function node(overrides: Partial<LearningPathNodeItem> = {}): LearningPathNodeItem {
@@ -127,10 +135,6 @@ describe('LearningNodeDialog', () => {
     selects[1]!.vm.$emit('change', { originalEvent: new Event('change'), value: 101 })
     await nextTick()
     selects[1]!.vm.$emit('change', { originalEvent: new Event('change'), value: 102 })
-    await nextTick()
-
-    const numbers = wrapper.findAllComponents(InputNumber)
-    numbers[1]!.vm.$emit('update:modelValue', 1)
     await nextTick()
 
     dialogButton('保存')!.click()
@@ -222,6 +226,18 @@ describe('LearningNodeDialog', () => {
     await flushPromises()
 
     expect(listProblems).toHaveBeenLastCalledWith({ keyword: 'two', pageSize: 20 })
+    wrapper.unmount()
+  })
+
+  it('includes hidden problems only for managers', async () => {
+    const wrapper = mountDialog({ canManageAll: true })
+    await flushPromises()
+
+    expect(listProblems).toHaveBeenCalledWith({
+      scope: 'all',
+      includeHidden: true,
+      pageSize: 100,
+    })
     wrapper.unmount()
   })
 

@@ -145,19 +145,6 @@ func (r *Repository) CanAccessPaidPath(ctx context.Context, userID, pathID int64
 	return allowed, err
 }
 
-// IsProblemInPaidPath reports whether an active paid path references the problem.
-func (r *Repository) IsProblemInPaidPath(ctx context.Context, problemID int64) (bool, error) {
-	var exists bool
-	err := r.db.WithContext(ctx).Raw(`
-		SELECT EXISTS (
-			SELECT 1 FROM learning_path_nodes AS n
-			JOIN learning_paths AS p ON p.id = n.path_id
-			WHERE p.is_active = true AND p.price_coins > 0
-			  AND n.problem_ids_json @> jsonb_build_array(?::bigint)
-		)`, problemID).Scan(&exists).Error
-	return exists, err
-}
-
 // CanAccessPaidProblem reports whether the user bought (or authored) an active
 // paid path that references the problem.
 func (r *Repository) CanAccessPaidProblem(ctx context.Context, userID, problemID int64) (bool, error) {

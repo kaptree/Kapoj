@@ -11,6 +11,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
     title: '算法入门',
     descriptionMd: '',
     coverUrl: '',
+    coverImageUrl: '',
+    coverUploaded: false,
     isOfficial: true,
     isPublic: true,
     isActive: true,
@@ -43,6 +45,8 @@ function problem(problemId: number, solved: boolean): LearningProblemSummary {
     slug: `problem-${problemId}`,
     difficulty: 1,
     solved,
+    createdBy: 1,
+    isPublic: true,
   }
 }
 

@@ -3,6 +3,7 @@ package learning
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // pathItemColumns selects path metadata plus author, node count and the
 // viewer's stored completed-node count. The first argument is the viewer ID.
 const pathItemColumns = `p.id, p.title, p.description_md, p.cover_url,
+	p.cover_key, p.cover_content_type,
 	p.is_official, p.is_public, p.is_active, p.sort_order,
 	p.price_coins, p.participant_count, p.recommend_count,
 	p.created_at, p.updated_at,
@@ -54,6 +56,8 @@ type pathRow struct {
 	Title            string
 	DescriptionMD    string
 	CoverURL         string
+	CoverKey         string
+	CoverContentType string
 	IsOfficial       bool
 	IsPublic         bool
 	IsActive         bool
@@ -74,11 +78,19 @@ type pathRow struct {
 }
 
 func (r pathRow) item() PathItem {
+	coverImageURL := r.CoverURL
+	coverUploaded := r.CoverKey != ""
+	if coverUploaded {
+		coverImageURL = "/api/learning-paths/" + strconv.FormatInt(r.ID, 10) +
+			"/cover?v=" + strconv.FormatInt(r.UpdatedAt.UnixNano(), 10)
+	}
 	return PathItem{
 		ID:            r.ID,
 		Title:         r.Title,
 		DescriptionMD: r.DescriptionMD,
 		CoverURL:      r.CoverURL,
+		CoverImageURL: coverImageURL,
+		CoverUploaded: coverUploaded,
 		IsOfficial:    r.IsOfficial,
 		IsPublic:      r.IsPublic,
 		IsActive:      r.IsActive,
@@ -114,8 +126,8 @@ func (r *Repository) FindByID(ctx context.Context, id int64) (*LearningPath, err
 }
 
 var pathUpdateColumns = []string{
-	"title", "description_md", "cover_url", "is_official", "is_public",
-	"is_active", "sort_order", "price_coins", "updated_at",
+	"title", "description_md", "cover_url", "cover_key", "cover_content_type",
+	"is_official", "is_public", "is_active", "sort_order", "price_coins", "updated_at",
 }
 
 func (r *Repository) Update(ctx context.Context, p *LearningPath) error {
@@ -213,6 +225,18 @@ func (r *Repository) Item(ctx context.Context, viewerID, id int64) (*PathItem, e
 	return &item, nil
 }
 
+// HideProblems marks the caller's public problems as private. The ownership
+// condition is enforced in SQL as well as by the service layer.
+func (r *Repository) HideProblems(ctx context.Context, ownerID int64, ids []int64) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	res := r.db.WithContext(ctx).Table("problems").
+		Where("id IN ? AND created_by = ? AND is_public = true", ids, ownerID).
+		Updates(map[string]any{"is_public": false, "updated_at": time.Now().UTC()})
+	return res.RowsAffected, res.Error
+}
+
 // IsProblemInActivePath reports whether the problem is referenced by any node
 // of an active (not soft-deleted) learning path.
 func (r *Repository) IsProblemInActivePath(ctx context.Context, problemID int64) (bool, error) {
@@ -227,9 +251,9 @@ func (r *Repository) IsProblemInActivePath(ctx context.Context, problemID int64)
 	return exists, err
 }
 
-// CountUnavailableNodeProblems counts distinct problems referenced by the
-// path's nodes that no longer exist or are not public.
-func (r *Repository) CountUnavailableNodeProblems(ctx context.Context, pathID int64) (int64, error) {
+// CountMissingNodeProblems counts distinct problems referenced by the path's
+// nodes that no longer exist. Hidden problems remain valid path content.
+func (r *Repository) CountMissingNodeProblems(ctx context.Context, pathID int64) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT COUNT(*)
@@ -240,7 +264,7 @@ func (r *Repository) CountUnavailableNodeProblems(ctx context.Context, pathID in
 			WHERE path_id = ?
 		) AS refs
 		LEFT JOIN problems AS p ON p.id = refs.problem_id
-		WHERE p.id IS NULL OR p.is_public = false`, pathID).Scan(&count).Error
+		WHERE p.id IS NULL`, pathID).Scan(&count).Error
 	return count, err
 }
 
@@ -321,7 +345,7 @@ func (r *Repository) ProblemSummaries(ctx context.Context, ids []int64, includeP
 	}
 	var rows []ProblemSummary
 	q := r.db.WithContext(ctx).Table("problems").
-		Select("id AS problem_id, title, slug, difficulty")
+		Select("id AS problem_id, title, slug, difficulty, created_by, is_public")
 	if !includePrivate {
 		q = q.Where("is_public = ?", true)
 	}
@@ -337,9 +361,10 @@ func (r *Repository) ProblemSummaries(ctx context.Context, ids []int64, includeP
 
 // ProblemState is the internal visibility state used while validating nodes.
 type ProblemState struct {
-	ID       int64  `gorm:"column:id"`
-	Title    string `gorm:"column:title"`
-	IsPublic bool   `gorm:"column:is_public"`
+	ID        int64  `gorm:"column:id"`
+	Title     string `gorm:"column:title"`
+	IsPublic  bool   `gorm:"column:is_public"`
+	CreatedBy int64  `gorm:"column:created_by"`
 }
 
 // ProblemStates returns existence and visibility for the given problem IDs.
@@ -350,7 +375,7 @@ func (r *Repository) ProblemStates(ctx context.Context, ids []int64) (map[int64]
 	}
 	var rows []ProblemState
 	if err := r.db.WithContext(ctx).Table("problems").
-		Select("id, title, is_public").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+		Select("id, title, is_public, created_by").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range rows {

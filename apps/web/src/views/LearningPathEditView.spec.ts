@@ -11,6 +11,7 @@ import {
   deleteLearningNode,
   deleteLearningPath,
   getLearningTree,
+  hideLearningPathProblems,
   updateLearningNode,
   updateLearningPath,
 } from '@/api/learning'
@@ -33,6 +34,7 @@ vi.mock('primevue/useconfirm', () => ({ useConfirm: () => confirm }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/api/learning', () => ({
   getLearningTree: vi.fn(),
+  hideLearningPathProblems: vi.fn(),
   createLearningPath: vi.fn(),
   updateLearningPath: vi.fn(),
   deleteLearningPath: vi.fn(),
@@ -64,6 +66,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
     title: '算法入门',
     descriptionMd: '从零开始学习。',
     coverUrl: '',
+    coverImageUrl: '',
+    coverUploaded: false,
     isOfficial: false,
     isPublic: true,
     isActive: true,
@@ -98,6 +102,18 @@ function node(overrides: Partial<LearningPathNodeItem> = {}): LearningPathNodeIt
     status: 'active',
     children: [],
     ...overrides,
+  }
+}
+
+function summary(problemId: number, createdBy = 1) {
+  return {
+    problemId,
+    title: `题目 ${problemId}`,
+    slug: `problem-${problemId}`,
+    difficulty: 1,
+    solved: false,
+    createdBy,
+    isPublic: true,
   }
 }
 
@@ -143,6 +159,7 @@ beforeEach(() => {
   auth.can.mockReturnValue(false)
   auth.isSuperAdmin = false
   vi.mocked(getLearningTree).mockReset()
+  vi.mocked(hideLearningPathProblems).mockReset()
   vi.mocked(createLearningPath).mockReset()
   vi.mocked(updateLearningPath).mockReset()
   vi.mocked(deleteLearningPath).mockReset()
@@ -192,7 +209,7 @@ describe('LearningPathEditView', () => {
     wrapper.unmount()
   })
 
-  it('shows a price field to authors but sort order only to official managers', async () => {
+  it('never exposes path sorting in the author editor, even to managers', async () => {
     vi.mocked(getLearningTree).mockResolvedValue({ path: path(), nodes: [] })
     let { wrapper } = await mountPage('/learning-paths/3/edit')
     await flushPromises()
@@ -204,7 +221,7 @@ describe('LearningPathEditView', () => {
     auth.can.mockImplementation((code) => code === PERM.learningPath.official.manage)
     ;({ wrapper } = await mountPage('/learning-paths/3/edit'))
     await flushPromises()
-    expect(wrapper.find('[data-test="path-sort"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="path-sort"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -319,34 +336,6 @@ describe('LearningPathEditView', () => {
     wrapper.unmount()
   })
 
-  it('moves a node up and only reindexes changed siblings', async () => {
-    const nodes = [
-      node({ id: 1, title: '节点1', sortOrder: 1 }),
-      node({ id: 2, title: '节点2', sortOrder: 2 }),
-    ]
-    vi.mocked(getLearningTree).mockResolvedValue({ path: path(), nodes })
-    vi.mocked(updateLearningNode).mockResolvedValue(node())
-    const { wrapper } = await mountPage('/learning-paths/3/edit')
-
-    const row = wrapper.findAll('tr').find((tr) => tr.text().includes('节点2'))!
-    await rowButtons(row.element, '上移')!.click()
-    await flushPromises()
-
-    expect(updateLearningNode).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(updateLearningNode).mock.calls[0]).toEqual([
-      3,
-      2,
-      expect.objectContaining({ sortOrder: 1, title: '节点2' }),
-    ])
-    expect(vi.mocked(updateLearningNode).mock.calls[1]).toEqual([
-      3,
-      1,
-      expect.objectContaining({ sortOrder: 2, title: '节点1' }),
-    ])
-    expect(getLearningTree).toHaveBeenCalledTimes(2)
-    wrapper.unmount()
-  })
-
   it('deletes the path after confirmation and returns to the list', async () => {
     vi.mocked(getLearningTree).mockResolvedValue({ path: path(), nodes: [] })
     const { wrapper, router } = await mountPage('/learning-paths/3/edit')
@@ -361,6 +350,47 @@ describe('LearningPathEditView', () => {
 
     expect(deleteLearningPath).toHaveBeenCalledWith(3)
     expect(router.currentRoute.value.fullPath).toBe('/learning-paths')
+    wrapper.unmount()
+  })
+
+  it('enables one-click hide only when every path problem belongs to the author', async () => {
+    auth.user = { id: 1 } as Me
+    vi.mocked(getLearningTree).mockResolvedValue({
+      path: path(),
+      nodes: [node({ id: 1, problemIds: [101, 102], problems: [summary(101), summary(102)] })],
+    })
+    vi.mocked(hideLearningPathProblems).mockResolvedValue({ hiddenCount: 2 })
+    const { wrapper } = await mountPage('/learning-paths/3/edit')
+
+    const hide = () => wrapper.find('[data-test="hide-path-problems"]')
+    expect(hide().attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).toContain('本路线题目均由你创建')
+
+    await hide().trigger('click')
+    expect(confirm.require).toHaveBeenCalledTimes(1)
+    const options = confirm.require.mock.calls[0]![0] as { accept?: () => void }
+    options.accept?.()
+    await flushPromises()
+
+    expect(hideLearningPathProblems).toHaveBeenCalledWith(3)
+    expect(toast.add).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summary: '已隐藏 2 道题目' }),
+    )
+    expect(getLearningTree).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it("disables one-click hide when a path contains someone else's problem", async () => {
+    auth.user = { id: 1 } as Me
+    vi.mocked(getLearningTree).mockResolvedValue({
+      path: path({ priceCoins: 10 }),
+      nodes: [node({ id: 1, problemIds: [101, 102], problems: [summary(101), summary(102, 2)] })],
+    })
+    const { wrapper } = await mountPage('/learning-paths/3/edit')
+
+    expect(wrapper.find('[data-test="hide-path-problems"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('路线包含他人创建的题目')
+    expect(wrapper.find('[data-test="path-price"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

@@ -238,8 +238,8 @@ onMounted(load)
           >
             <RouterLink :to="`/learning-paths/${item.id}`" class="path-cover">
               <img
-                v-if="item.coverUrl"
-                :src="item.coverUrl"
+                v-if="item.coverImageUrl || item.coverUrl"
+                :src="item.coverImageUrl || item.coverUrl"
                 :alt="item.title"
                 class="path-cover__img"
               />

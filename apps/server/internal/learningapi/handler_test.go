@@ -52,7 +52,7 @@ func newFx(t *testing.T) *fx {
 	require.NoError(t, err)
 	h := router.New(router.Deps{
 		DB: g, Redis: rdb, Storage: store, Enqueuer: noopQueue{},
-		Learning: learning.NewService(learning.NewRepository(g)),
+		Learning: learning.NewService(learning.NewRepository(g), learning.WithStorage(store)),
 		RBAC:     rbacSvc,
 		Config: &config.Config{
 			JWTSecret: testJWTSecret, AccessTokenTTL: 15 * time.Minute,
@@ -456,8 +456,9 @@ func TestLearningPathPurchaseRecommendAndFilters(t *testing.T) {
 
 	var problemID int64
 	require.NoError(t, f.db.Raw(
-		`INSERT INTO problems (title, slug, statement_md, type, difficulty, time_limit_ms, memory_limit_mb, is_public, created_at, updated_at)
-		 VALUES ('付费题', 'paid-problem', '题干', 'objective', 1, 1000, 256, false, now(), now()) RETURNING id`,
+		`INSERT INTO problems (title, slug, statement_md, type, difficulty, time_limit_ms, memory_limit_mb, is_public, created_by, created_at, updated_at)
+		 VALUES ('付费题', 'paid-problem', '题干', 'objective', 1, 1000, 256, false, ?, now(), now()) RETURNING id`,
+		author,
 	).Scan(&problemID).Error)
 
 	w, resp := f.do(http.MethodPost, "/api/learning-paths", authorToken, map[string]any{
@@ -563,7 +564,7 @@ func TestLearningPathAPINodesAndTree(t *testing.T) {
 	problems := root["problems"].([]any)
 	require.Len(t, problems, 1)
 	summary := problems[0].(map[string]any)
-	assert.Len(t, summary, 5, "树返回 problemId/title/slug/difficulty/solved")
+	assert.Len(t, summary, 7, "树返回 problemId/title/slug/difficulty/solved/createdBy/isPublic")
 	assert.EqualValues(t, pub.ID, summary["problemId"])
 	assert.Equal(t, "题目-api-node-pub", summary["title"])
 	assert.Equal(t, "api-node-pub", summary["slug"])
@@ -855,8 +856,8 @@ func TestLearningPathTreeUsesAdminRead(t *testing.T) {
 		return nodes[0].(map[string]any)["problemIds"].([]any)
 	}
 
-	// 普通非作者只看到公开题 ID。
-	assert.Equal(t, []any{float64(pub.ID)}, nodeProblemIDs(otherToken))
+	// 普通非作者能看到存在的隐藏题 ID，但看不到缺失 ID。
+	assert.Equal(t, []any{float64(pub.ID), float64(hidden.ID)}, nodeProblemIDs(otherToken))
 	// 作者看到完整 ID。
 	assert.Equal(t, []any{float64(pub.ID), float64(hidden.ID), float64(999999)}, nodeProblemIDs(authorToken))
 	// admin.read（无 official.manage）也看到完整 ID。
@@ -918,4 +919,33 @@ func TestLearningPathWritesAudit(t *testing.T) {
 	w, _ = f.do(http.MethodDelete, "/api/learning-paths/"+itoa(customID), authorToken, nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, before, auditCount())
+}
+
+func TestLearningPathHideProblemsHTTP(t *testing.T) {
+	f := newFx(t)
+	authorID := f.user("hide-author", user.RoleUser)
+	token := f.token(authorID, user.RoleUser)
+
+	p := &problem.Problem{
+		Title: "隐藏题", Slug: "hide-problem", StatementMD: "题干",
+		Type: problem.TypeTraditional, Difficulty: 1,
+		TimeLimitMS: 1000, MemoryLimitMB: 256, IsPublic: true, CreatedBy: authorID,
+	}
+	require.NoError(t, f.db.Create(p).Error)
+
+	w, resp := f.do(http.MethodPost, "/api/learning-paths", token, map[string]any{"title": "隐藏路线"})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	pathID := int64(responseData(t, resp)["id"].(float64))
+
+	w, _ = f.do(http.MethodPost, "/api/learning-paths/"+strconv.FormatInt(pathID, 10)+"/nodes", token,
+		map[string]any{"title": "节点", "problemIds": []int64{p.ID}})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	w, resp = f.do(http.MethodPost, "/api/learning-paths/"+strconv.FormatInt(pathID, 10)+"/hide-problems", token, nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.EqualValues(t, 1, resp["data"].(map[string]any)["hiddenCount"])
+
+	var stored problem.Problem
+	require.NoError(t, f.db.First(&stored, p.ID).Error)
+	assert.False(t, stored.IsPublic)
 }

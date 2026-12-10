@@ -94,16 +94,19 @@ func TestTreeStructureAndGuestStatus(t *testing.T) {
 		assert.Equal(t, []int64{pubA.ID}, tree.Nodes[0].ProblemIDs, "公开题目 id 对所有查看者可见")
 		assert.Equal(t, learning.ProblemSummary{
 			ProblemID: pubA.ID, Title: "题目-tree-pub-a", Slug: "tree-pub-a", Difficulty: 1, Solved: false,
+			CreatedBy: e.author.ID, IsPublic: true,
 		}, tree.Nodes[0].Problems[0])
 
 		hiddenNode := tree.Nodes[0].Children[0]
-		assert.Empty(t, hiddenNode.Problems, "只返回公开题目摘要")
+		require.Len(t, hiddenNode.Problems, 1)
+		assert.Equal(t, willHide.ID, hiddenNode.Problems[0].ProblemID)
+		assert.False(t, hiddenNode.Problems[0].IsPublic, "隐藏题仍通过路线展示")
 		if fullProblemIDs {
 			assert.Equal(t, []int64{willHide.ID, 999999}, hiddenNode.ProblemIDs,
 				"作者/管理员保留完整存储的题目 id 供编辑")
 		} else {
-			assert.Empty(t, hiddenNode.ProblemIDs,
-				"游客/其他用户只看到公开题目 id，不泄露已下线或缺失题目")
+			assert.Equal(t, []int64{willHide.ID}, hiddenNode.ProblemIDs,
+				"访客能看到存在的隐藏题 id，但不泄露缺失 id")
 		}
 	}
 

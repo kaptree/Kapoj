@@ -58,6 +58,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
     title: '算法入门',
     descriptionMd: '从零开始学习基础算法。',
     coverUrl: '',
+    coverImageUrl: '',
+    coverUploaded: false,
     isOfficial: true,
     isPublic: true,
     isActive: true,
@@ -126,6 +128,26 @@ describe('LearningPathListView', () => {
     expect(wrapper.text()).toContain('已完成 1 / 3 节点')
     expect(wrapper.text()).toContain('官方')
     expect(wrapper.find('a[href="/learning-paths/1"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('prefers the uploaded cover over the external URL', async () => {
+    vi.mocked(listLearningPaths).mockResolvedValue({
+      total: 1,
+      items: [
+        path({
+          coverUrl: 'https://example.com/external.png',
+          coverImageUrl: '/api/learning-paths/1/cover?v=2',
+          coverUploaded: true,
+        }),
+      ],
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.path-cover__img').attributes('src')).toBe(
+      '/api/learning-paths/1/cover?v=2',
+    )
     wrapper.unmount()
   })
 
