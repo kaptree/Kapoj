@@ -265,6 +265,7 @@ describe('LearningPathListView', () => {
     let wrapper = mountView()
     await flushPromises()
     expect(wrapper.findAll('a[href="/learning-paths/1/edit"]').length).toBe(1)
+    expect(wrapper.find('a[href="/learning-paths/1/edit"] .pi-pencil').exists()).toBe(true)
     expect(wrapper.findAll('a[href="/learning-paths/2/edit"]').length).toBe(0)
     wrapper.unmount()
 

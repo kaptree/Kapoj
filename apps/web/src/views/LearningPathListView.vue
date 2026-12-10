@@ -293,8 +293,11 @@ onMounted(load)
                 v-if="canEdit(item)"
                 :to="`/learning-paths/${item.id}/edit`"
                 class="path-edit"
+                aria-label="编辑学习路线"
+                title="编辑学习路线"
               >
-                编辑
+                <i class="pi pi-pencil" aria-hidden="true" />
+                <span class="visually-hidden">编辑</span>
               </RouterLink>
             </div>
           </AppSurface>
@@ -467,15 +470,36 @@ onMounted(load)
 }
 
 .path-edit {
+  display: inline-flex;
   align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   color: var(--kapoj-primary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
   text-decoration: none;
+  background: var(--kapoj-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--kapoj-brand) 24%, transparent);
+  border-radius: 8px;
+  transition:
+    color var(--kapoj-transition),
+    background var(--kapoj-transition),
+    border-color var(--kapoj-transition),
+    transform var(--kapoj-transition);
 }
 
 .path-edit:hover {
-  text-decoration: underline;
+  color: var(--kapoj-primary-strong);
+  text-decoration: none;
+  background: var(--kapoj-surface-hover);
+  border-color: var(--kapoj-brand);
+  transform: translateY(-1px);
+}
+
+.path-edit:focus-visible {
+  outline: 2px solid var(--kapoj-border-focus);
+  outline-offset: 2px;
 }
 
 @media (max-width: 860px) {
