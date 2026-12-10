@@ -16,6 +16,7 @@ import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
+import LearningPathNodeSortDialog from '@/components/admin/LearningPathNodeSortDialog.vue'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
@@ -45,6 +46,9 @@ const items = ref<LearningPathItem[]>([])
 const typeFilter = ref<TypeFilter>('all')
 const statusFilter = ref<StatusFilter>('all')
 const loading = ref(false)
+const sorting = ref(false)
+const nodeSortVisible = ref(false)
+const nodeSortPath = ref<LearningPathItem | null>(null)
 const error = ref('')
 
 const filteredItems = computed<LearningPathItem[]>(() =>
@@ -144,6 +148,49 @@ async function doRestore(item: LearningPathItem) {
   } catch (e) {
     fail(e, '恢复失败')
   }
+}
+
+function pathInput(item: LearningPathItem, sortOrder: number) {
+  return {
+    title: item.title,
+    descriptionMd: item.descriptionMd,
+    coverUrl: item.coverUrl,
+    isPublic: item.isPublic,
+    sortOrder,
+    priceCoins: item.priceCoins,
+    isActive: item.isActive,
+    isOfficial: item.isOfficial,
+  }
+}
+
+function canMovePath(item: LearningPathItem, delta: -1 | 1): boolean {
+  const group = items.value.filter((entry) => entry.isOfficial === item.isOfficial)
+  const index = group.findIndex((entry) => entry.id === item.id)
+  return index + delta >= 0 && index + delta < group.length
+}
+
+async function movePath(item: LearningPathItem, delta: -1 | 1) {
+  const group = items.value.filter((entry) => entry.isOfficial === item.isOfficial)
+  const index = group.findIndex((entry) => entry.id === item.id)
+  const target = index + delta
+  if (index < 0 || target < 0 || target >= group.length) return
+  const other = group[target]!
+  sorting.value = true
+  try {
+    await updateLearningPath(item.id, pathInput(item, other.sortOrder))
+    await updateLearningPath(other.id, pathInput(other, item.sortOrder))
+    toast.add({ severity: 'success', summary: '路线排序已更新', life: 3000 })
+    await load()
+  } catch (e) {
+    fail(e, '路线排序失败')
+  } finally {
+    sorting.value = false
+  }
+}
+
+function openNodeSort(item: LearningPathItem) {
+  nodeSortPath.value = item
+  nodeSortVisible.value = true
 }
 
 onMounted(load)
@@ -263,6 +310,29 @@ onMounted(load)
           <template #body="{ data }">
             <div class="row-actions">
               <Button
+                label="上移"
+                text
+                size="small"
+                data-test="path-sort-up"
+                :disabled="!canMovePath(data, -1) || sorting"
+                @click="movePath(data, -1)"
+              />
+              <Button
+                label="下移"
+                text
+                size="small"
+                data-test="path-sort-down"
+                :disabled="!canMovePath(data, 1) || sorting"
+                @click="movePath(data, 1)"
+              />
+              <Button
+                label="节点排序"
+                text
+                size="small"
+                data-test="path-node-sort"
+                @click="openNodeSort(data)"
+              />
+              <Button
                 as="router-link"
                 :to="`/learning-paths/${data.id}/edit`"
                 label="编辑"
@@ -297,6 +367,13 @@ onMounted(load)
         </template>
       </DataTable>
     </AppSurface>
+
+    <LearningPathNodeSortDialog
+      v-model:visible="nodeSortVisible"
+      :path-id="nodeSortPath?.id ?? null"
+      :title="nodeSortPath?.title ?? ''"
+      @saved="load"
+    />
   </div>
 </template>
 
