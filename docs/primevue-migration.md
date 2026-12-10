@@ -579,7 +579,7 @@ M4-C 排行榜、签到与 Rating 历史（UI-30）、M4-7 学习路线（UI-31�
 | 题库 `/problems` | 算法竞技场 | 5 档难度快捷筛选芯片（`DIFFICULTY_BANDS`，命中高亮、再点清除、写回 URL query）；通过/提交列新增 `.accept-progress` 细进度条（桌面表格 + 移动卡片）；编号列按难度档着色左缘 |
 | 题目详情 `/problems/:id` | 双栏工作台 | 样例输入/输出 `<pre>` 增加 `.sample-block`，复制按钮增加 `.sample-copy`；`.meta-item` 升级为 chip（surface-raised 底 + 999px 圆角） |
 | 比赛 `/contests` | 赛事竞技场 | 表格上方新增 `data-test="contest-spotlight"` 赛事速览区：进行中（live 脉冲）/ 即将开始（真实开始时间倒计时，1s ticker）/ 最近结束 三组，各取 3 条真实数据，读取失败整组隐藏；完整列表与筛选保留 |
-| 排行榜 `/leaderboard` | 码榜（Code Board） | 四榜卡片改为终端窗格语言（`board-card--terminal`、等宽头部）；排名行改为行号 gutter（01…）+ 前三名 `#N` 冠军块（金/银/铜保留，附 ▌ 光标闪烁）；Rating 卡静态扫描线纹理；完整表格沿用 DataTable |
+| 排行榜 `/leaderboard` | 码榜（Code Board） | 四榜卡片改为终端窗格语言（`board-card--terminal`、等宽头部）；排名行改为行号 gutter（01…）+ 前三名 `#N` 冠军块（金/银/铜保留，附 ▌ 光标闪烁）；Rating 卡静态扫描线纹理；点击卡片后以 FLIP 放大动画展开为占满右侧的浮层面板（`board-overlay`，四榜 Tab + 分页 + Esc/关闭按钮/点击遮罩关闭、锁定页面滚动），不再使用底部「完整排名」板块 |
 
 ### 约束遵守
 
