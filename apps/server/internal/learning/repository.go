@@ -213,6 +213,18 @@ func (r *Repository) Item(ctx context.Context, viewerID, id int64) (*PathItem, e
 	return &item, nil
 }
 
+// HideProblems marks the caller's public problems as private. The ownership
+// condition is enforced in SQL as well as by the service layer.
+func (r *Repository) HideProblems(ctx context.Context, ownerID int64, ids []int64) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	res := r.db.WithContext(ctx).Table("problems").
+		Where("id IN ? AND created_by = ? AND is_public = true", ids, ownerID).
+		Updates(map[string]any{"is_public": false, "updated_at": time.Now().UTC()})
+	return res.RowsAffected, res.Error
+}
+
 // IsProblemInActivePath reports whether the problem is referenced by any node
 // of an active (not soft-deleted) learning path.
 func (r *Repository) IsProblemInActivePath(ctx context.Context, problemID int64) (bool, error) {

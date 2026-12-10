@@ -53,6 +53,7 @@ func RegisterRoutes(r gin.IRouter, s *learning.Service, opts ...Options) {
 	r.POST("/learning-paths/:id/nodes", middleware.RequireAuth(), load, audit, h.createNode)
 	r.PUT("/learning-paths/:id/nodes/:nodeId", middleware.RequireAuth(), load, audit, h.updateNode)
 	r.DELETE("/learning-paths/:id/nodes/:nodeId", middleware.RequireAuth(), load, audit, h.deleteNode)
+	r.POST("/learning-paths/:id/hide-problems", middleware.RequireAuth(), load, audit, h.hideProblems)
 }
 
 type handler struct {
@@ -285,6 +286,19 @@ func (h *handler) updateNode(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, item)
+}
+
+func (h *handler) hideProblems(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	count, err := h.svc.HidePathProblems(c.Request.Context(), viewer(c), id)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, gin.H{"hiddenCount": count})
 }
 
 func (h *handler) deleteNode(c *gin.Context) {
