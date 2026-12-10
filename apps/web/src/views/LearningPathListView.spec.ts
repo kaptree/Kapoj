@@ -131,6 +131,26 @@ describe('LearningPathListView', () => {
     wrapper.unmount()
   })
 
+  it('prefers the uploaded cover over the external URL', async () => {
+    vi.mocked(listLearningPaths).mockResolvedValue({
+      total: 1,
+      items: [
+        path({
+          coverUrl: 'https://example.com/external.png',
+          coverImageUrl: '/api/learning-paths/1/cover?v=2',
+          coverUploaded: true,
+        }),
+      ],
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.path-cover__img').attributes('src')).toBe(
+      '/api/learning-paths/1/cover?v=2',
+    )
+    wrapper.unmount()
+  })
+
   it('shows 公开/私有 tags for custom paths', async () => {
     vi.mocked(listLearningPaths).mockResolvedValue({
       total: 2,
