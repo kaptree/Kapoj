@@ -844,29 +844,29 @@ onBeforeUnmount(() => {
 }
 
 .hero__code-line:nth-of-type(2) {
-  left: 7%;
-  bottom: 22%;
+  right: 8%;
+  bottom: 30%;
   width: 128px;
 }
 
 .hero__code-line.is-short {
-  left: 10%;
-  bottom: 14%;
+  right: 12%;
+  bottom: 21%;
   width: 78px;
-  background: color-mix(in srgb, var(--kapoj-brand) 16%, transparent);
+  background: color-mix(in srgb, var(--kapoj-brand) 22%, transparent);
 }
 
 .hero__code-line.is-faint {
-  left: 6%;
-  bottom: 6%;
+  right: 6%;
+  bottom: 12%;
   width: 190px;
-  opacity: 0.6;
+  opacity: 0.75;
 }
 
 .hero__code-path {
   position: absolute;
-  left: 5%;
-  bottom: 31%;
+  right: 4%;
+  bottom: 40%;
   display: flex;
   gap: 26px;
   align-items: center;
@@ -877,8 +877,8 @@ onBeforeUnmount(() => {
     var(--kapoj-border-strong) 0 6px,
     transparent 6px 18px
   );
-  -webkit-mask-image: linear-gradient(90deg, black 30%, transparent 96%);
-  mask-image: linear-gradient(90deg, black 30%, transparent 96%);
+  -webkit-mask-image: linear-gradient(270deg, black 30%, transparent 96%);
+  mask-image: linear-gradient(270deg, black 30%, transparent 96%);
 }
 
 .hero__code-path i {
