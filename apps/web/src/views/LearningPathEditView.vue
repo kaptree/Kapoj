@@ -19,15 +19,9 @@ import {
   deleteLearningNode,
   deleteLearningPath,
   getLearningTree,
-  updateLearningNode,
   updateLearningPath,
 } from '@/api/learning'
-import type {
-  LearningNodeInput,
-  LearningPathInput,
-  LearningPathItem,
-  LearningPathNodeItem,
-} from '@/api/types'
+import type { LearningPathInput, LearningPathItem, LearningPathNodeItem } from '@/api/types'
 import LearningNodeDialog from '@/components/learning/LearningNodeDialog.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
@@ -39,13 +33,7 @@ import AppSurface from '@/components/ui/AppSurface.vue'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/theme/theme'
-import {
-  findLearningNode,
-  flattenLearningNodes,
-  learningStatusLabel,
-  learningStatusSeverity,
-  siblingNodes,
-} from '@/utils/learning'
+import { flattenLearningNodes, learningStatusLabel, learningStatusSeverity } from '@/utils/learning'
 import { validateCoverUrl } from '@/validation'
 
 const route = useRoute()
@@ -64,7 +52,6 @@ const isEdit = computed(() => pathId.value !== null)
 
 const canManageOfficial = computed(() => auth.can(PERM.learningPath.official.manage))
 const showOfficialToggle = computed(() => !isEdit.value && canManageOfficial.value)
-const isPaidPath = computed(() => form.priceCoins > 0)
 
 const form = reactive({
   title: '',
@@ -78,7 +65,6 @@ const form = reactive({
 
 const loading = ref(false)
 const saving = ref(false)
-const reordering = ref(false)
 const loadError = ref('')
 const path = ref<LearningPathItem | null>(null)
 const nodes = ref<LearningPathNodeItem[]>([])
@@ -273,65 +259,6 @@ function onNodeSaved() {
   void load()
 }
 
-function siblingsOf(node: LearningPathNodeItem): LearningPathNodeItem[] {
-  if (node.parentId === null) return siblingNodes(nodes.value, null)
-  const parent = findLearningNode(nodes.value, node.parentId)
-  return siblingNodes(parent?.children ?? [], node.parentId)
-}
-
-function canMoveUp(node: LearningPathNodeItem): boolean {
-  const siblings = siblingsOf(node)
-  return siblings.findIndex((sibling) => sibling.id === node.id) > 0
-}
-
-function canMoveDown(node: LearningPathNodeItem): boolean {
-  const siblings = siblingsOf(node)
-  const index = siblings.findIndex((sibling) => sibling.id === node.id)
-  return index >= 0 && index < siblings.length - 1
-}
-
-function toNodeInput(node: LearningPathNodeItem, sortOrder: number): LearningNodeInput {
-  return {
-    title: node.title,
-    descriptionMd: node.descriptionMd,
-    parentId: node.parentId,
-    problemIds: [...node.problemIds],
-    sortOrder,
-    requiredCount: node.requiredCount,
-  }
-}
-
-async function moveNode(node: LearningPathNodeItem, delta: -1 | 1) {
-  const siblings = siblingsOf(node)
-  const index = siblings.findIndex((sibling) => sibling.id === node.id)
-  if (index < 0) return
-  const target = index + delta
-  if (target < 0 || target >= siblings.length) return
-
-  const reordered = [...siblings]
-  ;[reordered[index], reordered[target]] = [reordered[target]!, reordered[index]!]
-  const updates = reordered
-    .map((sibling, i) => ({ node: sibling, sortOrder: i + 1 }))
-    .filter(({ node: sibling, sortOrder }) => sibling.sortOrder !== sortOrder)
-
-  reordering.value = true
-  try {
-    for (const { node: sibling, sortOrder } of updates) {
-      await updateLearningNode(pathId.value!, sibling.id, toNodeInput(sibling, sortOrder))
-    }
-    await load()
-  } catch (e) {
-    toast.add({
-      severity: 'error',
-      summary: '排序失败',
-      detail: e instanceof ApiError ? e.message : '排序失败，请稍后再试',
-      life: 4000,
-    })
-  } finally {
-    reordering.value = false
-  }
-}
-
 function confirmDeleteNode(node: LearningPathNodeItem) {
   confirm.require({
     header: '删除节点',
@@ -437,16 +364,6 @@ async function doDeleteNode(node: LearningPathNodeItem) {
             />
           </AppFormField>
 
-          <AppFormField v-if="canManageOfficial" v-slot="{ id }" label="排序">
-            <InputNumber
-              v-model="form.sortOrder"
-              :input-id="id"
-              data-test="path-sort"
-              :min="0"
-              fluid
-            />
-          </AppFormField>
-
           <div class="toggle-block">
             <span class="toggle-label">选项</span>
             <div class="toggle-row">
@@ -518,20 +435,6 @@ async function doDeleteNode(node: LearningPathNodeItem) {
                   <Button label="添加子节点" text size="small" @click="openAddChild(node.data)" />
                   <Button label="编辑" text size="small" @click="openEdit(node.data)" />
                   <Button
-                    label="上移"
-                    text
-                    size="small"
-                    :disabled="!canMoveUp(node.data) || reordering"
-                    @click="moveNode(node.data, -1)"
-                  />
-                  <Button
-                    label="下移"
-                    text
-                    size="small"
-                    :disabled="!canMoveDown(node.data) || reordering"
-                    @click="moveNode(node.data, 1)"
-                  />
-                  <Button
                     label="删除"
                     text
                     size="small"
@@ -565,7 +468,6 @@ async function doDeleteNode(node: LearningPathNodeItem) {
       :nodes="nodes"
       :editing="nodeEditing"
       :parent-id="nodeParentId"
-      :paid="isPaidPath"
       :can-manage-all="canManageOfficial"
       @saved="onNodeSaved"
     />

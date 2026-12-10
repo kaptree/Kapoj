@@ -29,7 +29,6 @@ const props = defineProps<{
   nodes: LearningPathNodeItem[]
   editing: LearningPathNodeItem | null
   parentId: number | null
-  paid?: boolean
   canManageAll?: boolean
 }>()
 
@@ -136,12 +135,8 @@ watch(
 
 function problemQuery(keyword: string, pageSize: number) {
   const base = keyword ? { keyword, pageSize } : { pageSize }
-  if (!props.paid) return base
-  return {
-    ...base,
-    scope: props.canManageAll ? ('all' as const) : ('mine' as const),
-    includeHidden: true,
-  }
+  if (!props.canManageAll) return base
+  return { ...base, scope: 'all' as const, includeHidden: true }
 }
 
 async function loadProblems() {
@@ -327,20 +322,15 @@ async function save() {
         <p v-else class="problem-empty">尚未添加题目。</p>
       </AppFormField>
 
-      <div class="node-row">
-        <AppFormField label="完成题数" hint="1–题目数，默认等于题目数">
-          <InputNumber
-            v-model="form.requiredCount"
-            input-id="node-required"
-            :min="1"
-            fluid
-            @update:model-value="onRequiredCountChange"
-          />
-        </AppFormField>
-        <AppFormField label="排序">
-          <InputNumber v-model="form.sortOrder" input-id="node-sort" :min="0" fluid />
-        </AppFormField>
-      </div>
+      <AppFormField label="完成题数" hint="1–题目数，默认等于题目数">
+        <InputNumber
+          v-model="form.requiredCount"
+          input-id="node-required"
+          :min="1"
+          fluid
+          @update:model-value="onRequiredCountChange"
+        />
+      </AppFormField>
     </div>
 
     <template #footer>
@@ -360,12 +350,6 @@ async function save() {
 
 .node-error {
   width: 100%;
-}
-
-.node-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--kapoj-space-3);
 }
 
 .problem-table {

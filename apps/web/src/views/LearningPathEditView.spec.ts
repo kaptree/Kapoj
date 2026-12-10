@@ -194,7 +194,7 @@ describe('LearningPathEditView', () => {
     wrapper.unmount()
   })
 
-  it('shows a price field to authors but sort order only to official managers', async () => {
+  it('never exposes path sorting in the author editor, even to managers', async () => {
     vi.mocked(getLearningTree).mockResolvedValue({ path: path(), nodes: [] })
     let { wrapper } = await mountPage('/learning-paths/3/edit')
     await flushPromises()
@@ -206,7 +206,7 @@ describe('LearningPathEditView', () => {
     auth.can.mockImplementation((code) => code === PERM.learningPath.official.manage)
     ;({ wrapper } = await mountPage('/learning-paths/3/edit'))
     await flushPromises()
-    expect(wrapper.find('[data-test="path-sort"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="path-sort"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -317,34 +317,6 @@ describe('LearningPathEditView', () => {
     await flushPromises()
 
     expect(deleteLearningNode).toHaveBeenCalledWith(3, 2)
-    expect(getLearningTree).toHaveBeenCalledTimes(2)
-    wrapper.unmount()
-  })
-
-  it('moves a node up and only reindexes changed siblings', async () => {
-    const nodes = [
-      node({ id: 1, title: '节点1', sortOrder: 1 }),
-      node({ id: 2, title: '节点2', sortOrder: 2 }),
-    ]
-    vi.mocked(getLearningTree).mockResolvedValue({ path: path(), nodes })
-    vi.mocked(updateLearningNode).mockResolvedValue(node())
-    const { wrapper } = await mountPage('/learning-paths/3/edit')
-
-    const row = wrapper.findAll('tr').find((tr) => tr.text().includes('节点2'))!
-    await rowButtons(row.element, '上移')!.click()
-    await flushPromises()
-
-    expect(updateLearningNode).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(updateLearningNode).mock.calls[0]).toEqual([
-      3,
-      2,
-      expect.objectContaining({ sortOrder: 1, title: '节点2' }),
-    ])
-    expect(vi.mocked(updateLearningNode).mock.calls[1]).toEqual([
-      3,
-      1,
-      expect.objectContaining({ sortOrder: 2, title: '节点1' }),
-    ])
     expect(getLearningTree).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
