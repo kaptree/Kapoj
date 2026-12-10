@@ -19,10 +19,12 @@ import {
   deleteLearningNode,
   deleteLearningPath,
   getLearningTree,
+  hideLearningPathProblems,
   updateLearningPath,
 } from '@/api/learning'
 import type { LearningPathInput, LearningPathItem, LearningPathNodeItem } from '@/api/types'
 import LearningNodeDialog from '@/components/learning/LearningNodeDialog.vue'
+import LearningPathCoverField from '@/components/learning/LearningPathCoverField.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
@@ -65,10 +67,12 @@ const form = reactive({
 
 const loading = ref(false)
 const saving = ref(false)
+const hidingProblems = ref(false)
 const loadError = ref('')
 const path = ref<LearningPathItem | null>(null)
 const nodes = ref<LearningPathNodeItem[]>([])
 const expandedKeys = ref<Record<string, boolean>>({})
+const coverMode = ref<'url' | 'upload'>('url')
 
 const nodeDialogVisible = ref(false)
 const nodeEditing = ref<LearningPathNodeItem | null>(null)
@@ -83,6 +87,31 @@ const publicModel = computed({
 const forcePublic = computed(() => form.isOfficial)
 
 const treeNodes = computed<TreeNode[]>(() => nodes.value.map(toTreeNode))
+const problemRefs = computed(() =>
+  flattenLearningNodes(nodes.value).flatMap((node) => node.problemIds),
+)
+const problemSummaries = computed(() =>
+  flattenLearningNodes(nodes.value).flatMap((node) => node.problems),
+)
+const canHideProblems = computed(() => {
+  const uid = auth.user?.id
+  return (
+    Boolean(uid) &&
+    problemRefs.value.length > 0 &&
+    problemSummaries.value.length === problemRefs.value.length &&
+    problemSummaries.value.every((problem) => problem.createdBy === uid)
+  )
+})
+const hideReason = computed(() => {
+  if (problemRefs.value.length === 0) return '路线还没有题目。'
+  if (problemSummaries.value.length !== problemRefs.value.length) {
+    return '部分题目已不存在，请先修复节点。'
+  }
+  if (!canHideProblems.value) {
+    return '路线包含他人创建的题目，无法一键隐藏；仍可设置金币。'
+  }
+  return '本路线题目均由你创建，可以一键隐藏。'
+})
 
 function toTreeNode(node: LearningPathNodeItem): TreeNode {
   return {
@@ -100,6 +129,7 @@ function resetForm() {
   form.title = ''
   form.descriptionMd = ''
   form.coverUrl = ''
+  coverMode.value = 'url'
   form.isPublic = false
   form.isOfficial = route.query.official === 'true' && canManageOfficial.value
   form.sortOrder = 0
@@ -110,6 +140,7 @@ function fillForm(item: LearningPathItem) {
   form.title = item.title
   form.descriptionMd = item.descriptionMd
   form.coverUrl = item.coverUrl
+  coverMode.value = item.coverUploaded ? 'upload' : 'url'
   form.isPublic = item.isPublic
   form.isOfficial = item.isOfficial
   form.sortOrder = item.sortOrder
@@ -162,8 +193,10 @@ function cancel() {
 function validateForm(): string | null {
   const title = form.title.trim()
   if (title.length < 1 || title.length > 100) return '请填写标题（1–100 个字符）'
-  const coverError = validateCoverUrl(form.coverUrl)
-  if (coverError) return coverError
+  if (coverMode.value === 'url') {
+    const coverError = validateCoverUrl(form.coverUrl)
+    if (coverError) return coverError
+  }
   return null
 }
 
@@ -206,6 +239,43 @@ async function save() {
     })
   } finally {
     saving.value = false
+  }
+}
+
+function confirmHideProblems() {
+  confirm.require({
+    header: '一键隐藏本路线题目',
+    message: `将把本路线引用的 ${problemRefs.value.length} 道题目从题库公开列表隐藏；隐藏后仍会按路线权限展示。确定继续吗？`,
+    icon: 'pi pi-eye-slash',
+    acceptLabel: '隐藏题目',
+    rejectLabel: '取消',
+    acceptProps: { severity: 'warning' },
+    rejectProps: { severity: 'secondary', outlined: true },
+    accept: () => void doHideProblems(),
+  })
+}
+
+async function doHideProblems() {
+  if (!pathId.value) return
+  hidingProblems.value = true
+  try {
+    const result = await hideLearningPathProblems(pathId.value)
+    toast.add({
+      severity: 'success',
+      summary:
+        result.hiddenCount > 0 ? `已隐藏 ${result.hiddenCount} 道题目` : '没有新的题目需要隐藏',
+      life: 3000,
+    })
+    await load()
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: '隐藏失败',
+      detail: e instanceof ApiError ? e.message : '隐藏题目失败，请稍后再试',
+      life: 4000,
+    })
+  } finally {
+    hidingProblems.value = false
   }
 }
 
@@ -257,6 +327,11 @@ function openEdit(node: LearningPathNodeItem) {
 
 function onNodeSaved() {
   void load()
+}
+
+function onCoverUpdated(item: LearningPathItem) {
+  path.value = item
+  form.coverUrl = item.coverUrl
 }
 
 function confirmDeleteNode(node: LearningPathNodeItem) {
@@ -338,14 +413,14 @@ async function doDeleteNode(node: LearningPathNodeItem) {
             />
           </AppFormField>
 
-          <AppFormField v-slot="{ id }" label="封面链接">
-            <InputText
-              :id="id"
+          <AppFormField class="span-2" label="封面">
+            <LearningPathCoverField
               v-model="form.coverUrl"
-              class="path-cover"
-              maxlength="512"
-              fluid
-              placeholder="http(s) 封面地址（可选）"
+              v-model:mode="coverMode"
+              :path-id="pathId"
+              :image-url="path?.coverImageUrl ?? ''"
+              :uploaded="path?.coverUploaded ?? false"
+              @updated="onCoverUpdated"
             />
           </AppFormField>
 
@@ -363,6 +438,24 @@ async function doDeleteNode(node: LearningPathNodeItem) {
               fluid
             />
           </AppFormField>
+
+          <div class="hide-problems span-2" data-test="hide-problems-panel">
+            <div class="hide-problems__copy">
+              <h3>题目可见性</h3>
+              <p>{{ hideReason }}</p>
+            </div>
+            <Button
+              type="button"
+              label="一键隐藏本路线题目"
+              icon="pi pi-eye-slash"
+              severity="warning"
+              outlined
+              :disabled="!canHideProblems || hidingProblems"
+              :loading="hidingProblems"
+              data-test="hide-path-problems"
+              @click="confirmHideProblems"
+            />
+          </div>
 
           <div class="toggle-block">
             <span class="toggle-label">选项</span>
@@ -511,6 +604,30 @@ async function doDeleteNode(node: LearningPathNodeItem) {
 
 .span-2 {
   grid-column: 1 / -1;
+}
+
+.hide-problems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kapoj-space-3);
+  padding: var(--kapoj-space-3);
+  background: var(--kapoj-surface-raised);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-md);
+}
+
+.hide-problems__copy h3 {
+  margin: 0 0 2px;
+  color: var(--kapoj-text);
+  font-size: 0.9rem;
+}
+
+.hide-problems__copy p {
+  margin: 0;
+  color: var(--kapoj-text-muted);
+  font-size: 11px;
 }
 
 .toggle-block {
