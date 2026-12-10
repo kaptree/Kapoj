@@ -451,7 +451,7 @@ watch(activeTab, (key) => {
             class="board-row"
             :class="{ 'is-podium': row.rank <= 3, 'is-first': row.rank === 1 }"
           >
-            <span class="board-row__gutter num" aria-hidden="true">{{ pad2(row.rank) }}</span>
+            <span class="board-row__gutter num">{{ pad2(row.rank) }}</span>
             <span v-if="row.rank <= 3" class="board-row__rank">
               <span class="board-row__rank-hash num">#{{ row.rank }}</span>
             </span>
@@ -868,11 +868,9 @@ watch(activeTab, (key) => {
   }
 }
 
-/* Static scanline texture, rating board only; no motion. */
-.board-card--terminal[data-board='rating'] .board-card__head {
-  position: relative;
-}
-
+/* Static scanline texture, rating board only; no motion. The color layer
+   stays on the base rule's background shorthand — a color token inside
+   background-image would invalidate the whole declaration. */
 .board-card--terminal[data-board='rating'] {
   background-image:
     repeating-linear-gradient(
@@ -884,8 +882,7 @@ watch(activeTab, (key) => {
       120% 78% at 50% 0%,
       color-mix(in srgb, var(--board-accent) 12%, transparent) 0%,
       transparent 66%
-    ),
-    var(--kapoj-surface);
+    );
 }
 
 .board-row.is-first {

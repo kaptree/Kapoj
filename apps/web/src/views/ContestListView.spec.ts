@@ -104,6 +104,15 @@ describe('ContestListView', () => {
     wrapper.unmount()
   })
 
+  it('keeps the page structure with the spotlight inside the page container', async () => {
+    const { wrapper } = await mountPage()
+
+    expect(wrapper.find('.contests-page').exists()).toBe(true)
+    expect(wrapper.find('.contests-page [data-test="contest-spotlight"]').exists()).toBe(true)
+    expect(wrapper.find('.contests-page .contests-table').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('loads from the route query and renders a contest row', async () => {
     const { wrapper } = await mountPage(
       '/contests?keyword=spring&mode=icpc&status=running&mine=true&includeHidden=true&page=2',

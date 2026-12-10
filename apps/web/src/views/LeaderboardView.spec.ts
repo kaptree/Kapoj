@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import Paginator from 'primevue/paginator'
@@ -309,6 +310,34 @@ describe('LeaderboardView', () => {
     expect(card.find('.board-row__gutter').exists()).toBe(true)
     // Top-3 keep the gold/silver/bronze champion semantics.
     expect(card.find('.board-row.is-first').exists()).toBe(true)
+  })
+
+  it('keeps color tokens out of background-image layers', () => {
+    // A color is not a valid <image>: a bare var(--kapoj-surface) inside
+    // background-image invalidates the whole declaration at computed-value
+    // time, silently dropping every gradient layer on that element.
+    const src = readFileSync('src/views/LeaderboardView.vue', 'utf8')
+    const declarations = src.match(/background-image:[^;]+;/g) ?? []
+    expect(declarations.length).toBeGreaterThan(0)
+    for (const declaration of declarations) {
+      expect(declaration).not.toMatch(/var\(--kapoj-surface\)/)
+    }
+  })
+
+  it('announces the line-number gutter so ranks 4-10 stay readable', async () => {
+    const wrapper = await mountPage()
+    const gutter = wrapper.find('[data-board="rating"] .board-row__gutter')
+    expect(gutter.exists()).toBe(true)
+    expect(gutter.text()).toBe('01')
+    expect(gutter.attributes('aria-hidden')).toBeUndefined()
+  })
+
+  it('keeps the page structure with boards and full rankings inside the page container', async () => {
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('.leaderboard-page').exists()).toBe(true)
+    expect(wrapper.find('.leaderboard-page .boards-grid').exists()).toBe(true)
+    expect(wrapper.find('.leaderboard-page [data-test="full-rankings"]').exists()).toBe(true)
   })
 
   it('opens the four-board scoring rules dialog', async () => {
