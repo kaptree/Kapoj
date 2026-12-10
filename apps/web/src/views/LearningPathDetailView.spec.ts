@@ -70,7 +70,15 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
 }
 
 function problem(problemId: number, title = `题目 ${problemId}`, solved = false) {
-  return { problemId, title, slug: `problem-${problemId}`, difficulty: 1, solved, createdBy: 1, isPublic: true }
+  return {
+    problemId,
+    title,
+    slug: `problem-${problemId}`,
+    difficulty: 1,
+    solved,
+    createdBy: 1,
+    isPublic: true,
+  }
 }
 
 function node(overrides: Partial<LearningPathNodeItem> = {}): LearningPathNodeItem {
