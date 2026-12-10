@@ -11,9 +11,12 @@ import (
 )
 
 const (
-	defaultBadgeSize = 22
-	minBadgeSize     = 16
-	maxBadgeSize     = 48
+	defaultBadgeSize     = 22
+	minBadgeSize         = 16
+	maxBadgeSize         = 48
+	defaultCoverMaxBytes = 2 << 20
+	minCoverMaxBytes     = 1 << 20
+	maxCoverMaxBytes     = 20 << 20
 )
 
 // Service implements site configuration reads and writes.
@@ -117,11 +120,15 @@ func (s *Service) UpdateAppearance(ctx context.Context, actorID int64, in Appear
 	if in.BadgeSize < minBadgeSize || in.BadgeSize > maxBadgeSize {
 		return nil, httpx.ErrValidation(fmt.Sprintf("徽章大小需为 %d–%d px", minBadgeSize, maxBadgeSize))
 	}
+	if in.CoverMaxBytes < minCoverMaxBytes || in.CoverMaxBytes > maxCoverMaxBytes {
+		return nil, httpx.ErrValidation("学习路线封面大小需为 1–20 MiB")
+	}
 	settings, err := s.repo.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	settings.BadgeSize = in.BadgeSize
+	settings.CoverMaxBytes = in.CoverMaxBytes
 	settings.UpdatedBy = actorID
 	if err := s.repo.Update(ctx, settings); err != nil {
 		return nil, err
@@ -231,6 +238,19 @@ func (s *Service) thanksView(settings *Settings) *ThanksView {
 	return view
 }
 
+// LearningPathCoverMaxBytes exposes the admin-configured upload limit to the
+// learning path cover service.
+func (s *Service) LearningPathCoverMaxBytes(ctx context.Context) (int64, error) {
+	settings, err := s.repo.Get(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if settings.CoverMaxBytes < minCoverMaxBytes || settings.CoverMaxBytes > maxCoverMaxBytes {
+		return defaultCoverMaxBytes, nil
+	}
+	return settings.CoverMaxBytes, nil
+}
+
 // RecordVisit atomically increments the total visit counter and returns the new
 // value. showVisits only controls footer display, never counting.
 func (s *Service) RecordVisit(ctx context.Context) (int64, error) {
@@ -257,6 +277,10 @@ func (s *Service) view(settings *Settings, visitCount int64) *PublicView {
 	if badgeSize < minBadgeSize || badgeSize > maxBadgeSize {
 		badgeSize = defaultBadgeSize
 	}
+	coverMaxBytes := settings.CoverMaxBytes
+	if coverMaxBytes < minCoverMaxBytes || coverMaxBytes > maxCoverMaxBytes {
+		coverMaxBytes = defaultCoverMaxBytes
+	}
 
 	view := &PublicView{
 		Version: s.version,
@@ -269,7 +293,7 @@ func (s *Service) view(settings *Settings, visitCount int64) *PublicView {
 			Text:         settings.FooterText,
 			ShowVisits:   settings.ShowVisits,
 		},
-		Appearance: Appearance{BadgeSize: badgeSize},
+		Appearance: Appearance{BadgeSize: badgeSize, CoverMaxBytes: coverMaxBytes},
 		Companion:  normalizeCompanion(settings.Companion.Data),
 		Deployment: PublicDeployment{
 			CDNDomain:    settings.Deployment.Data.CDNDomain,

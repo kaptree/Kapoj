@@ -8803,10 +8803,11 @@ components:
         allowUserDisable: { type: boolean, description: 是否允许用户自行关闭伙伴 }
     SiteAppearance:
       type: object
-      description: 公开身份元素的外观设置。
-      required: [badgeSize]
+      description: 公开外观设置。
+      required: [badgeSize, coverMaxBytes]
       properties:
         badgeSize: { type: integer, minimum: 16, maximum: 48, default: 22, description: 徽章显示大小（px） }
+        coverMaxBytes: { type: integer, format: int64, minimum: 1048576, maximum: 20971520, default: 2097152, description: 学习路线封面上传上限（字节） }
     SitePublicDeployment:
       type: object
       description: 公开部署子集，仅用于前端拼接 CDN/资源地址；不包含备注或主站/API 域名。

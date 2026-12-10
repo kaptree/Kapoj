@@ -73,13 +73,13 @@ func TestSiteAppearanceSettings(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 22, view.Appearance.BadgeSize)
 
-	updated, err := svc.UpdateAppearance(ctx, 1, site.Appearance{BadgeSize: 40})
+	updated, err := svc.UpdateAppearance(ctx, 1, site.Appearance{BadgeSize: 40, CoverMaxBytes: 2 << 20})
 	require.NoError(t, err)
 	assert.Equal(t, 40, updated.Appearance.BadgeSize)
 
-	_, err = svc.UpdateAppearance(ctx, 1, site.Appearance{BadgeSize: 15})
+	_, err = svc.UpdateAppearance(ctx, 1, site.Appearance{BadgeSize: 15, CoverMaxBytes: 2 << 20})
 	assertCode(t, err, 40001)
-	_, err = svc.UpdateAppearance(ctx, 1, site.Appearance{BadgeSize: 49})
+	_, err = svc.UpdateAppearance(ctx, 1, site.Appearance{BadgeSize: 49, CoverMaxBytes: 2 << 20})
 	assertCode(t, err, 40001)
 }
 

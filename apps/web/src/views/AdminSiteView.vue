@@ -220,7 +220,16 @@ function footerFromView(next: SiteAdminView): FooterForm {
 
 const homeForm = ref<SiteHomeContent>(emptyHome())
 const footerForm = ref<FooterForm>(emptyFooter())
-const appearanceForm = ref<SiteAppearance>({ badgeSize: 22 })
+const appearanceForm = ref<SiteAppearance>({
+  badgeSize: 22,
+  coverMaxBytes: 2 * 1024 * 1024,
+})
+const coverMaxMB = computed({
+  get: () => Math.round(appearanceForm.value.coverMaxBytes / (1024 * 1024)),
+  set: (value: number) => {
+    appearanceForm.value.coverMaxBytes = value * 1024 * 1024
+  },
+})
 // Null until the real settings are hydrated; never expose defaults as editable.
 const companionForm = ref<SiteCompanionSettings | null>(null)
 
@@ -284,7 +293,10 @@ function applyView(next: SiteAdminView) {
   view.value = next
   homeForm.value = cloneHome(next.home)
   footerForm.value = footerFromView(next)
-  appearanceForm.value = { badgeSize: next.appearance?.badgeSize ?? 22 }
+  appearanceForm.value = {
+    badgeSize: next.appearance?.badgeSize ?? 22,
+    coverMaxBytes: next.appearance?.coverMaxBytes ?? 2 * 1024 * 1024,
+  }
   if (next.companion) {
     companionForm.value = cloneCompanion(next.companion)
     companionReady.value = true
@@ -597,11 +609,26 @@ async function saveAppearance() {
     return
   }
 
+  if (!Number.isInteger(coverMaxMB.value) || coverMaxMB.value < 1 || coverMaxMB.value > 20) {
+    toast.add({
+      severity: 'warn',
+      summary: '学习路线封面上限需为 1–20 MiB',
+      life: 3000,
+    })
+    return
+  }
+
   appearanceSaving.value = true
   try {
-    const next = await updateAdminSiteAppearance({ badgeSize: size })
+    const next = await updateAdminSiteAppearance({
+      badgeSize: size,
+      coverMaxBytes: coverMaxMB.value * 1024 * 1024,
+    })
     applyMutation(next)
-    appearanceForm.value = { badgeSize: next.appearance?.badgeSize ?? 22 }
+    appearanceForm.value = {
+      badgeSize: next.appearance?.badgeSize ?? 22,
+      coverMaxBytes: next.appearance?.coverMaxBytes ?? 2 * 1024 * 1024,
+    }
     toast.add({ severity: 'success', summary: '外观设置已保存', life: 3000 })
   } catch (e) {
     toast.add({
@@ -961,7 +988,7 @@ onMounted(() => {
               <section class="section">
                 <h2 class="section__title">身份展示</h2>
                 <Message severity="info" :closable="false">
-                  徽章大小会应用到测评记录、排行榜、比赛榜单、个人主页与装扮预览。
+                  徽章大小会应用到测评记录、排行榜、比赛榜单、个人主页与装扮预览；学习路线封面上限用于限制上传图片大小。
                 </Message>
                 <div class="field-grid">
                   <AppFormField v-slot="{ id }" label="徽章大小">
@@ -973,6 +1000,19 @@ onMounted(() => {
                       :min="16"
                       :max="48"
                       suffix=" px"
+                      show-buttons
+                      fluid
+                    />
+                  </AppFormField>
+                  <AppFormField v-slot="{ id }" label="学习路线封面上限">
+                    <InputNumber
+                      :id="id"
+                      v-model="coverMaxMB"
+                      input-id="cover-max-mb"
+                      data-test="cover-max-mb"
+                      :min="1"
+                      :max="20"
+                      suffix=" MiB"
                       show-buttons
                       fluid
                     />

@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -131,8 +132,10 @@ async function mountPage(route = '/learning-paths/new') {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(route)
   await router.isReady()
+  const pinia = createPinia()
+  setActivePinia(pinia)
   const wrapper = mount(LearningPathEditView, {
-    global: { plugins: [router, PrimeVue] },
+    global: { plugins: [router, PrimeVue, pinia] },
   })
   await flushPromises()
   return { wrapper, router }

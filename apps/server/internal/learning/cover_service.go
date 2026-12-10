@@ -16,9 +16,14 @@ import (
 )
 
 const (
-	maxCoverBytes = 2 << 20
-	coverDir      = "learning-paths/covers"
+	defaultMaxCoverBytes = 2 << 20
+	coverDir             = "learning-paths/covers"
 )
+
+// CoverLimitProvider supplies the admin-configured learning path cover limit.
+type CoverLimitProvider interface {
+	LearningPathCoverMaxBytes(ctx context.Context) (int64, error)
+}
 
 // ErrCoverNotFound means the path has no uploaded cover, or the stored object
 // is missing.
@@ -40,16 +45,17 @@ func (s *Service) UploadCover(ctx context.Context, v Viewer, pathID int64, r io.
 	if s.store == nil {
 		return nil, httpx.ErrValidation("封面存储未配置")
 	}
+	maxBytes := s.coverMaxBytes(ctx)
 
-	data, err := io.ReadAll(io.LimitReader(r, maxCoverBytes+1))
+	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(data) == 0 {
 		return nil, httpx.ErrValidation("请选择要上传的封面图片")
 	}
-	if int64(len(data)) > maxCoverBytes {
-		return nil, httpx.ErrValidation("封面不能超过 2 MiB")
+	if int64(len(data)) > maxBytes {
+		return nil, httpx.ErrValidation("封面不能超过 " + coverLimitLabel(maxBytes))
 	}
 	contentType := http.DetectContentType(data)
 	if !allowedCoverType(contentType) {
@@ -57,9 +63,9 @@ func (s *Service) UploadCover(ctx context.Context, v Viewer, pathID int64, r io.
 	}
 
 	key := fmt.Sprintf("%s/%s", coverDir, randomCoverHex(16))
-	if _, err := s.store.Put(ctx, key, bytes.NewReader(data), maxCoverBytes); err != nil {
+	if _, err := s.store.Put(ctx, key, bytes.NewReader(data), maxBytes); err != nil {
 		if errors.Is(err, storage.ErrTooLarge) {
-			return nil, httpx.ErrValidation("封面不能超过 2 MiB")
+			return nil, httpx.ErrValidation("封面不能超过 " + coverLimitLabel(maxBytes))
 		}
 		return nil, err
 	}
@@ -117,14 +123,32 @@ func (s *Service) Cover(ctx context.Context, pathID int64) (*CoverImage, error) 
 	}
 	defer func() { _ = f.Close() }()
 
-	data, err := io.ReadAll(io.LimitReader(f, maxCoverBytes+1))
+	maxBytes := s.coverMaxBytes(ctx)
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) > maxCoverBytes {
+	if int64(len(data)) > maxBytes {
 		return nil, ErrCoverNotFound
 	}
 	return &CoverImage{ContentType: path.CoverContentType, Data: data}, nil
+}
+
+func (s *Service) coverMaxBytes(ctx context.Context) int64 {
+	if s.coverLimit == nil {
+		return defaultMaxCoverBytes
+	}
+	if limit, err := s.coverLimit.LearningPathCoverMaxBytes(ctx); err == nil && limit > 0 {
+		return limit
+	}
+	return defaultMaxCoverBytes
+}
+
+func coverLimitLabel(limit int64) string {
+	if limit%(1<<20) == 0 {
+		return fmt.Sprintf("%d MiB", limit>>20)
+	}
+	return fmt.Sprintf("%.1f MiB", float64(limit)/(1<<20))
 }
 
 func allowedCoverType(contentType string) bool {

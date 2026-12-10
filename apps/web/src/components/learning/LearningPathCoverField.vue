@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 
 import { ApiError } from '@/api/http'
 import { deleteLearningPathCover, uploadLearningPathCover } from '@/api/learning'
 import type { LearningPathItem } from '@/api/types'
+import { useSiteStore } from '@/stores/site'
 
 const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif'
 const ACCEPT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-const MAX_BYTES = 2 * 1024 * 1024
 
 const externalUrl = defineModel<string>({ required: true })
 const mode = defineModel<'url' | 'upload'>('mode', { default: 'url' })
@@ -22,6 +22,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ updated: [item: LearningPathItem] }>()
 
+const site = useSiteStore()
+const maxBytes = computed(() => site.coverMaxBytes)
+const maxLabel = computed(() => `${Math.round(maxBytes.value / (1024 * 1024))} MiB`)
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
 const removing = ref(false)
@@ -36,7 +39,7 @@ watch(
 
 function validateFile(file: File): string | null {
   if (!ACCEPT_TYPES.includes(file.type)) return '封面仅支持 PNG / JPEG / WebP / GIF'
-  if (file.size > MAX_BYTES) return '封面不能超过 2 MiB'
+  if (file.size > maxBytes.value) return `封面不能超过 ${maxLabel.value}`
   return null
 }
 
@@ -128,7 +131,9 @@ async function removeCover() {
           @click="chooseUpload"
         />
         <span v-if="!pathId" class="cover-field__hint">先保存路线，再上传封面。</span>
-        <span v-else class="cover-field__hint">也可以直接上传图片作为封面。</span>
+        <span v-else class="cover-field__hint"
+          >也可以直接上传图片作为封面，最大 {{ maxLabel }}。</span
+        >
       </div>
     </div>
 
@@ -179,6 +184,7 @@ async function removeCover() {
         />
       </div>
       <p v-if="!pathId" class="cover-field__hint">先保存路线，再上传封面。</p>
+      <p v-else class="cover-field__hint">支持 PNG / JPEG / WebP / GIF，不超过 {{ maxLabel }}。</p>
     </div>
 
     <p v-if="error" class="cover-field__error" role="alert">{{ error }}</p>
@@ -235,19 +241,20 @@ async function removeCover() {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(100%, 320px);
+  width: 140px;
   height: 140px;
   overflow: hidden;
   background: var(--kapoj-bg-elevated);
   border: 1px dashed var(--kapoj-border-strong);
-  border-radius: var(--kapoj-radius-md);
+  border-radius: 10px;
 }
 
 .cover-field__preview {
-  max-width: min(100%, 320px);
-  max-height: 140px;
-  object-fit: contain;
-  border-radius: var(--kapoj-radius-sm);
+  display: block;
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
 }
 
 .cover-field__empty {

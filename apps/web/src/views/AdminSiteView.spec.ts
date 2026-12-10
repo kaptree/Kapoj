@@ -112,7 +112,7 @@ function siteView(overrides: Partial<SiteAdminView> = {}): SiteAdminView {
       text: '本站说明',
       showVisits: true,
     },
-    appearance: { badgeSize: 22 },
+    appearance: { badgeSize: 22, coverMaxBytes: 2097152 },
     companion: { ...DEFAULT_COMPANION },
     startedAt: '2026-01-01T00:00:00Z',
     runningDays: 12,
@@ -261,6 +261,7 @@ describe('AdminSiteView', () => {
     await openTab(wrapper, '外观')
 
     expect(inputValue(wrapper, '#badge-size')).toBe('22 px')
+    expect(wrapper.find('[data-test="cover-max-mb"]').exists()).toBe(true)
 
     const sizeInput = wrapper.findComponent(InputNumber)
     sizeInput.vm.$emit('update:modelValue', 10)
@@ -274,14 +275,17 @@ describe('AdminSiteView', () => {
     )
 
     vi.mocked(updateAdminSiteAppearance).mockResolvedValue(
-      siteView({ appearance: { badgeSize: 40 } }),
+      siteView({ appearance: { badgeSize: 40, coverMaxBytes: 2097152 } }),
     )
     sizeInput.vm.$emit('update:modelValue', 40)
     await nextTick()
     await wrapper.find('form[data-test="appearance-form"]').trigger('submit')
     await flushPromises()
 
-    expect(updateAdminSiteAppearance).toHaveBeenCalledWith({ badgeSize: 40 })
+    expect(updateAdminSiteAppearance).toHaveBeenCalledWith({
+      badgeSize: 40,
+      coverMaxBytes: 2097152,
+    })
     expect(useSiteStore().badgeSize).toBe(40)
     expect(toast.add).toHaveBeenCalledWith(
       expect.objectContaining({ severity: 'success', summary: '外观设置已保存' }),

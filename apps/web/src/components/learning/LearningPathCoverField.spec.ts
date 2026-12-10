@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -40,6 +41,8 @@ function path(overrides: Partial<LearningPathItem> = {}): LearningPathItem {
 }
 
 function mountField(props: Record<string, unknown> = {}) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
   return mount(LearningPathCoverField, {
     props: {
       modelValue: '',
@@ -49,7 +52,7 @@ function mountField(props: Record<string, unknown> = {}) {
       uploaded: false,
       ...props,
     },
-    global: { plugins: [PrimeVue] },
+    global: { plugins: [PrimeVue, pinia] },
   })
 }
 

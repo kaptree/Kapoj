@@ -218,6 +218,7 @@ export const useSiteStore = defineStore('site', () => {
   const logoUrl = computed(() => resolveAssetUrl(config.value?.logoUrl ?? ''))
   const faviconUrl = computed(() => resolveAssetUrl(config.value?.faviconUrl ?? ''))
   const badgeSize = computed(() => config.value?.appearance?.badgeSize ?? 22)
+  const coverMaxBytes = computed(() => config.value?.appearance?.coverMaxBytes ?? 2 * 1024 * 1024)
   const runningDays = computed(() => config.value?.runningDays ?? 0)
   const visitCount = computed(() => latestVisitCount.value ?? config.value?.visitCount ?? 0)
 
@@ -285,6 +286,7 @@ export const useSiteStore = defineStore('site', () => {
     logoUrl,
     faviconUrl,
     badgeSize,
+    coverMaxBytes,
     runningDays,
     visitCount,
     ensureLoaded,

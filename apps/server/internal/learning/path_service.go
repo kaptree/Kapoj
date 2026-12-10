@@ -10,8 +10,9 @@ import (
 
 // Service 实现学习路线的权限、软删除与恢复校验。
 type Service struct {
-	repo  *Repository
-	store storage.Storage
+	repo       *Repository
+	store      storage.Storage
+	coverLimit CoverLimitProvider
 }
 
 type Option func(*Service)
@@ -19,6 +20,11 @@ type Option func(*Service)
 // WithStorage enables learning path cover uploads.
 func WithStorage(store storage.Storage) Option {
 	return func(s *Service) { s.store = store }
+}
+
+// SetCoverLimitProvider installs the admin-configured cover upload limit.
+func (s *Service) SetCoverLimitProvider(provider CoverLimitProvider) {
+	s.coverLimit = provider
 }
 
 func NewService(repo *Repository, opts ...Option) *Service {

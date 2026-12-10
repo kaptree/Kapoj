@@ -1200,7 +1200,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 节点内容：题目 1–50 道、不重复且必须存在；公开题、自己的隐藏题或管理员选择的隐藏题均可引用；`required_count` 为 1–题目数，默认题目数；仅叶子节点可删除，有子节点返回 40001。
 - 路线级一键隐藏：`POST /learning-paths/:id/hide-problems` 将路线全部引用题目中当前用户创建且仍公开的题目设为隐藏；只要路线包含他人题目就整体拒绝，不做部分隐藏。隐藏只影响题库公开列表，路线内仍按访问权限展示。
 - 排序：作者编辑页不再提供路线/节点排序；后台学习路线管理提供路线同级上移/下移，节点排序弹窗提供节点同级上移/下移。
-- 封面：`POST/DELETE /learning-paths/:id/cover` 与公开 `GET`；外链 `cover_url` 和上传 `cover_key` 并存，展示时上传优先；上传 ≤2 MiB，PNG/JPEG/WebP/GIF。
+- 封面：`POST/DELETE /learning-paths/:id/cover` 与公开 `GET`；外链 `cover_url` 和上传 `cover_key` 并存，展示时上传优先；上传大小上限由后台「外观」设置 `cover_max_bytes` 控制（默认 2 MiB，范围 1–20 MiB），PNG/JPEG/WebP/GIF。
 - 实现差异：付费路线不再要求引用隐藏题，也不再阻止题目被付费路线引用时公开；`problem.LearningGuard.IsProblemInPaidPath` 已移除，付费仅控制路线树访问。公开题在未购买时仍可直接从题库访问。
 - 解锁规则：节点只有在父节点完成后才可挑战；节点完成 = 通过其 `required_count` 道题（默认为节点内全部题目）。根节点默认解锁。进度由服务端根据 AC 计算，不接受客户端上报。
 - 前端用自定义算法之树可视化，移动端切换为纵向树。结构是树而非 DAG，每个节点只有一个父节点。
@@ -1219,7 +1219,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 路由与页面：
   - `/learning-paths`（`LearningPathListView`，公开）：官方/公开自定义路线卡片，筛选「全部/官方/自定义/我创建的」（游客隐藏“我创建的”），登录用户显示“新建路线”；卡片展示标题、作者、`已完成 myCompletedCount / nodeCount 节点`、官方/公开/私有标签；作者或 `learning_path.official.manage` 显示“编辑”入口。
   - `/learning-paths/:id`（`LearningPathDetailView`，公开）：桌面端使用算法之树与题目叶片，右侧节点卷宗显示描述、节点进度和题目链接；移动端使用纵向树，节点卷宗内联显示；题目摘要 `solved` 表示当前用户是否已通过题目。游客根 `active`、其余 `locked`；私有/下架路线返回 40400 时显示“学习路线不存在或无权查看”。
-  - `/learning-paths/new`、`/learning-paths/:id/edit`（`LearningPathEditView`，`requiresAuth`）：路线表单（标题/描述/封面外链或上传/公开，官方开关仅创建时且 `learning_path.official.manage` 可见并强制公开）+ 节点 `TreeTable`（添加根/子节点、编辑、删除叶子；有子节点删除禁用）；作者页不显示路线/节点排序；`LearningNodeDialog` 校验标题 1–100、描述 ≤50,000、题目 1–50 去重、`requiredCount` 1–题目数、父节点同路线不可成环；路线页提供「一键隐藏本路线题目」。
+  - `/learning-paths/new`、`/learning-paths/:id/edit`（`LearningPathEditView`，`requiresAuth`）：路线表单（标题/描述/封面外链或上传/公开，官方开关仅创建时且 `learning_path.official.manage` 可见并强制公开；封面预览为方形小圆角）+ 节点 `TreeTable`（添加根/子节点、编辑、删除叶子；有子节点删除禁用）；作者页不显示路线/节点排序；`LearningNodeDialog` 校验标题 1–100、描述 ≤50,000、题目 1–50 去重、`requiredCount` 1–题目数、父节点同路线不可成环；路线页提供「一键隐藏本路线题目」。
   - `/admin/learning-paths`（`AdminLearningPathsView`，`learning_path.official.manage` 可写 / `learning_path.admin.read` 只读）：`DataTable` 管理全部路线（含 `includeInactive`），列标题/类型/可见性/状态/作者/节点数/我的完成/更新时间/操作；`official.manage` 可新建官方、编辑、下架（软删除）/恢复、路线同级上移/下移、打开节点排序弹窗；`admin.read` 只读不显示写按钮。
 - 状态语义：`learningStatusLabel`（`已完成`/`进行中`/`未解锁`）、`learningStatusSeverity`（`success`/`info`/`secondary`）、`nodeProgressPercent`（required≤0 时 0）、`learningPathVisibilityLabel`（`官方`/`公开`/`私有`）集中在 `utils/learning.ts`，列表/树/编辑/管理页复用。
 - 导航：主侧栏“学习路线”（`pi pi-sitemap`）与 `AdminNav` 内容组“学习路线”（同权限）已接入。

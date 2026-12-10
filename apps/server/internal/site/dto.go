@@ -80,7 +80,8 @@ type FooterView struct {
 // Appearance controls the visual size of public identity elements. It is
 // stored in site_settings so every page reads the same value.
 type Appearance struct {
-	BadgeSize int `json:"badgeSize"`
+	BadgeSize     int   `json:"badgeSize"`
+	CoverMaxBytes int64 `json:"coverMaxBytes"`
 }
 
 // CompanionSettings is the public, site-wide companion configuration. It is

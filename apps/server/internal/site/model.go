@@ -26,6 +26,7 @@ type Settings struct {
 	FooterText          string                          `gorm:"column:footer_text;type:text;not null;default:''"`
 	ShowVisits          bool                            `gorm:"column:show_visits;not null;default:true"`
 	BadgeSize           int                             `gorm:"column:badge_size;not null;default:22"`
+	CoverMaxBytes       int64                           `gorm:"column:cover_max_bytes;not null;default:2097152"`
 	SiteVersion         string                          `gorm:"column:site_version;size:20;not null;default:'V1.0'"`
 	ThanksQRKey         string                          `gorm:"column:thanks_qr_key;size:255;not null;default:''"`
 	ThanksQRContentType string                          `gorm:"column:thanks_qr_content_type;size:100;not null;default:''"`

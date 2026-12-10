@@ -15153,13 +15153,19 @@ export interface components {
             /** @description 是否允许用户自行关闭伙伴 */
             allowUserDisable: boolean;
         };
-        /** @description 公开身份元素的外观设置。 */
+        /** @description 公开外观设置。 */
         SiteAppearance: {
             /**
              * @description 徽章显示大小（px）
              * @default 22
              */
             badgeSize: number;
+            /**
+             * Format: int64
+             * @description 学习路线封面上传上限（字节）
+             * @default 2097152
+             */
+            coverMaxBytes: number;
         };
         /** @description 公开部署子集，仅用于前端拼接 CDN/资源地址；不包含备注或主站/API 域名。 */
         SitePublicDeployment: {

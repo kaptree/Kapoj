@@ -160,6 +160,7 @@ func ensureSettings(tx *gorm.DB) error {
 		FooterCopyright: DefaultFooterInput().Copyright,
 		ShowVisits:      true,
 		BadgeSize:       defaultBadgeSize,
+		CoverMaxBytes:   defaultCoverMaxBytes,
 		SiteVersion:     DefaultSiteVersion,
 		Home:            dbtypes.JSON[HomeContent]{Data: DefaultHomeContent()},
 		Companion:       dbtypes.JSON[CompanionSettings]{Data: DefaultCompanionSettings()},
