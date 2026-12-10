@@ -25,6 +25,7 @@ import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { parseProblemQuery, toRouteQuery, type ProblemScope } from '@/utils/problemQuery'
+import { DIFFICULTY_BANDS, difficultyBand, type DifficultyBand } from '@/utils/difficulty'
 
 const PAGE_SIZE = 20
 
@@ -213,6 +214,35 @@ function rate(p: ProblemListItem) {
   return p.submitCount === 0 ? '-' : `${Math.round((p.acceptCount / p.submitCount) * 100)}%`
 }
 
+function acceptPercent(p: ProblemListItem): number {
+  return p.submitCount === 0 ? 0 : Math.round((p.acceptCount / p.submitCount) * 100)
+}
+
+/** Band matched exactly by the current min/max range, 0 when none. */
+const activeBand = computed(() => {
+  const { difficultyMin, difficultyMax } = query.value
+  if (difficultyMin === null || difficultyMax === null) return 0
+  return (
+    DIFFICULTY_BANDS.find((band) => band.min === difficultyMin && band.max === difficultyMax)
+      ?.value ?? 0
+  )
+})
+
+/** Clicking the active band clears the range; otherwise it applies the band. */
+function quickBand(band: DifficultyBand) {
+  if (activeBand.value === band.value) {
+    go({ difficultyMin: null, difficultyMax: null, page: 1 })
+    return
+  }
+  go({ difficultyMin: band.min, difficultyMax: band.max, page: 1 })
+}
+
+function bandColor(band: number): string {
+  return band >= 1 && band <= 5
+    ? `var(--kapoj-difficulty-${band})`
+    : 'var(--kapoj-difficulty-unknown)'
+}
+
 function clearSelection() {
   selectedById.value = new Map()
 }
@@ -348,6 +378,21 @@ async function downloadSelected() {
     </AppPageHeader>
 
     <AppSurface padding="lg" class="problem-surface">
+      <div class="band-row" data-test="difficulty-quick" role="group" aria-label="按难度快捷筛选">
+        <button
+          v-for="band in DIFFICULTY_BANDS"
+          :key="band.value"
+          type="button"
+          class="band-chip"
+          :class="{ 'is-active': activeBand === band.value }"
+          :style="{ '--band-color': `var(--kapoj-difficulty-${band.value})` }"
+          :aria-pressed="activeBand === band.value"
+          @click="quickBand(band)"
+        >
+          {{ band.label }}
+        </button>
+      </div>
+
       <form class="filter-bar" role="search" @submit.prevent="search">
         <div class="filter-fields">
           <Select
@@ -505,7 +550,12 @@ async function downloadSelected() {
         <Column v-if="bulkMode" selection-mode="multiple" header-style="width: 3rem" />
         <Column header="编号" style="width: 64px">
           <template #body="{ data }">
-            <span class="num">{{ data.id }}</span>
+            <span
+              class="num problem-id"
+              :style="{ '--band-color': bandColor(difficultyBand(data.difficulty)) }"
+            >
+              {{ data.id }}
+            </span>
           </template>
         </Column>
         <Column header="题目" style="min-width: 190px">
@@ -541,8 +591,20 @@ async function downloadSelected() {
         </Column>
         <Column header="通过 / 提交" style="width: 140px">
           <template #body="{ data }">
-            <span class="num">{{ data.acceptCount }} / {{ data.submitCount }}</span>
-            <span class="rate">（{{ rate(data) }}）</span>
+            <span class="accept-cell">
+              <span class="num">{{ data.acceptCount }} / {{ data.submitCount }}</span>
+              <span class="rate">（{{ rate(data) }}）</span>
+            </span>
+            <span
+              class="accept-progress"
+              role="progressbar"
+              :aria-valuenow="acceptPercent(data)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-label="`通过率 ${rate(data)}`"
+            >
+              <span :style="{ width: `${acceptPercent(data)}%` }" />
+            </span>
           </template>
         </Column>
         <template #empty>
@@ -561,7 +623,12 @@ async function downloadSelected() {
       <div v-else-if="!error || items.length > 0" class="problem-card-list" aria-label="题目列表">
         <article v-for="data in items" :key="data.id" class="problem-card">
           <div class="problem-card__head">
-            <span class="num">#{{ data.id }}</span>
+            <span
+              class="num problem-id"
+              :style="{ '--band-color': bandColor(difficultyBand(data.difficulty)) }"
+            >
+              #{{ data.id }}
+            </span>
             <AppDifficultyTag :difficulty="data.difficulty" />
             <span v-if="!data.isPublic" class="private-tag">未公开</span>
           </div>
@@ -586,6 +653,16 @@ async function downloadSelected() {
             通过 <span class="num">{{ data.acceptCount }}</span> / {{ data.submitCount }} ·
             {{ rate(data) }}
           </p>
+          <span
+            class="accept-progress"
+            role="progressbar"
+            :aria-valuenow="acceptPercent(data)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="`通过率 ${rate(data)}`"
+          >
+            <span :style="{ width: `${acceptPercent(data)}%` }" />
+          </span>
         </article>
       </div>
 
@@ -647,6 +724,82 @@ async function downloadSelected() {
   color: var(--kapoj-text-muted);
   font-family: var(--kapoj-font-mono);
   font-size: 11px;
+}
+
+/* Difficulty quick filter: five tier chips colored by band. */
+.band-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-2);
+}
+
+.band-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px var(--kapoj-space-3);
+  color: var(--band-color, var(--kapoj-text-secondary));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--band-color, var(--kapoj-text-secondary)) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--band-color, var(--kapoj-border)) 30%, transparent);
+  border-radius: 999px;
+  transition:
+    color var(--kapoj-transition),
+    background var(--kapoj-transition),
+    border-color var(--kapoj-transition),
+    box-shadow var(--kapoj-transition);
+}
+
+.band-chip:hover {
+  color: var(--kapoj-text);
+  background: color-mix(in srgb, var(--band-color, var(--kapoj-brand)) 16%, transparent);
+  border-color: var(--band-color, var(--kapoj-border-strong));
+}
+
+.band-chip.is-active {
+  color: var(--kapoj-text);
+  background: color-mix(in srgb, var(--band-color, var(--kapoj-brand)) 22%, transparent);
+  border-color: var(--band-color, var(--kapoj-primary));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--band-color) 40%, transparent);
+}
+
+.band-chip:focus-visible {
+  outline: 2px solid var(--kapoj-border-focus);
+  outline-offset: 2px;
+}
+
+/* Acceptance micro progress bar. */
+.accept-cell {
+  display: inline-flex;
+  gap: 2px;
+  align-items: baseline;
+}
+
+.accept-progress {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  margin-top: 5px;
+  background: var(--kapoj-surface-hover);
+  border-radius: 999px;
+}
+
+.accept-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--kapoj-primary);
+  border-radius: inherit;
+  transition: width var(--kapoj-transition-slow);
+}
+
+/* Problem id carries its difficulty band color on a thin left edge. */
+.problem-id {
+  display: inline-block;
+  padding-left: 6px;
+  border-left: 3px solid var(--band-color, var(--kapoj-border-strong));
 }
 
 .filter-bar {
@@ -920,6 +1073,14 @@ async function downloadSelected() {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .band-chip {
+    transition: none;
+  }
+
+  .accept-progress > span {
+    transition: none;
+  }
+
   .tag-chip {
     transition: none;
   }
