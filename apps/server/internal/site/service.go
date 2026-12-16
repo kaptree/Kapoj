@@ -257,6 +257,20 @@ func (s *Service) RecordVisit(ctx context.Context) (int64, error) {
 	return s.repo.IncrementVisit(ctx)
 }
 
+// RecordVisitByIP increments the total visit counter and records the client IP
+// once for the current server-local calendar day for the admin activity chart.
+func (s *Service) RecordVisitByIP(ctx context.Context, ip string) (int64, error) {
+	count, err := s.repo.IncrementVisit(ctx)
+	if err != nil {
+		return 0, err
+	}
+	visitDate := s.now().In(time.Local).Format("2006-01-02")
+	if err := s.repo.RecordDailyVisitIP(ctx, visitDate, ip); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (s *Service) view(settings *Settings, visitCount int64) *PublicView {
 	now := s.now().UTC()
 	startedAt := settings.StartedAt.UTC()

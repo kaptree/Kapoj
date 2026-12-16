@@ -210,6 +210,26 @@ func TestOnLoginRecordsDayAndPublishesEvent(t *testing.T) {
 	assert.EqualValues(t, 1, days)
 }
 
+func TestOnLoginCountsMultipleLoginsPerDay(t *testing.T) {
+	pub := &fakeEventPublisher{}
+	env := newEventsEnv(t, pub)
+
+	require.NoError(t, env.svc.OnLogin(context.Background(), env.user.ID))
+	require.NoError(t, env.svc.OnLogin(context.Background(), env.user.ID))
+	require.NoError(t, env.svc.OnLogin(context.Background(), env.user.ID))
+
+	var row struct {
+		Days  int64
+		Count int64
+	}
+	require.NoError(t, env.db.Raw(
+		`SELECT COUNT(*) AS days, COALESCE(SUM(login_count), 0) AS count
+		 FROM user_login_days WHERE user_id = ?`, env.user.ID,
+	).Scan(&row).Error)
+	assert.EqualValues(t, 1, row.Days, "同一用户同一天只保留一行")
+	assert.EqualValues(t, 3, row.Count, "同一天多次登录累加 login_count")
+}
+
 func TestOnLoginPublishFailureStillRecordsDay(t *testing.T) {
 	pub := &fakeEventPublisher{err: errors.New("redis down")}
 	env := newEventsEnv(t, pub)

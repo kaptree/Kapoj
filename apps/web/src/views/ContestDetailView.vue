@@ -13,7 +13,6 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import Tag from 'primevue/tag'
 import Textarea from 'primevue/textarea'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
@@ -30,13 +29,10 @@ import {
   updateAnnouncement,
 } from '@/api/contests'
 import { ApiError } from '@/api/http'
-import type {
-  AnnouncementItem,
-  ContestDetail,
-  ContestParticipant,
-  ContestProblemItem,
-  ContestStatus,
-} from '@/api/types'
+import type { AnnouncementItem, ContestDetail, ContestParticipant } from '@/api/types'
+import ContestAnnouncementCard from '@/components/contest/ContestAnnouncementCard.vue'
+import ContestHero from '@/components/contest/ContestHero.vue'
+import ContestProblemList from '@/components/contest/ContestProblemList.vue'
 import ContestRanklist from '@/components/ContestRanklist.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import ContestSimilarityPanel from '@/components/contest/similarity/ContestSimilarityPanel.vue'
@@ -44,17 +40,10 @@ import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppFormField from '@/components/ui/AppFormField.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
-import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/theme/theme'
-import {
-  contestCountdown,
-  contestModeLabel,
-  contestStatusLabel,
-  registerTypeLabel,
-} from '@/utils/contest'
 import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
@@ -67,7 +56,6 @@ const contestId = computed(() => Number(route.params.id))
 
 const contest = ref<ContestDetail | null>(null)
 const announcements = ref<AnnouncementItem[]>([])
-const countdown = ref<ReturnType<typeof contestCountdown>>(null)
 const loading = ref(false)
 const error = ref('')
 const tab = ref('problems')
@@ -94,7 +82,6 @@ const refreshTick = ref(0)
 const serverSkew = ref(0)
 const refreshError = ref('')
 let latest = 0
-let ticker: number | undefined
 let source: EventSource | null = null
 let reloadTimer: number | undefined
 let syncTimer: number | undefined
@@ -149,7 +136,6 @@ async function loadContest(background = false) {
     if (seq !== latest) return
     contest.value = data
     serverSkew.value = new Date(data.serverTime).getTime() - Date.now()
-    updateCountdown()
     if (!background) void loadAnnouncements()
   } catch (e) {
     if (seq !== latest) return
@@ -162,17 +148,9 @@ async function loadContest(background = false) {
   }
 }
 
-function updateCountdown() {
-  if (!contest.value) {
-    countdown.value = null
-    return
-  }
-  const next = contestCountdown(contest.value.startTime, contest.value.endTime, serverSkew.value)
-  if (next && countdown.value && next.phase !== countdown.value.phase) {
-    refreshTick.value++
-    void loadContest(true)
-  }
-  countdown.value = next
+function onCountdownPhaseChange() {
+  refreshTick.value++
+  void loadContest(true)
 }
 
 function scheduleRefresh() {
@@ -193,42 +171,14 @@ function connectStream() {
 
 onMounted(() => {
   void loadContest()
-  ticker = window.setInterval(updateCountdown, 1000)
   syncTimer = window.setInterval(scheduleRefresh, 30000)
   connectStream()
 })
 onBeforeUnmount(() => {
   source?.close()
-  if (ticker !== undefined) window.clearInterval(ticker)
   if (reloadTimer !== undefined) window.clearTimeout(reloadTimer)
   if (syncTimer !== undefined) window.clearInterval(syncTimer)
 })
-
-function contestTagSeverity(status: ContestStatus): 'success' | 'warn' | 'info' {
-  if (status === 'running') return 'success'
-  if (status === 'upcoming') return 'warn'
-  return 'info'
-}
-
-function problemDetailTo(data: ContestProblemItem) {
-  return {
-    name: 'problem-detail',
-    params: { id: data.problemId },
-    query: isEnded.value ? {} : { contestId: String(contestId.value) },
-  }
-}
-
-function myStatusSeverity(data: ContestProblemItem): 'success' | 'danger' | 'secondary' {
-  if (data.myStatus === 'accepted') return 'success'
-  if (data.myAttempts > 0) return 'danger'
-  return 'secondary'
-}
-
-function myStatusText(data: ContestProblemItem): string {
-  if (data.myStatus === 'accepted') return `已通过 · ${data.myAttempts} 次`
-  if (data.myAttempts > 0) return `未通过 · ${data.myAttempts} 次`
-  return '未提交'
-}
 
 function doRegister() {
   if (!contest.value) return
@@ -445,75 +395,36 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
         {{ refreshError }}
       </Message>
 
-      <AppPageHeader
-        eyebrow="CONTEST // ARENA"
-        :title="contest?.title ?? ''"
-        description="查看赛程、题目、榜单与比赛公告。"
-      >
-        <template #actions>
-          <Button v-if="canRegister" label="报名" icon="pi pi-user-plus" @click="doRegister" />
-          <RouterLink v-else-if="!isLoggedIn" :to="loginTo" class="login-link">
-            <Button label="登录后报名" icon="pi pi-sign-in" />
-          </RouterLink>
-          <Button
-            v-if="canReadParticipants"
-            label="报名用户"
-            icon="pi pi-users"
-            severity="secondary"
-            outlined
-            @click="openParticipants"
-          />
-          <Button
-            v-if="canEdit"
-            label="编辑"
-            icon="pi pi-pencil"
-            severity="secondary"
-            text
-            @click="openEdit"
-          />
-          <Button
-            v-if="canClone"
-            label="克隆"
-            icon="pi pi-copy"
-            severity="secondary"
-            text
-            @click="openClone"
-          />
-          <Button
-            v-if="canDelete"
-            label="删除"
-            icon="pi pi-trash"
-            severity="danger"
-            outlined
-            @click="removeContest"
-          />
-        </template>
-      </AppPageHeader>
+      <ContestHero
+        :contest="contest"
+        :server-skew-ms="serverSkew"
+        :can-register="canRegister"
+        :is-logged-in="isLoggedIn"
+        :can-read-participants="canReadParticipants"
+        :can-edit="canEdit"
+        :can-clone="canClone"
+        :can-delete="canDelete"
+        :login-to="loginTo"
+        @register="doRegister"
+        @participants="openParticipants"
+        @edit="openEdit"
+        @clone="openClone"
+        @remove="removeContest"
+        @phase-change="onCountdownPhaseChange"
+      />
 
-      <AppSurface padding="md" class="meta-surface">
-        <div class="meta-row">
-          <Tag
-            :value="contestStatusLabel(contest?.status ?? 'upcoming')"
-            :severity="contestTagSeverity(contest?.status ?? 'upcoming')"
-          />
-          <Tag :value="contestModeLabel(contest?.mode ?? 'icpc')" severity="secondary" />
-          <Tag :value="registerTypeLabel(contest?.registerType ?? 'open')" severity="secondary" />
-          <Tag v-if="contest?.registered" value="已报名" severity="success" />
-          <span v-if="countdown" class="countdown">{{ countdown.text }}</span>
+      <AppSurface v-if="contest.descriptionMd" padding="lg" class="description-surface">
+        <h2 class="description-title">
+          <i class="pi pi-info-circle" aria-hidden="true" />
+          比赛说明
+        </h2>
+        <div class="description-body">
+          <MarkdownView :source="contest.descriptionMd" :theme="isDark ? 'dark' : 'light'" />
         </div>
-        <div class="meta-times">
-          <span>开始：{{ formatDateTime(contest?.startTime ?? '') }}</span>
-          <span>结束：{{ formatDateTime(contest?.endTime ?? '') }}</span>
-          <span>{{ contest?.participantCount ?? 0 }} 人报名</span>
-        </div>
-      </AppSurface>
-
-      <AppSurface v-if="contest?.descriptionMd" padding="lg" class="description-surface">
-        <MarkdownView :source="contest?.descriptionMd ?? ''" :theme="isDark ? 'dark' : 'light'" />
       </AppSurface>
 
       <AppSurface padding="lg" class="content-surface">
-        <Tabs v-model:value="tab" lazy>
+        <Tabs v-model:value="tab" lazy class="contest-tabs">
           <TabList>
             <Tab value="problems">题目</Tab>
             <Tab value="ranklist">榜单</Tab>
@@ -522,106 +433,33 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
           </TabList>
           <TabPanels>
             <TabPanel value="problems">
-              <Message
-                v-if="!contest?.problems.length"
-                severity="info"
-                :closable="false"
+              <AppEmptyState
+                v-if="!contest.problems.length"
+                icon="pi pi-list"
+                title="暂无题目"
+                :description="problemsEmptyText"
                 class="problems-empty"
-              >
-                {{ problemsEmptyText }}
-              </Message>
-              <DataTable
+              />
+              <ContestProblemList
                 v-else
-                :value="contest?.problems ?? []"
-                data-key="problemId"
-                size="small"
-                responsive-layout="scroll"
-                class="problems-table"
-              >
-                <Column header="编号" style="width: 70px">
-                  <template #body="{ data }">
-                    <span class="num">{{ data.displayId }}</span>
-                  </template>
-                </Column>
-                <Column header="题目" style="min-width: 220px">
-                  <template #body="{ data }">
-                    <RouterLink
-                      v-if="!isEnded || (data.isPublic && !data.locked)"
-                      :to="problemDetailTo(data)"
-                      class="problem-link"
-                    >
-                      {{ data.title }}
-                    </RouterLink>
-                    <span v-else class="problem-title-locked">{{ data.title }}</span>
-                  </template>
-                </Column>
-                <Column header="限制" style="width: 150px">
-                  <template #body="{ data }">
-                    <div class="limit-tags">
-                      <Tag v-if="data.type === 'objective'" value="客观题" severity="secondary" />
-                      <template v-else>
-                        <Tag :value="`${data.timeLimitMs} ms`" severity="secondary" />
-                        <Tag :value="`${data.memoryLimitMb} MB`" severity="secondary" />
-                      </template>
-                    </div>
-                  </template>
-                </Column>
-                <Column header="分数" style="width: 80px">
-                  <template #body="{ data }">
-                    <span class="num">{{ data.score }}</span>
-                  </template>
-                </Column>
-                <Column v-if="isEnded" header="本场" style="width: 150px">
-                  <template #body="{ data }">
-                    <span class="num">
-                      提交 {{ data.submitCount }} / 通过 {{ data.acceptCount }}
-                    </span>
-                  </template>
-                </Column>
-                <Column v-if="isEnded" header="我的" style="width: 130px">
-                  <template #body="{ data }">
-                    <Tag :value="myStatusText(data)" :severity="myStatusSeverity(data)" />
-                  </template>
-                </Column>
-                <Column header="操作" style="width: 120px">
-                  <template #body="{ data }">
-                    <template v-if="isEnded">
-                      <Tag v-if="!data.isPublic" value="未公开" severity="secondary" />
-                      <Tag v-else-if="data.locked" value="比赛中" severity="warn" />
-                      <Button
-                        v-else
-                        as="router-link"
-                        :to="{ name: 'problem-detail', params: { id: data.problemId } }"
-                        label="题库"
-                        size="small"
-                        text
-                        icon="pi pi-external-link"
-                        data-test="problem-bank-link"
-                      />
-                    </template>
-                    <Button
-                      v-else-if="canSubmit"
-                      label="提交"
-                      size="small"
-                      text
-                      icon="pi pi-send"
-                      @click="openSubmit(data.problemId)"
-                    />
-                  </template>
-                </Column>
-                <template #empty>
-                  <AppEmptyState icon="pi pi-list" title="暂无题目" />
-                </template>
-              </DataTable>
+                :contest-id="contest.id"
+                :problems="contest.problems"
+                :is-ended="isEnded"
+                :can-submit="canSubmit"
+                @submit="openSubmit"
+              />
             </TabPanel>
 
             <TabPanel value="ranklist">
-              <ContestRanklist :contest-id="contest?.id ?? contestId" :refresh-tick="refreshTick" />
+              <ContestRanklist :contest-id="contest.id" :refresh-tick="refreshTick" />
             </TabPanel>
 
             <TabPanel value="announcements">
               <div class="announcement-head">
-                <span class="announcement-heading">比赛公告</span>
+                <div>
+                  <h2 class="announcement-heading">比赛公告</h2>
+                  <p class="announcement-subtitle">赛程提醒与重要通知</p>
+                </div>
                 <Button
                   v-if="canManageAnnouncements"
                   label="发布公告"
@@ -636,27 +474,21 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
                 title="暂无公告"
                 description="比赛相关通知会显示在这里。"
               />
-              <div v-for="item in announcements" :key="item.id" class="announcement">
-                <div class="announcement-title">
-                  <strong>{{ item.title }}</strong>
-                  <span class="announcement-time">{{ formatDateTime(item.createdAt) }}</span>
-                  <span v-if="canManageAnnouncements" class="announcement-ops">
-                    <Button label="编辑" text size="small" @click="openAnnouncement(item)" />
-                    <Button
-                      label="删除"
-                      text
-                      size="small"
-                      severity="danger"
-                      @click="removeAnnouncement(item)"
-                    />
-                  </span>
-                </div>
-                <MarkdownView :source="item.contentMd" :theme="isDark ? 'dark' : 'light'" />
+              <div v-else class="announcement-list">
+                <ContestAnnouncementCard
+                  v-for="item in announcements"
+                  :key="item.id"
+                  :item="item"
+                  :editable="canManageAnnouncements"
+                  :theme="isDark ? 'dark' : 'light'"
+                  @edit="openAnnouncement"
+                  @remove="removeAnnouncement"
+                />
               </div>
             </TabPanel>
 
             <TabPanel v-if="isEnded && canManageSimilarity" value="similarity">
-              <ContestSimilarityPanel :contest-id="contest?.id ?? contestId" />
+              <ContestSimilarityPanel :contest-id="contest.id" />
             </TabPanel>
           </TabPanels>
         </Tabs>
@@ -804,7 +636,7 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
 .contest-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--kapoj-space-4);
+  gap: var(--kapoj-space-5);
   max-width: var(--kapoj-content-max);
 }
 
@@ -824,58 +656,109 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
   margin: 0;
 }
 
-.meta-surface {
+.description-surface {
   display: flex;
   flex-direction: column;
-  gap: var(--kapoj-space-3);
+  gap: 12px;
+  border-radius: var(--kapoj-radius-xl);
+  border-left: 3px solid color-mix(in srgb, var(--kapoj-primary) 55%, var(--kapoj-border));
 }
 
-.meta-row,
-.meta-times {
+.description-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--kapoj-space-3);
+  gap: 8px;
+  margin: 0;
+  color: var(--kapoj-text);
+  font-size: 16px;
+  font-weight: 650;
 }
 
-.meta-times {
-  color: var(--kapoj-text-secondary);
-  font-family: var(--kapoj-font-mono);
-  font-size: 12px;
-}
-
-.countdown {
-  padding: 2px var(--kapoj-space-2);
+.description-title .pi {
   color: var(--kapoj-primary);
-  font-family: var(--kapoj-font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  background: var(--kapoj-primary-soft);
-  border: 1px solid color-mix(in srgb, var(--kapoj-primary) 32%, transparent);
-  border-radius: var(--kapoj-radius-xs);
+  font-size: 15px;
 }
 
-.description-surface {
-  line-height: 1.7;
+.description-body {
+  color: var(--kapoj-text-secondary);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 .content-surface {
   min-width: 0;
+  border-radius: var(--kapoj-radius-xl);
 }
 
-.problems-empty,
-.problems-table {
-  margin-top: var(--kapoj-space-2);
+.contest-tabs :deep(.p-tablist) {
+  background: transparent;
+  border-bottom: 1px solid var(--kapoj-border);
 }
 
-.problems-table,
+.contest-tabs :deep(.p-tablist-content) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.contest-tabs :deep(.p-tablist-content::-webkit-scrollbar) {
+  display: none;
+}
+
+.contest-tabs :deep(.p-tablist-tab-list) {
+  border-bottom: 0;
+  background: transparent;
+}
+
+.contest-tabs :deep(.p-tab) {
+  padding: 10px 4px;
+  margin-right: 22px;
+  color: var(--kapoj-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  transition:
+    color var(--kapoj-transition),
+    border-color var(--kapoj-transition);
+}
+
+.contest-tabs :deep(.p-tab:hover) {
+  color: var(--kapoj-text);
+  background: transparent;
+}
+
+.contest-tabs :deep(.p-tab[data-p-active='true']),
+.contest-tabs :deep(.p-tab.p-tab-active) {
+  color: var(--kapoj-primary);
+  border-bottom-color: var(--kapoj-primary);
+}
+
+.contest-tabs :deep(.p-tablist-active-bar) {
+  background: var(--kapoj-primary);
+}
+
+.contest-tabs :deep(.p-tabpanels) {
+  padding: 18px 0 0;
+  background: transparent;
+}
+
+.contest-tabs :deep(.p-tabpanel) {
+  padding: 0;
+}
+
+.problems-empty {
+  padding: var(--kapoj-space-5) var(--kapoj-space-3);
+}
+
 .participants-table {
   overflow: hidden;
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-md);
 }
 
-.problems-table :deep(.p-datatable-thead > tr > th),
 .participants-table :deep(.p-datatable-thead > tr > th) {
   padding: 8px var(--kapoj-space-3);
   color: var(--kapoj-text-muted);
@@ -888,31 +771,10 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
   border-color: var(--kapoj-border);
 }
 
-.problems-table :deep(.p-datatable-tbody > tr > td),
 .participants-table :deep(.p-datatable-tbody > tr > td) {
   padding: 8px var(--kapoj-space-3);
   color: var(--kapoj-text-secondary);
   border-color: var(--kapoj-border);
-}
-
-.problem-link {
-  color: var(--kapoj-text);
-  font-weight: 600;
-}
-
-.problem-link:hover {
-  color: var(--kapoj-primary);
-}
-
-.problem-title-locked {
-  color: var(--kapoj-text-muted);
-  font-weight: 600;
-}
-
-.limit-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--kapoj-space-1);
 }
 
 .announcement-head {
@@ -920,48 +782,27 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--kapoj-space-2);
-  margin-bottom: var(--kapoj-space-3);
+  gap: 10px 16px;
+  margin-bottom: 14px;
 }
 
 .announcement-heading {
+  margin: 0;
   color: var(--kapoj-text);
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
 }
 
-.announcement {
-  padding: var(--kapoj-space-3) 0;
-  border-bottom: 1px solid var(--kapoj-border);
-}
-
-.announcement:last-child {
-  border-bottom: 0;
-}
-
-.announcement-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--kapoj-space-3);
-  margin-bottom: var(--kapoj-space-2);
-}
-
-.announcement-title strong {
-  color: var(--kapoj-text);
-}
-
-.announcement-time {
+.announcement-subtitle {
+  margin: 2px 0 0;
   color: var(--kapoj-text-muted);
-  font-family: var(--kapoj-font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
-.announcement-ops {
+.announcement-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--kapoj-space-1);
-  margin-left: auto;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .dialog-form {
@@ -971,8 +812,18 @@ async function doRemoveAnnouncement(item: AnnouncementItem) {
 }
 
 @media (max-width: 700px) {
-  .meta-times {
-    gap: var(--kapoj-space-2);
+  .contest-detail {
+    gap: var(--kapoj-space-4);
+  }
+
+  .contest-tabs :deep(.p-tab) {
+    margin-right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contest-tabs :deep(.p-tab) {
+    transition: none;
   }
 }
 </style>

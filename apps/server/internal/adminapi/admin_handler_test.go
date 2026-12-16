@@ -172,6 +172,44 @@ func TestAdminAuditListAndFilters(t *testing.T) {
 	assert.EqualValues(t, 40001, resp["code"])
 }
 
+func TestAdminStatsIncludesActivityTrend(t *testing.T) {
+	f := newFixture(t)
+	_, token := f.user(t, "trend_dash_user", rbac.RoleCodeSuperAdmin)
+
+	now := time.Now()
+	y, m, d := now.Date()
+	todayStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	today := todayStart.Format("2006-01-02")
+	require.NoError(t, f.db.Exec(`
+		INSERT INTO site_daily_visit_ips (visit_date, ip, created_at)
+		VALUES (?::date, '203.0.113.5', now())`, today).Error)
+	require.NoError(t, f.db.Exec(`
+		INSERT INTO user_login_days (user_id, login_date, created_at, login_count)
+		VALUES (1, ?::date, now(), 3)`, today).Error)
+
+	w, resp := f.do(http.MethodGet, "/api/admin/stats", token, "")
+	requireStatus(t, w, resp, http.StatusOK)
+	trend, ok := dataMap(t, resp)["activityTrend"].([]any)
+	require.True(t, ok, "activityTrend 字段始终存在")
+	require.Len(t, trend, 7)
+	last := trend[6].(map[string]any)
+	assert.Equal(t, today, last["date"])
+	assert.EqualValues(t, 1, last["visits"])
+	assert.EqualValues(t, 3, last["logins"])
+	assert.Contains(t, last, "submissions")
+
+	topIps, ok := dataMap(t, resp)["topIps"].([]any)
+	require.True(t, ok, "topIps 字段始终存在")
+	require.Len(t, topIps, 1)
+	firstIP := topIps[0].(map[string]any)
+	assert.Equal(t, "203.0.113.5", firstIP["ip"])
+	assert.Equal(t, "海外/其他", firstIP["province"])
+	topProvinces, ok := dataMap(t, resp)["topProvinces"].([]any)
+	require.True(t, ok, "topProvinces 字段始终存在")
+	require.Len(t, topProvinces, 1)
+	assert.EqualValues(t, 1, topProvinces[0].(map[string]any)["visits"])
+}
+
 func TestAdminStatsIncludesRecentAudit(t *testing.T) {
 	f := newFixture(t)
 

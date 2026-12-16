@@ -1,6 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import DataTable from 'primevue/datatable'
 import Paginator from 'primevue/paginator'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,10 +132,52 @@ describe('ContestListView', () => {
     expect(wrapper.text()).toContain('ICPC')
     expect(wrapper.text()).toContain('进行中')
     expect(wrapper.text()).toContain('5 题 / 20 人')
-    // The table row itself stays click-to-navigate; only the spotlight band
-    // renders plain links to a contest.
-    expect(wrapper.find('.contests-table a[href="/contests/1"]').exists()).toBe(false)
+    // Contest cards expose a direct link to the detail page.
+    expect(wrapper.find('.contests-table a[href="/contests/1"]').exists()).toBe(true)
+    // A registered running contest becomes the focus card with live progress.
+    expect(wrapper.find('.contest-card--featured').exists()).toBe(true)
+    expect(wrapper.find('.contest-card__progress').exists()).toBe(true)
+    expect(wrapper.text()).toContain('剩余')
     wrapper.unmount()
+  })
+
+  it('shows an upcoming countdown and live progress from the shared clock', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'))
+    const running = contest({
+      id: 11,
+      title: 'Live Contest',
+      startTime: '2026-01-01T10:00:00Z',
+      endTime: '2026-01-01T14:00:00Z',
+      status: 'running',
+      registered: false,
+    })
+    const upcoming = contest({
+      id: 12,
+      title: 'Upcoming Contest',
+      startTime: '2026-01-01T14:00:00Z',
+      endTime: '2026-01-01T16:00:00Z',
+      status: 'upcoming',
+      registered: false,
+    })
+    vi.mocked(listContests).mockImplementation(async (query = {}) => {
+      if (query.status) return { total: 1, items: [] }
+      return { total: 2, items: [running, upcoming] }
+    })
+    const { wrapper } = await mountPage()
+
+    const featured = wrapper.find('.contest-card--featured')
+    expect(featured.exists()).toBe(true)
+    expect(featured.text()).toContain('Live Contest')
+    expect(featured.find('.contest-card__progress').attributes('aria-valuenow')).toBe('50')
+    expect(featured.text()).toContain('剩余 02:00:00')
+
+    const upcomingCard = wrapper.find('.contest-card--upcoming')
+    expect(upcomingCard.exists()).toBe(true)
+    expect(upcomingCard.find('.contest-card__countdown').text()).toContain('距开始')
+    expect(upcomingCard.find('.contest-card__countdown').text()).toContain('02:00:00')
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 
   it('applies keyword filters and page changes through the URL', async () => {
@@ -173,13 +214,50 @@ describe('ContestListView', () => {
     wrapper.unmount()
   })
 
-  it('opens the detail page on row click', async () => {
+  it('opens the detail page on card click', async () => {
     const { wrapper, router } = await mountPage()
 
-    wrapper.findComponent(DataTable).vm.$emit('row-click', { data: contest() })
+    await wrapper.find('.contest-card').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.fullPath).toBe('/contests/1')
+    wrapper.unmount()
+  })
+
+  it('renders real overview stats from the status reads', async () => {
+    vi.mocked(listContests).mockImplementation(async (query = {}) => {
+      const totals = { running: 3, upcoming: 5, ended: 12 } as const
+      const status = query.status as keyof typeof totals | undefined
+      return {
+        total: status ? totals[status] : 20,
+        items: status ? [] : [contest()],
+      }
+    })
+    const { wrapper } = await mountPage()
+
+    const stats = wrapper.findAll('.contest-stat')
+    expect(stats).toHaveLength(4)
+    expect(stats.map((item) => item.text())).toEqual([
+      expect.stringContaining('全部比赛'),
+      expect.stringContaining('进行中'),
+      expect.stringContaining('即将开始'),
+      expect.stringContaining('已结束'),
+    ])
+    expect(wrapper.find('.contest-stats').text()).toContain('20')
+    expect(wrapper.find('.contest-stats').text()).toContain('03')
+    expect(wrapper.find('.contest-stats').text()).toContain('05')
+    expect(wrapper.find('.contest-stats').text()).toContain('12')
+    wrapper.unmount()
+  })
+
+  it('clears the keyword search from the search box', async () => {
+    const { wrapper, router } = await mountPage('/contests?keyword=spring')
+
+    expect(wrapper.find('#filter-keyword').element).toHaveProperty('value', 'spring')
+    await wrapper.find('.search-clear').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({})
     wrapper.unmount()
   })
 

@@ -2278,7 +2278,7 @@ export interface paths {
         };
         /**
          * 管理仪表盘统计（admin.dashboard.view）
-         * @description 返回用户/题目/比赛/提交/角色聚合计数；recentAudit 字段始终存在，仅 super 或拥有 admin.audit.view 时包含最近 10 条审计，否则为空数组。
+         * @description 返回用户/题目/比赛/提交/角色聚合计数、最近 7 天活动趋势（访问 IP、登录、提交）、 近 7 天访问 IP Top 5 与 IP 归属省 Top 5；activityTrend 按服务器本地日历日升序返回含当天在内的 7 天， 缺失日期补 0，topIps/topProvinces/activityTrend 字段始终存在； recentAudit 字段始终存在，仅 super 或拥有 admin.audit.view 时包含最近 10 条审计，否则为空数组。
          */
         get: {
             parameters: {
@@ -12651,8 +12651,61 @@ export interface components {
             todaySubmissions: number;
             /** Format: int64 */
             roles: number;
+            /** @description 最近 7 个服务器本地日历日（含当天，按日期升序）的平台活动趋势；缺失日期补 0 */
+            activityTrend: components["schemas"]["AdminActivityDay"][];
+            /** @description 最近 7 天访问次数 Top 5 的 IP 地址（按 visit_count 汇总降序） */
+            topIps: components["schemas"]["AdminVisitorIP"][];
+            /** @description 最近 7 天按 IP 归属省汇总的访问次数 Top 5（按访问次数降序） */
+            topProvinces: components["schemas"]["AdminVisitorProvince"][];
             /** @description 字段始终存在；仅 super 或拥有 admin.audit.view 时包含最近 10 条（按时间倒序），否则为空数组 */
             recentAudit: components["schemas"]["AdminAuditItem"][];
+        };
+        AdminActivityDay: {
+            /**
+             * Format: date
+             * @description 服务器本地日历日 YYYY-MM-DD
+             */
+            date: string;
+            /**
+             * Format: int64
+             * @description 当日访问站点的唯一 IP 数
+             */
+            visits: number;
+            /**
+             * Format: int64
+             * @description 当日用户登录次数
+             */
+            logins: number;
+            /**
+             * Format: int64
+             * @description 当日提交次数
+             */
+            submissions: number;
+        };
+        AdminVisitorIP: {
+            /** @description 访问来源 IP */
+            ip: string;
+            /** @description IP 归属省（或 海外/其他、内网/本地、其他/未知） */
+            province: string;
+            /**
+             * Format: int64
+             * @description 近 7 天访问次数
+             */
+            visits: number;
+        };
+        AdminVisitorProvince: {
+            /** @description 归属省（或 海外/其他、内网/本地、其他/未知） */
+            province: string;
+            /**
+             * Format: int64
+             * @description 近 7 天访问次数
+             */
+            visits: number;
+            /**
+             * Format: int64
+             * @description 近 7 天该归属省下的唯一 IP 数
+             */
+            ipCount: number;
         };
         AdminSystemStatus: {
             /** @description 后端实例 hostname */

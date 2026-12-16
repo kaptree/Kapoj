@@ -1,6 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import DataTable from 'primevue/datatable'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -286,7 +285,7 @@ describe('ContestDetailView', () => {
     expect(wrapper.text()).toContain('公开报名')
     expect(wrapper.text()).toContain('已报名')
     expect(wrapper.text()).toContain('10 人报名')
-    expect(wrapper.text()).toContain('距结束')
+    expect(wrapper.text()).toContain('距离比赛结束')
     expect(wrapper.text()).toContain('比赛简介')
     expect(wrapper.text()).toContain('A')
     expect(wrapper.text()).toContain('Two Sum')
@@ -660,9 +659,10 @@ describe('ContestDetailView', () => {
     wrapper.unmount()
   })
 
-  it('renders problem rows through the shared data table', async () => {
+  it('renders problem rows through the contest problem list', async () => {
     const { wrapper } = await mountPage()
-    expect(wrapper.findComponent(DataTable).exists()).toBe(true)
+    expect(wrapper.find('.problem-list').exists()).toBe(true)
+    expect(wrapper.findAll('.problem-row')).toHaveLength(2)
     wrapper.unmount()
   })
 })

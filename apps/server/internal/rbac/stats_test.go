@@ -70,6 +70,11 @@ func TestStatsCounts(t *testing.T) {
 	assert.Equal(t, int64(9), stats.Roles)
 	assert.NotNil(t, stats.RecentAudit)
 	assert.Empty(t, stats.RecentAudit)
+	require.Len(t, stats.ActivityTrend, 7)
+	assert.Equal(t, todayStart.AddDate(0, 0, -6).Format("2006-01-02"), stats.ActivityTrend[0].Date)
+	assert.Equal(t, todayStart.Format("2006-01-02"), stats.ActivityTrend[6].Date)
+	assert.EqualValues(t, 1, stats.ActivityTrend[6].Submissions)
+	assert.EqualValues(t, 1, stats.ActivityTrend[5].Submissions)
 }
 
 func TestStatsRecentAudit(t *testing.T) {
@@ -97,4 +102,121 @@ func TestStatsRecentAudit(t *testing.T) {
 	assert.True(t, stats.RecentAudit[0].CreatedAt.Equal(base.Add(11*time.Minute)))
 	assert.Equal(t, int64(3), stats.RecentAudit[9].ActorID)
 	assert.True(t, stats.RecentAudit[9].CreatedAt.Equal(base.Add(2*time.Minute)))
+}
+
+func TestStatsActivityTrend(t *testing.T) {
+	g := testutil.PG(t)
+	ctx := context.Background()
+	require.NoError(t, rbac.Seed(ctx, g))
+	svc := rbac.NewService(g)
+
+	userID := createSeedUser(t, g, "trend_user", user.RoleUser)
+	pub := &problem.Problem{Title: "趋势题", Slug: "stats-trend", IsPublic: true, Type: problem.TypeTraditional}
+	require.NoError(t, g.Create(pub).Error)
+
+	now := time.Now()
+	y, m, d := now.Date()
+	todayStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	firstDay := todayStart.AddDate(0, 0, -6)
+	firstDate := firstDay.Format("2006-01-02")
+	twoDaysAgoStart := todayStart.AddDate(0, 0, -2)
+	twoDaysAgo := twoDaysAgoStart.Format("2006-01-02")
+	today := todayStart.Format("2006-01-02")
+
+	// 访问 IP：今天 2 个唯一 IP，两天前 1 个，六天前 1 个；重复 IP 由主键去重。
+	for _, row := range []struct{ date, ip string }{
+		{today, "203.0.113.1"},
+		{today, "203.0.113.2"},
+		{today, "203.0.113.1"},
+		{twoDaysAgo, "203.0.113.1"},
+		{firstDate, "203.0.113.9"},
+	} {
+		require.NoError(t, g.Exec(`
+			INSERT INTO site_daily_visit_ips (visit_date, ip, created_at)
+			VALUES (?::date, ?, now())
+			ON CONFLICT (visit_date, ip) DO NOTHING`, row.date, row.ip).Error)
+	}
+
+	// 登录次数：今天 2 次，两天前 1 次。
+	require.NoError(t, g.Exec(`
+		INSERT INTO user_login_days (user_id, login_date, created_at, login_count)
+		VALUES (?, ?::date, now(), 2)`, userID, today).Error)
+	require.NoError(t, g.Exec(`
+		INSERT INTO user_login_days (user_id, login_date, created_at, login_count)
+		VALUES (?, ?::date, now(), 1)`, userID+1000, twoDaysAgo).Error)
+
+	// 提交：今天 1 条，两天前 2 条，窗口外 1 条不应计入。
+	for _, createdAt := range []time.Time{
+		now,
+		twoDaysAgoStart.Add(9 * time.Hour),
+		twoDaysAgoStart.Add(10 * time.Hour),
+		firstDay.Add(-time.Hour),
+	} {
+		require.NoError(t, g.Create(&submission.Submission{
+			UserID: userID, ProblemID: pub.ID, Language: submission.LanguageCPP,
+			Code: "int main(){}", CreatedAt: createdAt,
+		}).Error)
+	}
+
+	stats, err := svc.Stats(ctx, false)
+	require.NoError(t, err)
+	require.Len(t, stats.ActivityTrend, 7)
+
+	byDate := make(map[string]rbac.ActivityDay, len(stats.ActivityTrend))
+	for _, day := range stats.ActivityTrend {
+		byDate[day.Date] = day
+	}
+	assert.Equal(t, rbac.ActivityDay{Date: firstDate, Visits: 1}, byDate[firstDate])
+	assert.Equal(t, rbac.ActivityDay{Date: twoDaysAgo, Visits: 1, Logins: 1, Submissions: 2}, byDate[twoDaysAgo])
+	assert.Equal(t, rbac.ActivityDay{Date: today, Visits: 2, Logins: 2, Submissions: 1}, byDate[today])
+	// 没有数据的日期也返回且补 0。
+	emptyDay := todayStart.AddDate(0, 0, -3).Format("2006-01-02")
+	assert.Equal(t, rbac.ActivityDay{Date: emptyDay}, byDate[emptyDay])
+}
+
+func TestStatsVisitorTop(t *testing.T) {
+	g := testutil.PG(t)
+	ctx := context.Background()
+	require.NoError(t, rbac.Seed(ctx, g))
+	svc := rbac.NewService(g)
+
+	now := time.Now()
+	y, m, d := now.Date()
+	todayStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	today := todayStart.Format("2006-01-02")
+	yesterday := todayStart.AddDate(0, 0, -1).Format("2006-01-02")
+	outside := todayStart.AddDate(0, 0, -8).Format("2006-01-02")
+
+	for _, row := range []struct {
+		date, ip string
+		count    int64
+	}{
+		{today, "114.114.114.114", 3},
+		{yesterday, "114.114.114.114", 2},
+		{today, "8.8.8.8", 4},
+		{today, "223.5.5.5", 2},
+		{today, "127.0.0.1", 1},
+		{outside, "1.1.1.1", 10},
+	} {
+		require.NoError(t, g.Exec(`
+			INSERT INTO site_daily_visit_ips (visit_date, ip, visit_count, created_at)
+			VALUES (?::date, ?, ?, now())
+			ON CONFLICT (visit_date, ip) DO UPDATE SET visit_count = ?`,
+			row.date, row.ip, row.count, row.count).Error)
+	}
+
+	stats, err := svc.Stats(ctx, false)
+	require.NoError(t, err)
+	assert.Equal(t, []rbac.VisitorIP{
+		{IP: "114.114.114.114", Province: "江苏省", Visits: 5},
+		{IP: "8.8.8.8", Province: "海外/其他", Visits: 4},
+		{IP: "223.5.5.5", Province: "浙江省", Visits: 2},
+		{IP: "127.0.0.1", Province: "内网/本地", Visits: 1},
+	}, stats.TopIps)
+	assert.Equal(t, []rbac.VisitorProvince{
+		{Province: "江苏省", Visits: 5, IPCount: 1},
+		{Province: "海外/其他", Visits: 4, IPCount: 1},
+		{Province: "浙江省", Visits: 2, IPCount: 1},
+		{Province: "内网/本地", Visits: 1, IPCount: 1},
+	}, stats.TopProvinces)
 }

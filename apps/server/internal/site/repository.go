@@ -3,6 +3,7 @@ package site
 import (
 	"context"
 	"reflect"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -17,6 +18,7 @@ type Repository interface {
 	Update(ctx context.Context, settings *Settings) error
 	IncrementVisit(ctx context.Context) (int64, error)
 	VisitCount(ctx context.Context) (int64, error)
+	RecordDailyVisitIP(ctx context.Context, visitDate, ip string) error
 }
 
 type gormRepository struct {
@@ -149,6 +151,26 @@ func (r *gormRepository) VisitCount(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return counter.Count, nil
+}
+
+// RecordDailyVisitIP stores a unique (local date, IP) pair for daily visitor
+// IP statistics and increments its visit counter on repeated visits.
+func (r *gormRepository) RecordDailyVisitIP(ctx context.Context, visitDate, ip string) error {
+	ip = strings.TrimSpace(ip)
+	if ip == "" {
+		return nil
+	}
+	if len(ip) > 45 {
+		ip = ip[:45]
+	}
+	if _, err := time.ParseInLocation("2006-01-02", visitDate, time.Local); err != nil {
+		return err
+	}
+	return r.db.WithContext(ctx).Exec(`
+		INSERT INTO site_daily_visit_ips (visit_date, ip, visit_count, created_at)
+		VALUES (?::date, ?, 1, now())
+		ON CONFLICT (visit_date, ip) DO UPDATE
+		SET visit_count = site_daily_visit_ips.visit_count + 1`, visitDate, ip).Error
 }
 
 // ensureSettings inserts the default singleton row when it is absent.

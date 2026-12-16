@@ -309,7 +309,7 @@ func (h *handler) deleteFavicon(c *gin.Context) {
 }
 
 func (h *handler) visit(c *gin.Context) {
-	count, err := h.svc.RecordVisit(c.Request.Context())
+	count, err := h.svc.RecordVisitByIP(c.Request.Context(), c.ClientIP())
 	if err != nil {
 		httpx.Fail(c, err)
 		return

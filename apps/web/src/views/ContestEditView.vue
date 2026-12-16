@@ -305,6 +305,12 @@ onMounted(() => {
       </AppPageHeader>
 
       <AppSurface padding="lg" class="editor-surface">
+        <div class="section-head">
+          <div>
+            <h2>基本信息</h2>
+            <p class="section-desc">配置比赛标题、赛程时间、赛制与报名方式。</p>
+          </div>
+        </div>
         <div class="editor-grid">
           <AppFormField
             v-slot="{ id }"
@@ -385,7 +391,7 @@ onMounted(() => {
           </AppFormField>
 
           <div class="toggle-block span-2">
-            <span class="toggle-label">选项</span>
+            <span class="toggle-label">比赛选项</span>
             <div class="toggle-row">
               <span class="toggle-field">
                 <ToggleSwitch v-model="form.isPublic" input-id="contest-public" />
@@ -511,11 +517,14 @@ onMounted(() => {
         </DataTable>
 
         <p class="hint">
-          {{
-            started
-              ? '比赛已开始，开始时间、赛制与题目列表已冻结。'
-              : '题目编号为单个大写字母 A–Z，最多 26 题。'
-          }}
+          <i class="pi pi-info-circle" aria-hidden="true" />
+          <span>
+            {{
+              started
+                ? '比赛已开始，开始时间、赛制与题目列表已冻结。'
+                : '题目编号为单个大写字母 A–Z，最多 26 题。'
+            }}
+          </span>
         </p>
       </AppSurface>
     </template>
@@ -526,8 +535,13 @@ onMounted(() => {
 .contest-editor {
   display: flex;
   flex-direction: column;
-  gap: var(--kapoj-space-4);
+  gap: var(--kapoj-space-5);
   max-width: var(--kapoj-content-max);
+}
+
+.editor-surface,
+.problems-surface {
+  border-radius: var(--kapoj-radius-xl);
 }
 
 .state-surface {
@@ -545,7 +559,7 @@ onMounted(() => {
 .editor-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--kapoj-space-4);
+  gap: 18px 20px;
 }
 
 .span-2 {
@@ -555,7 +569,11 @@ onMounted(() => {
 .toggle-block {
   display: flex;
   flex-direction: column;
-  gap: var(--kapoj-space-2);
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--kapoj-surface-raised);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-md);
 }
 
 .toggle-label {
@@ -568,13 +586,14 @@ onMounted(() => {
 .toggle-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--kapoj-space-5);
+  gap: 12px 22px;
 }
 
 .toggle-field {
   display: inline-flex;
   align-items: center;
   gap: var(--kapoj-space-2);
+  min-height: 32px;
 }
 
 .toggle-field label {
@@ -586,16 +605,23 @@ onMounted(() => {
 .section-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--kapoj-space-2);
-  margin-bottom: var(--kapoj-space-3);
+  margin-bottom: 16px;
 }
 
 .section-head h2 {
   margin: 0;
   color: var(--kapoj-text);
-  font-size: 1rem;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.section-desc {
+  margin: 3px 0 0;
+  color: var(--kapoj-text-muted);
+  font-size: 12px;
 }
 
 .problems-editor-table {
@@ -605,7 +631,7 @@ onMounted(() => {
 }
 
 .problems-editor-table :deep(.p-datatable-thead > tr > th) {
-  padding: 8px var(--kapoj-space-3);
+  padding: 9px var(--kapoj-space-3);
   color: var(--kapoj-text-muted);
   font-family: var(--kapoj-font-mono);
   font-size: 10px;
@@ -617,7 +643,7 @@ onMounted(() => {
 }
 
 .problems-editor-table :deep(.p-datatable-tbody > tr > td) {
-  padding: 8px var(--kapoj-space-3);
+  padding: 10px var(--kapoj-space-3);
   color: var(--kapoj-text-secondary);
   border-color: var(--kapoj-border);
 }
@@ -635,9 +661,18 @@ onMounted(() => {
 }
 
 .hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin: var(--kapoj-space-3) 0 0;
   color: var(--kapoj-text-muted);
   font-size: 12px;
+  line-height: 1.6;
+}
+
+.hint .pi {
+  margin-top: 2px;
+  font-size: 11px;
 }
 
 @media (max-width: 800px) {

@@ -82,12 +82,13 @@ type UserTaskRecord struct {
 	CompletedAt *time.Time       `gorm:"type:timestamptz"`
 }
 
-// UserLoginDay 记录用户每个登录日期，用于连续登录成就。
+// UserLoginDay 记录用户每个登录日期，用于连续登录成就；login_count 统计当日登录次数。
 type UserLoginDay struct {
-	ID        int64     `gorm:"primaryKey"`
-	UserID    int64     `gorm:"not null;uniqueIndex:uniq_user_login_days,priority:1"`
-	LoginDate time.Time `gorm:"type:date;not null;uniqueIndex:uniq_user_login_days,priority:2"`
-	CreatedAt time.Time `gorm:"type:timestamptz;not null"`
+	ID         int64     `gorm:"primaryKey"`
+	UserID     int64     `gorm:"not null;uniqueIndex:uniq_user_login_days,priority:1"`
+	LoginDate  time.Time `gorm:"type:date;not null;uniqueIndex:uniq_user_login_days,priority:2"`
+	CreatedAt  time.Time `gorm:"type:timestamptz;not null"`
+	LoginCount int64     `gorm:"not null;default:1"`
 }
 
 // Badge 是徽章商城中可由管理员配置、用户购买或由成就奖励的徽章。

@@ -877,7 +877,11 @@ paths:
   /admin/stats:
     get:
       summary: 管理仪表盘统计（admin.dashboard.view）
-      description: 返回用户/题目/比赛/提交/角色聚合计数；recentAudit 字段始终存在，仅 super 或拥有 admin.audit.view 时包含最近 10 条审计，否则为空数组。
+      description: >-
+        返回用户/题目/比赛/提交/角色聚合计数、最近 7 天活动趋势（访问 IP、登录、提交）、
+        近 7 天访问 IP Top 5 与 IP 归属省 Top 5；activityTrend 按服务器本地日历日升序返回含当天在内的 7 天，
+        缺失日期补 0，topIps/topProvinces/activityTrend 字段始终存在；
+        recentAudit 字段始终存在，仅 super 或拥有 admin.audit.view 时包含最近 10 条审计，否则为空数组。
       security: [{ bearer: [] }]
       responses:
         '200':
@@ -5851,7 +5855,7 @@ components:
           items: { $ref: '#/components/schemas/AdminAuditItem' }
     AdminStats:
       type: object
-      required: [users, activeUsers, bannedUsers, problems, publicProblems, contests, submissions, todaySubmissions, roles, recentAudit]
+      required: [users, activeUsers, bannedUsers, problems, publicProblems, contests, submissions, todaySubmissions, roles, activityTrend, topIps, topProvinces, recentAudit]
       properties:
         users: { type: integer, format: int64, description: 用户总数（含封禁） }
         activeUsers: { type: integer, format: int64 }
@@ -5862,10 +5866,44 @@ components:
         submissions: { type: integer, format: int64 }
         todaySubmissions: { type: integer, format: int64, description: 服务器本地日历日内的提交数 }
         roles: { type: integer, format: int64 }
+        activityTrend:
+          type: array
+          description: 最近 7 个服务器本地日历日（含当天，按日期升序）的平台活动趋势；缺失日期补 0
+          items: { $ref: '#/components/schemas/AdminActivityDay' }
+        topIps:
+          type: array
+          description: 最近 7 天访问次数 Top 5 的 IP 地址（按 visit_count 汇总降序）
+          items: { $ref: '#/components/schemas/AdminVisitorIP' }
+        topProvinces:
+          type: array
+          description: 最近 7 天按 IP 归属省汇总的访问次数 Top 5（按访问次数降序）
+          items: { $ref: '#/components/schemas/AdminVisitorProvince' }
         recentAudit:
           type: array
           description: 字段始终存在；仅 super 或拥有 admin.audit.view 时包含最近 10 条（按时间倒序），否则为空数组
           items: { $ref: '#/components/schemas/AdminAuditItem' }
+    AdminActivityDay:
+      type: object
+      required: [date, visits, logins, submissions]
+      properties:
+        date: { type: string, format: date, description: 服务器本地日历日 YYYY-MM-DD }
+        visits: { type: integer, format: int64, description: 当日访问站点的唯一 IP 数 }
+        logins: { type: integer, format: int64, description: 当日用户登录次数 }
+        submissions: { type: integer, format: int64, description: 当日提交次数 }
+    AdminVisitorIP:
+      type: object
+      required: [ip, province, visits]
+      properties:
+        ip: { type: string, description: 访问来源 IP }
+        province: { type: string, description: IP 归属省（或 海外/其他、内网/本地、其他/未知） }
+        visits: { type: integer, format: int64, description: 近 7 天访问次数 }
+    AdminVisitorProvince:
+      type: object
+      required: [province, visits, ipCount]
+      properties:
+        province: { type: string, description: 归属省（或 海外/其他、内网/本地、其他/未知） }
+        visits: { type: integer, format: int64, description: 近 7 天访问次数 }
+        ipCount: { type: integer, format: int64, description: 近 7 天该归属省下的唯一 IP 数 }
     AdminSystemStatus:
       type: object
       required: [hostname, os, arch, cpu, memory, disk, uptimeSeconds, collectedAt]

@@ -1,7 +1,7 @@
 import type { ContestMode, ContestRegisterType, ContestStatus } from '@/api/types'
 
 export const CONTEST_STATUSES: { value: ContestStatus; label: string }[] = [
-  { value: 'upcoming', label: '未开始' },
+  { value: 'upcoming', label: '即将开始' },
   { value: 'running', label: '进行中' },
   { value: 'ended', label: '已结束' },
 ]

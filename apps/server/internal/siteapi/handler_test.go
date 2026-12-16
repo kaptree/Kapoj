@@ -378,6 +378,22 @@ func TestSiteUploadAndVisitHTTP(t *testing.T) {
 	w, resp = f.do(http.MethodPost, "/api/site/visit", "", nil)
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.EqualValues(t, 2, resp["data"].(map[string]any)["visitCount"])
+
+	// 同一 IP 重复访问只计一次每日唯一 IP；不同 IP 再计一次。
+	req := httptest.NewRequest(http.MethodPost, "/api/site/visit", nil)
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "198.51.100.7:4321"
+	other := httptest.NewRecorder()
+	f.h.ServeHTTP(other, req)
+	require.Equal(t, http.StatusOK, other.Code)
+	var dailyIPs int64
+	require.NoError(t, f.db.Raw(`SELECT COUNT(*) FROM site_daily_visit_ips`).Scan(&dailyIPs).Error)
+	assert.EqualValues(t, 2, dailyIPs, "默认测试 IP 与 198.51.100.7 各计一个唯一 IP")
+	var defaultVisits int64
+	require.NoError(t, f.db.Raw(
+		`SELECT visit_count FROM site_daily_visit_ips WHERE ip = '192.0.2.1'`,
+	).Scan(&defaultVisits).Error)
+	assert.EqualValues(t, 2, defaultVisits, "同一 IP 同日重复访问累加 visit_count")
 }
 
 func TestSiteVersionHTTP(t *testing.T) {

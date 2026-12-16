@@ -233,7 +233,7 @@ func devAutoMigrate(g *gorm.DB) error {
 			&ai.UserModel{},
 			&testcasegen.Generation{}, &testcasegen.GenerationCase{},
 			&certificate.CertificateType{}, &certificate.Certificate{},
-			&site.Settings{}, &site.VisitCounter{},
+			&site.Settings{}, &site.VisitCounter{}, &site.DailyVisitIP{},
 			&mail.Settings{}, &Migration{},
 			&backup.BackupPackage{}, &backup.BackupSchedule{}, &backup.BackupRestoreJob{},
 			&companion.State{}, &companion.Event{},

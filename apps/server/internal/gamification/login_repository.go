@@ -12,15 +12,16 @@ const (
 	loginStreakLookbackDays = 400
 )
 
-// RecordLoginDay 记录用户在某天的登录；重复日期由唯一约束忽略。
+// RecordLoginDay 记录用户在某天的登录并累加当日登录次数；重复日期通过唯一约束更新次数。
 func (r *Repository) RecordLoginDay(ctx context.Context, userID int64, date string) error {
 	if _, err := time.ParseInLocation(loginDateLayout, date, time.Local); err != nil {
 		return httpx.ErrValidation("登录日期格式错误")
 	}
 	return r.db.WithContext(ctx).Exec(
-		`INSERT INTO user_login_days (user_id, login_date, created_at)
-		 VALUES (?, ?::date, now())
-		 ON CONFLICT (user_id, login_date) DO NOTHING`,
+		`INSERT INTO user_login_days (user_id, login_date, created_at, login_count)
+		 VALUES (?, ?::date, now(), 1)
+		 ON CONFLICT (user_id, login_date) DO UPDATE
+		 SET login_count = user_login_days.login_count + 1`,
 		userID, date,
 	).Error
 }

@@ -58,6 +58,23 @@ function stats(overrides: Partial<AdminStats> = {}): AdminStats {
     submissions: 1200,
     todaySubmissions: 55,
     roles: 6,
+    activityTrend: [
+      { date: '2026-01-01', visits: 12, logins: 8, submissions: 40 },
+      { date: '2026-01-02', visits: 15, logins: 9, submissions: 42 },
+      { date: '2026-01-03', visits: 18, logins: 11, submissions: 48 },
+      { date: '2026-01-04', visits: 14, logins: 10, submissions: 45 },
+      { date: '2026-01-05', visits: 20, logins: 13, submissions: 52 },
+      { date: '2026-01-06', visits: 22, logins: 15, submissions: 60 },
+      { date: '2026-01-07', visits: 25, logins: 17, submissions: 66 },
+    ],
+    topIps: [
+      { ip: '114.114.114.114', province: '江苏省', visits: 18 },
+      { ip: '223.5.5.5', province: '浙江省', visits: 12 },
+    ],
+    topProvinces: [
+      { province: '江苏省', visits: 18, ipCount: 1 },
+      { province: '浙江省', visits: 12, ipCount: 1 },
+    ],
     recentAudit: [],
     ...overrides,
   }
@@ -110,7 +127,23 @@ describe('AdminDashboardView', () => {
     expect(wrapper.text()).toContain('6')
     expect(wrapper.text()).toContain('最近审计')
     expect(wrapper.text()).toContain('封禁用户 alice')
+    expect(wrapper.find('[data-test="admin-activity"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('近 7 天平台活动')
+    expect(wrapper.text()).toContain('访问 IP')
+    expect(wrapper.text()).toContain('今日')
+    expect(wrapper.find('[data-test="admin-visitor-top"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('访问 IP Top')
+    expect(wrapper.text()).toContain('IP 归属省 Top')
+    expect(wrapper.text()).toContain('114.114.114.114')
+    expect(wrapper.text()).toContain('江苏省')
     expect(wrapper.find('admin-system-status-stub').exists()).toBe(true)
+    const html = wrapper.html()
+    expect(html.indexOf('data-test="admin-activity"')).toBeLessThan(
+      html.indexOf('data-test="admin-visitor-top"'),
+    )
+    expect(html.indexOf('data-test="admin-visitor-top"')).toBeLessThan(
+      html.indexOf('admin-system-status-stub'),
+    )
   })
 
   it('without dashboard permission shows quick links and does not call stats', async () => {

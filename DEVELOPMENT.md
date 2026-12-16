@@ -479,7 +479,7 @@ coin_transactions (
 
 **实现状态（M3 已完成；2026-11-30 改为系统内置 200 项）**：金币、事件、成就、任务、徽章、称号与公开身份后端已实现，成就/任务/徽章/称号前端页面、游戏化管理后台与真实浏览器验收也已完成。
 
-- 已建表：`coin_transactions`、`user_achievements`、`achievement_backfill_state`、`tasks`、`user_task_records`、`user_login_days`、`badges`、`user_badges`、`titles`、`user_titles`；金币余额沿用 `users.coins`（`CHECK coins >= 0`）。旧 `achievements` 表已由迁移 0007 删除。
+- 已建表：`coin_transactions`、`user_achievements`、`achievement_backfill_state`、`tasks`、`user_task_records`、`user_login_days`、`badges`、`user_badges`、`titles`、`user_titles`；金币余额沿用 `users.coins`（`CHECK coins >= 0`）。旧 `achievements` 表已由迁移 0007 删除。`user_login_days` 自迁移 0011 起增加 `login_count`（同日重复登录累加，历史行默认 1），用于管理后台每日登录次数趋势。
 - `coin_transactions` 增加 `note` 列（管理员调整备注，1–200 字）；唯一约束仍为 `(user_id, reason, ref_type, ref_id)`，仅 `ref_type <> ''` 时生效，管理员调整不参与幂等去重。M3-B 起流水的 `reason` 增加 `badge_purchase`、`title_purchase`，`ref_type` 增加 `badge`、`title`；系统成就使用 `reason=achievement`、`ref_type=achievement_code`、`ref_id=成就 ID`。
 - 徽章：管理员 CRUD 与图片上传，用户用金币购买、装备（默认最多 3 个，`KAPOJ_MAX_EQUIPPED_BADGES` 配置 1–10）。限量徽章购买锁定徽章行并扣减库存；装备上限由用户行锁串行化。图片仅支持 PNG/JPEG/WebP/GIF 且不超过 2 MiB，保存为存储键 `badges/<id>`，数据库 `image_url` 写为 `/api/badges/<id>/image`；公开读取响应带 `Cache-Control: public, max-age=3600`。
 - 称号：管理员 CRUD；用户满足 `rating`、`ac_count` 或 `achievement` 条件后解锁（读取时补算，不扣金币），解锁后可用金币购买；同一用户同时最多装备 1 个称号，重复装备幂等。`achievement` 条件使用系统成就 code（如 `solve.first`），迁移时将旧 `first-ac` / `first-contest` 自动改写。
@@ -1127,6 +1127,18 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 榜单选手列展示装备称号与徽章（`IdentityShowcase`，小尺寸），空装备不渲染占位；窄屏下选手信息纵向排列，表格可横向滚动。
 - 比赛列表 `mine=true` 仅返回当前登录用户已报名的比赛（含非公开比赛），`registered` 字段用于显示已报名状态；游客使用 `mine=true` 返回 40001。
 
+**实现状态（比赛模块 UI/UX 美化，2026-12-16）**
+
+- 前端比赛模块按 `比赛页面美化.md` 完成 Modern Competitive Arena 视觉升级，未修改任何后端 API、数据库结构、权限判断、报名规则、SSE 或 Rating 逻辑。
+- 比赛列表页：页头 + 真实概览统计（复用 spotlight 三次状态查询返回的 `total` 计算全部/进行中/即将开始/已结束，无新增接口请求）+ 横向筛选栏（关键词搜索、赛制、状态、只看我报名、包含非公开比赛、筛选/重置）+ 比赛卡片网格 + 分页；卡片展示状态、赛制、公开性、标题、起止时间、题目/人数、Rated/练习、报名方式、进入比赛与管理员编辑/克隆/删除（删除保留二次确认）；加载使用 Skeleton，空状态带清空筛选入口。
+- 比赛卡片增强（2026-12-16 迭代）：进行中/已报名比赛成为整行焦点主卡；卡片左侧按状态显示信号色带，赛制标签按 ICPC/IOI/OI 分色；时间改为开始—结束时间轴；进行中显示真实赛程进度条与剩余时间，即将开始显示实时倒计时（复用列表页单一 1 秒时钟，不额外创建定时器）；公开性/报名方式/Rated 合并到次级信息行，主入口按状态使用主要/描边样式；同时保持亮暗主题、`prefers-reduced-motion` 与移动端无横向溢出。
+- 比赛详情页：`ContestHero` 信息面板展示面包屑、状态、赛制、公开状态、报名状态、标题、服务端时间校准的 `ContestCountdown`（格式为“距离比赛开始/距离比赛结束 + 天/小时/分/秒”，阶段切换触发原有刷新，卸载清理定时器）、开始/结束时间、参赛人数、赛制与权限化操作；比赛说明独立卡片，空描述不渲染；题目/榜单/公告/查重 Tab 优化为细线品牌色指示器。
+- 题目列表：`ContestProblemList` / `ContestProblemRow` 展示字母编号徽章、可点击标题、时间/内存限制标签、分数、赛后本场统计/个人状态与提交/题库操作；保留 `contestId` 查询参数、赛后锁定/未公开处理与全部权限判断。
+- 排行榜：`ContestRanklist` 增加标题与实时状态、前三名领奖台卡片（仅使用真实榜单前三行，selfOnly 时不展示）、金/银/铜排名标识；继续复用 `UserIdentityName` 展示称号/徽章/Rating 等级，保留 ICPC 通过/罚时、IOI/OI 总分与 OI 赛时自阅保护提示，SSE 刷新沿用既有逻辑。
+- 公告：`ContestAnnouncementCard` 消息卡片样式，保留 Markdown 渲染、管理员发布/编辑/删除与空状态。
+- 统一使用 `tokens.css` 语义变量适配暗色/亮色主题；桌面/平板/手机响应式布局，移动端无页面级横向溢出；所有新增动画带 `prefers-reduced-motion` 降级。
+- 状态文案统一：`upcoming` 显示为「即将开始」（`utils/contest.ts` 的 `CONTEST_STATUSES` 标签由「未开始」调整）。
+
 **实现状态（M2-B）— 测评记录**
 
 - 比赛进行中，非本人/非管理员查看他人比赛提交时，列表与详情均隐藏代码、错误信息、测试点详情、耗时、内存、得分；比赛结束后恢复。
@@ -1370,7 +1382,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 
 | 方法 | 路径 | 权限码 | 说明 |
 |------|------|--------|------|
-| GET | `/api/admin/stats` | `admin.dashboard.view` | 用户/题目/比赛/提交/角色计数；super 或 `admin.audit.view` 附带最近 10 条审计 |
+| GET | `/api/admin/stats` | `admin.dashboard.view` | 用户/题目/比赛/提交/角色计数、近 7 天活动趋势 `activityTrend`（每日访问 IP/登录次数/提交次数，含当天按日期升序补 0）、访问 IP Top 5 `topIps`、IP 归属省 Top 5 `topProvinces`；super 或 `admin.audit.view` 附带最近 10 条审计 |
 | GET | `/api/admin/system` | `admin.dashboard.view` | 部署服务器 CPU/内存/磁盘/负载/运行时长；有限 cgroup 内存限制优先，不可用指标为 `null`，结果缓存 5 秒 |
 | GET | `/api/admin/audit` | `admin.audit.view` | 审计日志分页/筛选（actorId/action/targetType/from/to） |
 | GET | `/api/admin/permissions` | `role.read` | 权限目录（按分组与排序） |
@@ -1412,7 +1424,8 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 **RBAC-D 管理后台前端（2026-11-07）**
 
 - 新增统一 `/admin` 管理壳 `AdminLayout.vue` 与 `AdminNav.vue`：独立于 `DefaultLayout`，桌面侧栏 + 移动 Drawer，菜单按权限过滤；`/admin` 父路由 `requiresAuth` + `anyPermission: ADMIN_ACCESS_PERMISSIONS`，子路由 `''`（概览）、`users`（`user.read`）、`roles`（`role.read`）、`audit`（`admin.audit.view`）、`gamification`（任一 `gamification.*.manage`）；系统组在具备对应权限时显示“评测设置”`/admin/judge`（`system.settings.manage`）。
-- 新增仪表盘 `AdminDashboardView`（`admin.dashboard.view` 才请求 `/admin/stats`，`admin.audit.view` 才显示最近审计；概览还展示 `AdminSystemStatus` 系统状态卡，每 10 秒轮询 `/admin/system`）、用户管理 `AdminUsersView`（编辑/角色/封禁/金币，动作按权限显隐）、角色权限矩阵 `AdminRolesView`（系统角色保护、`super_admin` 权限不可改）、审计日志 `AdminAuditView`（actor/action/targetType/日期筛选与分页）。
+- 新增仪表盘 `AdminDashboardView`（`admin.dashboard.view` 才请求 `/admin/stats`，`admin.audit.view` 才显示最近审计；概览还展示 `AdminActivityChart` 近 7 天平台活动曲线与 `AdminSystemStatus` 系统状态卡，后者每 10 秒轮询 `/admin/system`）、用户管理 `AdminUsersView`（编辑/角色/封禁/金币，动作按权限显隐）、角色权限矩阵 `AdminRolesView`（系统角色保护、`super_admin` 权限不可改）、审计日志 `AdminAuditView`（actor/action/targetType/日期筛选与分页）。
+- **平台活动趋势（2026-12-16）**：迁移 `0011_platform_activity_metrics` 新增 `site_daily_visit_ips`（`visit_date` + `ip` 联合主键，按服务器本地日去重，`POST /api/site/visit` 记录 `c.ClientIP()`）并给 `user_login_days` 增加 `login_count`（默认 1，同用户同日重复登录在 `RecordLoginDay` 中累加）；迁移 `0012_site_daily_visit_counts` 为 `site_daily_visit_ips` 增加 `visit_count`（同日同 IP 重复访问累加，默认 1）。`GET /api/admin/stats` 返回 `activityTrend`：近 7 个服务器本地日历日（含当天，升序，缺失日期补 0），`visits` 为当日唯一访问 IP 数、`logins` 为 `SUM(login_count)`、`submissions` 按 `submissions.created_at` 的服务器本地日计数；同时返回 `topIps`（近 7 天按 `visit_count` 汇总的访问 IP Top 5，含归属省）与 `topProvinces`（按归属省汇总的访问次数 Top 5，含唯一 IP 数）。归属省由 `internal/ipregion` 对内置的 `ip2region` v4 中国 IPv4 省域精简数据（`ipregion/data/china_provinces_v4.bin`，228 KB）做本地二分查找得到，私有/本地地址标为「内网/本地」、非中国 IPv4 标为「海外/其他」、IPv6 标为「其他/未知」。前端 `components/admin/AdminActivityChart.vue` 使用原生 SVG 在系统状态卡上方绘制三条不同颜色曲线（访问 IP / 提交 / 登录），其下方新增 `components/admin/AdminVisitorTop.vue` 双卡片展示访问 IP Top 与 IP 归属省 Top，均支持亮暗主题、悬停提示、空状态、读屏数据与移动端自适应；访问 IP 仅从迁移上线后开始累计。
 - 权限基础：`apps/web/src/permissions.ts` 定义全部前端权限码常量与 `ADMIN_ACCESS_PERMISSIONS`；`auth.can/canAny/isSuperAdmin`；路由 meta 改为 `permission`/`anyPermission`（移除 `roles`）；守卫未登录跳登录、无权限跳 `/forbidden`。
 - 现有入口迁移：`AppNav`/`UserMenu` 的“管理后台”入口改为 `/admin`，显示条件 `auth.canAny(ADMIN_ACCESS_PERMISSIONS)`；题库/比赛/游戏化页面按钮与 tab 全部改用 `auth.can/canAny`；游戏化管理 `GamificationAdminView` 按三个 `gamification.*.manage` 权限生成 tab。
 - 权限即时性：登录/注册/资料保存后刷新 `/users/me` 并保留 `roles/permissions/isSuperAdmin`；角色/权限变更后刷新页面或重新拉取 `/users/me` 即生效，后端仍实时校验。

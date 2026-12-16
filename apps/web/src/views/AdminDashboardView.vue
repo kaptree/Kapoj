@@ -3,7 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 
 import { getAdminStats } from '@/api/admin'
 import type { AdminStats } from '@/api/types'
+import AdminActivityChart from '@/components/admin/AdminActivityChart.vue'
 import AdminSystemStatus from '@/components/admin/AdminSystemStatus.vue'
+import AdminVisitorTop from '@/components/admin/AdminVisitorTop.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
@@ -165,6 +167,10 @@ onMounted(() => {
             <span v-if="card.detail" class="admin-dashboard__card-detail">{{ card.detail }}</span>
           </AppSurface>
         </div>
+
+        <AdminActivityChart :days="stats.activityTrend ?? []" />
+
+        <AdminVisitorTop :ips="stats.topIps ?? []" :provinces="stats.topProvinces ?? []" />
 
         <AdminSystemStatus />
 

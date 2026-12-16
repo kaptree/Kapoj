@@ -51,3 +51,15 @@ type VisitCounter struct {
 
 // TableName keeps the singleton table name from the design document.
 func (VisitCounter) TableName() string { return "site_visit_counters" }
+
+// DailyVisitIP records one unique visitor IP per local calendar day so the
+// admin dashboard can chart daily visited-IP counts without storing event rows.
+type DailyVisitIP struct {
+	VisitDate  time.Time `gorm:"column:visit_date;type:date;primaryKey"`
+	IP         string    `gorm:"column:ip;size:45;primaryKey"`
+	VisitCount int64     `gorm:"column:visit_count;not null;default:1"`
+	CreatedAt  time.Time `gorm:"type:timestamptz;not null"`
+}
+
+// TableName fixes the migration table name.
+func (DailyVisitIP) TableName() string { return "site_daily_visit_ips" }
