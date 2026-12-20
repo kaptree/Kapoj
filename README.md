@@ -5,18 +5,19 @@
 
 打造最有趣味的 Online Judge 平台：题目、比赛、评测之外，还有金币、徽章、称号、Rating 天梯、学习路线、AI 辅助与证书认证。规格见 [`DEVELOPMENT.md`](DEVELOPMENT.md)，操作指南见 [`运行手册.md`](运行手册.md)，进度见 [`docs/任务清单.md`](docs/任务清单.md) 与 [`docs/开发日志.md`](docs/开发日志.md)。
 
-当前进度：**M0–M9 全部里程碑已完成**；跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、评测检索、Agent 曲线、侧边栏三态、系统状态、系统内置 200 项成就与成就卡片视觉升级均已交付。详细任务与验证以 [`docs/任务清单.md`](docs/任务清单.md) 为准。
+当前进度：**M0–M10 全部里程碑已完成**；跨里程碑的细粒度 RBAC、账号安全、游客可见性、AI 密钥轮换、评测检索、Agent 曲线、侧边栏三态、系统状态、系统内置 200 项成就与成就卡片视觉升级均已交付。M10 新增在线代码工作台与独立在线运行链路；学习路线桌面端采用星形链状图并支持滚轮缩放。详细任务与验证以 [`docs/任务清单.md`](docs/任务清单.md) 与 [`docs/开发日志.md`](docs/开发日志.md) 为准。
 
 ## 功能特性
 
 | 分组 | 能力概览 | 详见 |
 |------|---------|------|
-| 核心评测 | 题库（传统题/客观题/special judge，难度 1–100 五档着色）、CodeMirror 提交页、独立评测进程（Docker 沙盒，C/C++/Python3/Java/Go）、比赛（Rated/练习、公告、榜单）、测评记录与统计；后台“系统 → 评测设置”可调 judge 输出下限/余量/最大输出与测试数据单文件/批量/导入大小上限（默认兼容旧行为，修改对后续提交/上传生效） | [`DEVELOPMENT.md` §4.2–4.4、§4.6](DEVELOPMENT.md)、[运行手册 §8、§13.9](运行手册.md#139-评测设置输出与测试数据大小上限) |
+| 核心评测 | 题库（传统题/客观题/special judge，难度 1–100 五档着色）、CodeMirror 简单提交页、独立评测进程（Docker 沙盒，C/C++/Python3/Java/Go）、比赛（Rated/练习、公告、榜单）、测评记录与统计；后台“系统 → 评测设置”可调 judge 输出下限/余量/最大输出与测试数据单文件/批量/导入大小上限（默认兼容旧行为，修改对后续提交/上传生效） | [`DEVELOPMENT.md` §4.2–4.4、§4.6](DEVELOPMENT.md)、[运行手册 §8、§13.9](运行手册.md#139-评测设置输出与测试数据大小上限) |
+| 在线代码工作台 | 独立 `/problems/:id/workspace` 在线编写页：LeetCode 式题目/代码双栏、CodeMirror 6（字体/明暗主题/全屏）、自定义输入与可选预期输出自动比对、公开样例逐项对比、可折叠测试用例/测试结果面板、运行历史、移动端题目/代码 Tab；独立 `code_runs` 表、`code-run` Judge 队列、限流/并发/排队/过期清理，不污染正式提交统计且不读取隐藏测试数据 | [`DEVELOPMENT.md` §4.2](DEVELOPMENT.md#42-代码测评沙盒)、[`docs/开发日志.md`](docs/开发日志.md) |
 | 账号与安全 | 注册/登录、邮箱验证与密码找回（支持 QQ/腾讯云/阿里云 SMTP）、修改密码、活跃会话管理（单设备/其他/全部退出） | [`DEVELOPMENT.md` §4.1](DEVELOPMENT.md)、[运行手册 §5.3](运行手册.md#53-邮件服务配置qq--腾讯云--阿里云) |
 | 权限与管理后台 | 45 个权限码、9 个内置角色、实时权限校验、审计日志；仪表盘/用户/角色/审计/内容管理页面，legacy role 仅展示不再授权 | [`DEVELOPMENT.md` §4.7](DEVELOPMENT.md)、[运行手册 §7](运行手册.md#7-创建管理员账号与-rbac-权限) |
 | 平台体验与运维 | 管理后台系统状态卡（CPU/内存/磁盘/负载/运行时长，10 秒轮询与失败降级）、桌面侧边栏展开/仅图标/隐藏三态、测评记录题目名称搜索、Agent 详情 Rating 曲线 | [`DEVELOPMENT.md` §4.6–4.7、§6.10](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
 | 游戏化与排行 | 金币流水、200 项系统成就与终端仪表卡片、任务、徽章/称号商店与装备、每日签到；排行榜四榜（Rating 天梯含 8 级颜色、月度衰减、赛季重置）、活跃度榜、共享榜、富豪榜与自动签到 | [`DEVELOPMENT.md` §5](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
-| 学习路线 | 官方/自定义路线树（算法之树可视化）、服务端进度计算与完成锁存、付费路线（金币购买、参与统计）、题目下线守卫 | [`DEVELOPMENT.md` §4.5](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
+| 学习路线 | 官方/自定义路线（桌面端星形链状图：整图默认适配一屏、鼠标滚轮缩放、拖动平移、缩放控件与题目叶片；移动端纵向列表）、服务端进度计算与完成锁存、付费路线（金币购买、参与统计）、题目下线守卫 | [`DEVELOPMENT.md` §4.5](DEVELOPMENT.md#45-学习路线模块)、[运行手册 §8](运行手册.md#8-日常操作) |
 | 社交互动 | 题解论坛（发帖/回复）、点赞、关注、站内通知铃铛；互动接入活跃度与共享分 | [`DEVELOPMENT.md` §4.8](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
 | AI 辅助 | 用户多模型（每套独立名称/协议/接口地址/模型名/token，AES-256-GCM 加密，切换当前模型）、OpenAI 兼容与 Anthropic 协议、代码补全/格式化/优化、题目提示全局缓存、AI 出题造数据（judge 沙盒生成）、管理开关与密钥轮换；平台级 AI 模型（自定义地址/token/模型、协议选择、连通性测试、默认选择）用于题目难度初评与每日按通过率重算（通用定时任务 `system.jobs.manage`） | [`DEVELOPMENT.md` §6、§6.9](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
 | Agent 擂台 | 每用户 1 个外部 Agent；一次性明文 token（只存 SHA-256，可轮换/吊销）、随机公开题领取、顺序提交/轮询/放弃、每题 20 次与 30 分钟时限、独立难度加权 Elo Rating/历史/榜单、超时清算与结算 worker；Agent 提交与人类统计/题目计数/难度完全隔离；`agent.manage` 管理停用、恢复与重置 | [`DEVELOPMENT.md` §6.10](DEVELOPMENT.md)、[运行手册 §8](运行手册.md#8-日常操作) |
@@ -35,7 +36,7 @@
                      ▼            ▼              ▼
               PostgreSQL 17    Redis 7        MinIO（对象存储：头像/徽章/证书/备份）
                      ▲
-                     │ Redis 队列 judge
+                     │ Redis 队列 judge / code-run
                   judge（Go + Asynq）──Docker API──▶ socket-proxy（白名单）
                                                          │ /var/run/docker.sock:ro
                                                          ▼
@@ -122,7 +123,7 @@ docs                         任务清单、开发日志、规格设计、实施
 
    访问 <http://localhost:8080/health> 返回 ok 即正常。
 
-4. 启动评测服务（需 Docker，消费 Redis `judge` 队列）：
+4. 启动评测服务（需 Docker，消费 Redis `judge` 正式评测队列与 `code-run` 在线运行队列）：
 
    ```bash
    docker pull gcc:14 python:3.12-slim eclipse-temurin:21-jdk golang:1.26
@@ -191,14 +192,14 @@ golangci-lint run   # 配置见 apps/server/.golangci.yml
 
 未设置 `KAPOJ_TEST_DATABASE_URL` 时，数据库测试会被跳过，其余测试照常运行。
 
-评测服务（真实 Docker 沙盒测试需要 `KAPOJ_DOCKER_TESTS=1`，约 30 秒）：
+评测服务（真实 Docker 沙盒与在线运行测试需要 `KAPOJ_DOCKER_TESTS=1`，约 1 分钟）：
 
 ```bash
 cd apps/judge
 set -a; source ../../.env; set +a
 export KAPOJ_TEST_DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5433/kapoj_test?sslmode=disable"
 go test -p 1 ./...
-KAPOJ_DOCKER_TESTS=1 go test -p 1 ./internal/sandbox/
+KAPOJ_DOCKER_TESTS=1 go test -p 1 ./internal/sandbox/ ./internal/pipeline/
 ```
 
 前端：
