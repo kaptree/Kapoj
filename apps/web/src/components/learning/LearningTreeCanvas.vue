@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import Button from 'primevue/button'
 
 import type { LearningPathNodeItem, LearningNodeStatus } from '@/api/types'
 import LearningTreeLeaves from './LearningTreeLeaves.vue'
 import LearningTreeNode from './LearningTreeNode.vue'
-import {
-  buildLearningTreeLayout,
-  computeLearningTreeFitScale,
-  createSeededRandom,
-} from '@/utils/learningTreeLayout'
+import { buildLearningTreeLayout, computeLearningTreeFitScale } from '@/utils/learningTreeLayout'
 
 const props = defineProps<{
   nodes: LearningPathNodeItem[]
@@ -21,11 +18,19 @@ const emit = defineEmits<{
   more: [node: LearningPathNodeItem]
 }>()
 
+const MAX_ZOOM = 3
+const LABEL_VISIBILITY_SCALE = 0.55
+
 const viewport = ref<HTMLDivElement | null>(null)
 const viewportSize = ref({ width: 0, height: 0 })
+const zoom = ref(1)
+const offset = ref({ x: 0, y: 0 })
+const dragging = ref(false)
+const userAdjusted = ref(false)
 const gridId = `tree-grid-${useId()}`
+
 const layout = computed(() => buildLearningTreeLayout(props.nodes))
-const scale = computed(() =>
+const fitScale = computed(() =>
   computeLearningTreeFitScale(
     layout.value.width,
     layout.value.height,
@@ -33,48 +38,15 @@ const scale = computed(() =>
     viewportSize.value.height,
   ),
 )
+const minZoom = computed(() => Math.max(0.08, Math.min(1, fitScale.value) * 0.6))
+const showLabels = computed(() => zoom.value >= LABEL_VISIBILITY_SCALE)
+const zoomPercent = computed(() => `${Math.round(zoom.value * 100)}%`)
 
-interface FoliageDot {
-  x: number
-  y: number
-  radius: number
-  sparkle: boolean
-}
-
-interface TreeCrown {
-  x: number
-  y: number
-  rx: number
-  ry: number
-  dots: FoliageDot[]
-}
-
-function topY(layoutNode: (typeof layout.value.roots)[number]): number {
-  return layoutNode.children.reduce((top, child) => Math.min(top, topY(child)), layoutNode.y)
-}
-
-const crowns = computed<TreeCrown[]>(() => {
-  const random = createSeededRandom(props.pathId)
-
-  return layout.value.roots.map((root) => {
-    const rx = Math.max(46, Math.min(170, root.width * 0.44))
-    const ry = 42
-    const x = root.x
-    const y = Math.max(ry + 12, topY(root) - 46)
-    const dots = Array.from({ length: 28 }, (_, index) => {
-      const angle = random() * Math.PI * 2
-      const radius = Math.sqrt(random())
-      return {
-        x: x + Math.cos(angle) * rx * radius * 0.86,
-        y: y + Math.sin(angle) * ry * radius * 0.72,
-        radius: 1.2 + random() * 2.4,
-        sparkle: index % 7 === 0,
-      }
-    })
-
-    return { x, y, rx, ry, dots }
-  })
-})
+const stageStyle = computed(() => ({
+  width: `${layout.value.width}px`,
+  height: `${layout.value.height}px`,
+  transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${zoom.value})`,
+}))
 
 const selectedLeaf = computed(() =>
   layout.value.nodes.find((item) => item.id === props.selectedId && item.children.length === 0),
@@ -87,31 +59,119 @@ const legendItems: Array<{ status: LearningNodeStatus; label: string }> = [
 ]
 
 let resizeObserver: ResizeObserver | undefined
+let panPointerId: number | null = null
+let panStart = { x: 0, y: 0, offsetX: 0, offsetY: 0 }
 
-function updateViewportSize() {
-  if (!viewport.value) return
-  viewportSize.value = {
-    width: viewport.value.clientWidth,
-    height: viewport.value.clientHeight,
+function clampScale(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(minZoom.value, value))
+}
+
+function computeFitTransform() {
+  const width = viewportSize.value.width
+  const height = viewportSize.value.height
+  if (width <= 0 || height <= 0) {
+    zoom.value = 1
+    offset.value = { x: 0, y: 0 }
+    return
+  }
+  const nextZoom = computeLearningTreeFitScale(
+    layout.value.width,
+    layout.value.height,
+    width,
+    height,
+  )
+  zoom.value = nextZoom
+  offset.value = {
+    x: (width - layout.value.width * nextZoom) / 2,
+    y: (height - layout.value.height * nextZoom) / 2,
   }
 }
 
-function centerSelectedNode() {
-  const container = viewport.value
-  if (!container || props.selectedId === null) return
-  const selectedNode = layout.value.nodes.find((item) => item.id === props.selectedId)
-  if (!selectedNode) return
+function fitToViewport() {
+  userAdjusted.value = false
+  computeFitTransform()
+}
 
-  container.scrollLeft = Math.max(0, selectedNode.x * scale.value - container.clientWidth / 2)
-  container.scrollTop = Math.max(0, selectedNode.y * scale.value - container.clientHeight / 2)
+function updateViewportSize() {
+  if (!viewport.value) return
+  const width = viewport.value.clientWidth
+  const height = viewport.value.clientHeight
+  const changed = width !== viewportSize.value.width || height !== viewportSize.value.height
+  viewportSize.value = { width, height }
+  if (changed && !userAdjusted.value) computeFitTransform()
+}
+
+function zoomAt(px: number, py: number, factor: number) {
+  const current = zoom.value
+  const next = clampScale(current * factor)
+  if (next === current) return
+  const contentX = (px - offset.value.x) / current
+  const contentY = (py - offset.value.y) / current
+  zoom.value = next
+  offset.value = {
+    x: px - contentX * next,
+    y: py - contentY * next,
+  }
+  userAdjusted.value = true
+}
+
+function zoomBy(factor: number) {
+  zoomAt(viewportSize.value.width / 2, viewportSize.value.height / 2, factor)
+}
+
+function onWheel(event: WheelEvent) {
+  event.preventDefault()
+  if (!viewport.value) return
+  const rect = viewport.value.getBoundingClientRect()
+  const px = event.clientX - rect.left
+  const py = event.clientY - rect.top
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+  const factor = Math.exp(-delta * 0.0015)
+  zoomAt(px, py, factor)
+}
+
+function beginPan(event: PointerEvent) {
+  if (event.button !== 0) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a')) return
+  dragging.value = true
+  panPointerId = event.pointerId
+  panStart = {
+    x: event.clientX,
+    y: event.clientY,
+    offsetX: offset.value.x,
+    offsetY: offset.value.y,
+  }
+  ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (!dragging.value || panPointerId !== event.pointerId) return
+  offset.value = {
+    x: panStart.offsetX + (event.clientX - panStart.x),
+    y: panStart.offsetY + (event.clientY - panStart.y),
+  }
+  userAdjusted.value = true
+}
+
+function endPan(event: PointerEvent) {
+  if (panPointerId !== null && event.pointerId === panPointerId) {
+    ;(event.currentTarget as HTMLElement | null)?.releasePointerCapture?.(event.pointerId)
+  }
+  dragging.value = false
+  panPointerId = null
 }
 
 watch(
-  [() => props.selectedId, scale],
+  layout,
   () => {
-    void nextTick(centerSelectedNode)
+    if (!userAdjusted.value) {
+      void nextTick(computeFitTransform)
+    } else {
+      zoom.value = clampScale(zoom.value)
+    }
   },
-  { flush: 'post', immediate: true },
+  { flush: 'post' },
 )
 
 onMounted(async () => {
@@ -121,97 +181,123 @@ onMounted(async () => {
     resizeObserver = new ResizeObserver(updateViewportSize)
     resizeObserver.observe(viewport.value)
   }
-  centerSelectedNode()
+  computeFitTransform()
+  viewport.value?.addEventListener('wheel', onWheel, { passive: false })
 })
 
-onBeforeUnmount(() => resizeObserver?.disconnect())
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  viewport.value?.removeEventListener('wheel', onWheel)
+})
 </script>
 
 <template>
   <section class="learning-tree-canvas">
-    <div ref="viewport" class="tree-viewport" role="group" aria-label="学习路线树">
-      <div
-        class="tree-scaler"
-        :style="{
-          width: `${layout.width * scale}px`,
-          height: `${layout.height * scale}px`,
-        }"
-      >
-        <div
-          class="tree-stage"
-          :style="{
-            width: `${layout.width}px`,
-            height: `${layout.height}px`,
-            transform: `scale(${scale})`,
-          }"
+    <div
+      ref="viewport"
+      class="tree-viewport"
+      :class="{ 'is-dragging': dragging }"
+      role="group"
+      aria-label="学习路线星形图"
+      data-test="tree-viewport"
+      @pointerdown="beginPan"
+      @pointermove="onPointerMove"
+      @pointerup="endPan"
+      @pointercancel="endPan"
+      @pointerleave="endPan"
+    >
+      <div class="tree-stage" :style="stageStyle" data-test="tree-stage">
+        <svg
+          class="tree-decoration"
+          :viewBox="`0 0 ${layout.width} ${layout.height}`"
+          preserveAspectRatio="none"
+          aria-hidden="true"
         >
-          <svg
-            class="tree-decoration"
-            :viewBox="`0 0 ${layout.width} ${layout.height}`"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <defs>
-              <pattern :id="gridId" width="28" height="28" patternUnits="userSpaceOnUse">
-                <path d="M 28 0 L 0 0 0 28" class="tree-decoration__grid-line" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" :fill="`url(#${gridId})`" />
-            <g class="tree-trunks">
-              <path
-                v-for="root in layout.roots"
-                :key="`trunk-${root.id}`"
-                :class="`status-${root.node.status}`"
-                :d="`M${root.x} ${layout.height + 8} C${root.x - 5} ${layout.height - 20} ${root.x + 4} ${root.y + root.size} ${root.x} ${root.y + root.size / 2}`"
-              />
-            </g>
-            <g class="tree-crowns">
-              <g v-for="(crown, index) in crowns" :key="`crown-${index}`">
-                <ellipse :cx="crown.x" :cy="crown.y" :rx="crown.rx" :ry="crown.ry" />
-                <circle
-                  v-for="(dot, dotIndex) in crown.dots"
-                  :key="dotIndex"
-                  :cx="dot.x"
-                  :cy="dot.y"
-                  :r="dot.radius"
-                  :class="{ sparkle: dot.sparkle }"
-                />
-              </g>
-            </g>
-          </svg>
-
-          <svg
-            class="tree-connectors"
-            :viewBox="`0 0 ${layout.width} ${layout.height}`"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              v-for="edge in layout.edges"
-              :key="`${edge.parentId}-${edge.childId}`"
-              :d="edge.path"
-              :class="`tree-edge status-${edge.status}`"
+          <defs>
+            <pattern :id="gridId" width="28" height="28" patternUnits="userSpaceOnUse">
+              <path d="M 28 0 L 0 0 0 28" class="tree-decoration__grid-line" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" :fill="`url(#${gridId})`" />
+          <g class="tree-star-cores">
+            <circle
+              v-for="root in layout.roots"
+              :key="`star-core-${root.id}`"
+              class="tree-star-core"
+              :cx="root.x"
+              :cy="root.y"
+              :r="root.size * 1.95"
             />
-          </svg>
+          </g>
+        </svg>
 
-          <LearningTreeNode
-            v-for="layoutNode in layout.nodes"
-            :key="layoutNode.id"
-            :layout-node="layoutNode"
-            :selected="layoutNode.id === selectedId"
-            @select="emit('select', $event)"
+        <svg
+          class="tree-connectors"
+          :viewBox="`0 0 ${layout.width} ${layout.height}`"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            v-for="edge in layout.edges"
+            :key="`${edge.parentId}-${edge.childId}`"
+            :d="edge.path"
+            :class="`tree-edge status-${edge.status}`"
           />
+        </svg>
 
-          <LearningTreeLeaves
-            v-if="selectedLeaf"
-            :layout-node="selectedLeaf"
-            :problems="selectedLeaf.node.problems"
-            :canvas-width="layout.width"
-            :canvas-height="layout.height"
-            @more="emit('more', $event)"
-          />
-        </div>
+        <LearningTreeNode
+          v-for="layoutNode in layout.nodes"
+          :key="layoutNode.id"
+          :layout-node="layoutNode"
+          :selected="layoutNode.id === selectedId"
+          :show-label="showLabels"
+          @select="emit('select', $event)"
+        />
+
+        <LearningTreeLeaves
+          v-if="selectedLeaf"
+          :layout-node="selectedLeaf"
+          :problems="selectedLeaf.node.problems"
+          :canvas-width="layout.width"
+          :canvas-height="layout.height"
+          @more="emit('more', $event)"
+        />
       </div>
+
+      <div class="tree-controls" aria-label="缩放控制" @pointerdown.stop>
+        <Button
+          type="button"
+          icon="pi pi-minus"
+          text
+          rounded
+          size="small"
+          aria-label="缩小"
+          data-test="tree-zoom-out"
+          @click="zoomBy(0.8)"
+        />
+        <span class="tree-zoom-label" data-test="tree-zoom-label">{{ zoomPercent }}</span>
+        <Button
+          type="button"
+          icon="pi pi-plus"
+          text
+          rounded
+          size="small"
+          aria-label="放大"
+          data-test="tree-zoom-in"
+          @click="zoomBy(1.25)"
+        />
+        <Button
+          type="button"
+          icon="pi pi-expand"
+          text
+          rounded
+          size="small"
+          aria-label="重置适配画布"
+          data-test="tree-reset-zoom"
+          @click="fitToViewport"
+        />
+      </div>
+      <span class="tree-hint">滚轮缩放 · 拖动平移</span>
     </div>
 
     <ul class="tree-legend" aria-label="节点状态图例">
@@ -240,28 +326,28 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   width: 100%;
   height: min(74vh, 760px);
   min-height: 380px;
-  overflow: auto;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
   overscroll-behavior: contain;
   background:
-    radial-gradient(ellipse at 50% 8%, var(--kapoj-tree-glow), transparent 46%),
+    radial-gradient(ellipse at 50% 50%, var(--kapoj-tree-glow), transparent 58%),
     var(--kapoj-bg-elevated);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-lg);
-  scrollbar-color: var(--kapoj-border-strong) transparent;
-  scrollbar-width: thin;
+  user-select: none;
 }
 
-.tree-scaler {
-  position: relative;
-  flex: none;
-  margin-inline: auto;
+.tree-viewport.is-dragging {
+  cursor: grabbing;
 }
 
 .tree-stage {
   position: absolute;
-  inset: 0 auto auto 0;
-  overflow: hidden;
-  transform-origin: top left;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .tree-decoration,
@@ -284,43 +370,14 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   stroke-width: 0.8;
 }
 
-.tree-trunks path {
+.tree-star-core {
   fill: none;
-  stroke: var(--kapoj-tree-trunk);
-  stroke-linecap: round;
-  stroke-width: 8;
-  opacity: 0.72;
-}
-
-.tree-trunks .status-completed {
-  stroke: var(--kapoj-tree-branch-done);
-}
-
-.tree-trunks .status-active {
   stroke: var(--kapoj-tree-branch-active);
-}
-
-.tree-trunks .status-locked {
-  stroke: var(--kapoj-tree-branch-locked);
-  stroke-dasharray: 4 6;
-}
-
-.tree-crowns ellipse {
-  fill: var(--kapoj-tree-foliage);
-  stroke: var(--kapoj-tree-branch);
-  stroke-width: 0.8;
-  opacity: 0.5;
-}
-
-.tree-crowns circle {
-  fill: var(--kapoj-tree-foliage);
-  opacity: 0.68;
-}
-
-.tree-crowns circle.sparkle {
-  fill: var(--kapoj-tree-glow);
-  filter: drop-shadow(0 0 5px var(--kapoj-tree-glow));
-  animation: tree-sparkle 3.4s ease-in-out infinite alternate;
+  stroke-width: 1.4;
+  opacity: 0.22;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tree-star-pulse 3.8s ease-in-out infinite alternate;
 }
 
 .tree-connectors {
@@ -331,7 +388,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   fill: none;
   stroke: var(--kapoj-tree-branch);
   stroke-linecap: round;
-  stroke-width: 4;
+  stroke-width: 3.5;
   opacity: 0.68;
 }
 
@@ -348,6 +405,43 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 .tree-edge.status-locked {
   stroke: var(--kapoj-tree-branch-locked);
   stroke-dasharray: 3 7;
+}
+
+.tree-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--kapoj-surface) 92%, transparent);
+  border: 1px solid var(--kapoj-border);
+  border-radius: 999px;
+  box-shadow: var(--kapoj-shadow-sm);
+  backdrop-filter: blur(8px);
+}
+
+.tree-zoom-label {
+  min-width: 38px;
+  color: var(--kapoj-text-secondary);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  text-align: center;
+}
+
+.tree-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  z-index: 6;
+  padding: 2px 8px;
+  color: var(--kapoj-text-muted);
+  font-size: 10px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--kapoj-bg-elevated) 78%, transparent);
+  border-radius: 999px;
 }
 
 .tree-legend {
@@ -402,13 +496,13 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   }
 }
 
-@keyframes tree-sparkle {
+@keyframes tree-star-pulse {
   from {
-    opacity: 0.32;
+    opacity: 0.12;
   }
 
   to {
-    opacity: 0.9;
+    opacity: 0.34;
   }
 }
 
@@ -421,7 +515,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 
 @media (prefers-reduced-motion: reduce) {
   .tree-edge.status-active,
-  .tree-crowns circle.sparkle {
+  .tree-star-core {
     animation: none;
   }
 }

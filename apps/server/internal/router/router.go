@@ -22,6 +22,9 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/backupapi"
 	"github.com/kaptree/kapoj/apps/server/internal/certificate"
 	"github.com/kaptree/kapoj/apps/server/internal/certificateapi"
+	"github.com/kaptree/kapoj/apps/server/internal/coderun"
+	"github.com/kaptree/kapoj/apps/server/internal/coderunapi"
+	"github.com/kaptree/kapoj/apps/server/internal/coderunevents"
 	"github.com/kaptree/kapoj/apps/server/internal/companion"
 	"github.com/kaptree/kapoj/apps/server/internal/companionapi"
 	"github.com/kaptree/kapoj/apps/server/internal/config"
@@ -71,25 +74,26 @@ const (
 )
 
 type Deps struct {
-	DB          *gorm.DB
-	Redis       *redis.Client
-	Storage     storage.Storage
-	Config      *config.Config
-	Enqueuer    submission.Enqueuer
-	Game        *gamification.Service
-	Rating      *rating.Service
-	Activity    *activity.Service
-	Learning    *learning.Service
-	RBAC        *rbac.Service
-	AI          *ai.Service
-	AISettings  *ai.SettingsService
-	AIPlatform  *ai.PlatformService
-	TestcaseGen *testcasegen.Service
-	Certificate *certificate.Service
-	Mail        *mail.Service
-	Backup      *backup.Service
-	Similarity  *similarity.Service
-	Companion   *companion.Service
+	DB              *gorm.DB
+	Redis           *redis.Client
+	Storage         storage.Storage
+	Config          *config.Config
+	Enqueuer        submission.Enqueuer
+	CodeRunEnqueuer coderun.Enqueuer
+	Game            *gamification.Service
+	Rating          *rating.Service
+	Activity        *activity.Service
+	Learning        *learning.Service
+	RBAC            *rbac.Service
+	AI              *ai.Service
+	AISettings      *ai.SettingsService
+	AIPlatform      *ai.PlatformService
+	TestcaseGen     *testcasegen.Service
+	Certificate     *certificate.Service
+	Mail            *mail.Service
+	Backup          *backup.Service
+	Similarity      *similarity.Service
+	Companion       *companion.Service
 	// Difficulty wires the difficulty settings service into the problem API.
 	// DifficultyAI/AISettings are seams for the platform assessor and the AI
 	// feature toggle; production wiring lands in Task 11.
@@ -299,6 +303,21 @@ func New(d Deps) *gin.Engine {
 		submissionOpts.ActivityHook = d.Activity
 	}
 	submissionapi.RegisterRoutes(api, submissionSvc, streamer, submissionOpts)
+	codeRunQueue := d.CodeRunEnqueuer
+	if codeRunQueue == nil {
+		if enqueuer, ok := d.Enqueuer.(coderun.Enqueuer); ok {
+			codeRunQueue = enqueuer
+		}
+	}
+	codeRunSvc := coderun.NewService(
+		coderun.NewGormRepository(d.DB),
+		problemRepo,
+		contestRepo,
+		codeRunQueue,
+		coderun.NewRedisLimiter(d.Redis, d.Config.CodeRunCooldown),
+		coderunevents.NewRedisPublisher(d.Redis),
+	)
+	coderunapi.RegisterRoutes(api, codeRunSvc, coderunevents.NewRedisStreamer(d.Redis), d.RBAC)
 	if d.Backup != nil {
 		backupapi.RegisterRoutes(api, backupUploads, d.Backup, d.RBAC)
 	}

@@ -216,13 +216,24 @@ func TestLoadSubmitCooldown(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	assert.Equal(t, 3*time.Second, cfg.SubmitCooldown)
+	assert.Equal(t, 2*time.Second, cfg.CodeRunCooldown)
 
 	t.Setenv("KAPOJ_SUBMIT_COOLDOWN", "5s")
 	cfg, err = Load()
 	require.NoError(t, err)
 	assert.Equal(t, 5*time.Second, cfg.SubmitCooldown)
 
+	t.Setenv("KAPOJ_CODE_RUN_COOLDOWN", "4s")
+	cfg, err = Load()
+	require.NoError(t, err)
+	assert.Equal(t, 4*time.Second, cfg.CodeRunCooldown)
+
 	t.Setenv("KAPOJ_SUBMIT_COOLDOWN", "0s")
+	_, err = Load()
+	assert.Error(t, err)
+
+	t.Setenv("KAPOJ_SUBMIT_COOLDOWN", "3s")
+	t.Setenv("KAPOJ_CODE_RUN_COOLDOWN", "0s")
 	_, err = Load()
 	assert.Error(t, err)
 }

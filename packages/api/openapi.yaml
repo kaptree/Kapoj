@@ -2998,6 +2998,94 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /problems/{id}/runs:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    get:
+      summary: 当前用户在该题目的在线运行历史（仅本人）
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: contestId, in: query, schema: { type: integer, format: int64, minimum: 0 }, description: 0 表示练习运行 }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: 当前用户在该题目的运行历史分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeRunPageResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      summary: 在线运行代码（登录用户）；自定义输入或公开样例，不产生正式提交与统计
+      description: >-
+        仅支持 traditional 题型；special/interactive/objective 返回 40001。
+        custom 模式执行代码并返回 stdout/stderr/耗时/内存；sample 模式执行
+        problems.samples_json 中的全部公开样例并逐样例比较。接口不会读取或返回隐藏测试点。
+        在线运行有独立限流、单用户并发与全局排队长度限制。
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCodeRunRequest' }
+      responses:
+        '201':
+          description: 已入队
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeRunCreatedResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /runs:
+    get:
+      summary: 当前用户的在线运行历史；只能看到自己的记录
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: problemId, in: query, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: contestId, in: query, schema: { type: integer, format: int64, minimum: 0 }, description: 0 表示练习运行 }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: 当前用户的运行历史分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeRunPageResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /runs/stream:
+    get:
+      summary: 在线运行实时事件（SSE）；事件数据只含 runId
+      security: [{}, { bearer: [] }]
+      responses:
+        '200':
+          description: 'text/event-stream；每行 data 为 {"runId": <id>}'
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '503': { $ref: '#/components/responses/Error' }
+  /runs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    get:
+      summary: 在线运行详情（仅运行者本人；他人记录返回 40400）
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 运行详情；result 只包含公开样例或用户输入产生的数据
+          headers:
+            Cache-Control:
+              description: 始终为 private, no-store
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeRunDetailResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /submissions:
     get:
       summary: 测评记录列表（游客可访问）；包含人类与 Agent 提交；隐藏题的提交需要 problem.view_hidden 才能看到他人记录
@@ -6210,6 +6298,141 @@ components:
         - runtime_error
         - compile_error
         - system_error
+    CodeRunMode:
+      type: string
+      enum: [custom, sample]
+      description: custom 为自定义输入运行；sample 为公开样例运行
+    CodeRunStatus:
+      type: string
+      enum:
+        - pending
+        - judging
+        - accepted
+        - wrong_answer
+        - time_limit_exceeded
+        - memory_limit_exceeded
+        - runtime_error
+        - compile_error
+        - system_error
+    CreateCodeRunRequest:
+      type: object
+      required: [language, code, mode]
+      properties:
+        contestId: { type: integer, format: int64, minimum: 0, description: 可选比赛上下文；必须已报名且比赛进行中（contest.update 可免报名测试） }
+        language:
+          allOf:
+            - $ref: '#/components/schemas/SubmissionLanguage'
+          description: 必须是 c、cpp、python3、java 或 go；不接受 answer
+        code: { type: string, minLength: 1, maxLength: 65536, description: 按 UTF-8 字节数不超过 64 KiB }
+        mode: { $ref: '#/components/schemas/CodeRunMode' }
+        stdin: { type: string, maxLength: 65536, description: custom 模式的标准输入；sample 模式忽略 }
+        expectedOutput: { type: string, maxLength: 65536, description: custom 模式可选预期输出；非空时与程序 stdout 自动比对，sample 模式忽略 }
+    CodeRunCreated:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/CodeRunStatus' }
+    CodeRunCase:
+      type: object
+      required: [index, status, timeMs, cpuMs, memoryKb]
+      properties:
+        index: { type: integer, description: 公开样例编号，从 1 开始 }
+        status: { $ref: '#/components/schemas/CodeRunStatus' }
+        timeMs: { type: integer }
+        cpuMs: { type: integer }
+        memoryKb: { type: integer }
+        message: { type: string }
+        input: { type: string, description: 公开样例输入 }
+        expectedOutput: { type: string, description: 公开样例期望输出 }
+        output: { type: string, description: 实际输出；受输出上限截断 }
+        stderr: { type: string }
+        outputTruncated: { type: boolean }
+    CodeRunResult:
+      type: object
+      required: [cases]
+      properties:
+        output: { type: string, description: custom 模式标准输出；受输出上限截断 }
+        stderr: { type: string, description: custom 模式标准错误 }
+        message: { type: string }
+        outputTruncated: { type: boolean }
+        cases:
+          type: array
+          items: { $ref: '#/components/schemas/CodeRunCase' }
+    CodeRunListItem:
+      type: object
+      required:
+        - id
+        - userId
+        - problemId
+        - contestId
+        - language
+        - mode
+        - status
+        - timeUsedMs
+        - cpuUsedMs
+        - memoryUsedKb
+        - createdAt
+        - completedAt
+      properties:
+        id: { type: integer, format: int64 }
+        userId: { type: integer, format: int64 }
+        problemId: { type: integer, format: int64 }
+        contestId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 练习运行为 null
+        language: { $ref: '#/components/schemas/SubmissionLanguage' }
+        mode: { $ref: '#/components/schemas/CodeRunMode' }
+        status: { $ref: '#/components/schemas/CodeRunStatus' }
+        timeUsedMs: { type: integer }
+        cpuUsedMs: { type: integer }
+        memoryUsedKb: { type: integer }
+        createdAt: { type: string, format: date-time }
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+    CodeRunDetail:
+      allOf:
+        - $ref: '#/components/schemas/CodeRunListItem'
+        - type: object
+          required: [sourceCode, stdin, expectedOutput, errorMessage, result]
+          properties:
+            sourceCode: { type: string }
+            stdin: { type: string }
+            expectedOutput: { type: string, description: custom 模式自定义预期输出；未填写时为空字符串 }
+            errorMessage: { type: string, description: 编译错误或系统错误信息 }
+            result: { $ref: '#/components/schemas/CodeRunResult' }
+    CodeRunCreatedResponse:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/CodeRunCreated' }
+    CodeRunDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/CodeRunDetail' }
+    CodeRunPageResponse:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [total, items]
+              properties:
+                total: { type: integer, format: int64 }
+                items:
+                  type: array
+                  items: { $ref: '#/components/schemas/CodeRunListItem' }
     CreateSubmissionRequest:
       type: object
       required: [problemId]

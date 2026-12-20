@@ -31,6 +31,7 @@ func TestLoadDefaults(t *testing.T) {
 	assert.Equal(t, "localhost:6379", cfg.RedisAddr)
 	assert.Equal(t, "data", cfg.StorageDir)
 	assert.Equal(t, 2, cfg.Concurrency)
+	assert.Equal(t, 1, cfg.CodeRunConcurrency)
 	assert.Equal(t, "docker", cfg.DockerBin)
 	assert.Equal(t, "gcc:14", cfg.Images["cpp"])
 	assert.Equal(t, "gcc:14", cfg.Images["c"])
@@ -94,6 +95,20 @@ func TestLoadRejectsBadConcurrency(t *testing.T) {
 	for _, value := range []string{"0", "17", "abc"} {
 		t.Setenv("KAPOJ_DATABASE_URL", "postgres://judge")
 		t.Setenv("KAPOJ_JUDGE_CONCURRENCY", value)
+		_, err := config.Load()
+		assert.Error(t, err, value)
+	}
+}
+
+func TestLoadCodeRunConcurrency(t *testing.T) {
+	setRequired(t)
+	t.Setenv("KAPOJ_JUDGE_CODE_RUN_CONCURRENCY", "2")
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	assert.Equal(t, 2, cfg.CodeRunConcurrency)
+
+	for _, value := range []string{"0", "5", "abc"} {
+		t.Setenv("KAPOJ_JUDGE_CODE_RUN_CONCURRENCY", value)
 		_, err := config.Load()
 		assert.Error(t, err, value)
 	}

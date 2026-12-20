@@ -23,3 +23,18 @@ func TestTaskPayloadContract(t *testing.T) {
 	require.NoError(t, json.Unmarshal(task.Payload(), &raw))
 	assert.Equal(t, map[string]any{"submissionId": float64(42)}, raw)
 }
+
+func TestCodeRunTaskPayloadContract(t *testing.T) {
+	assert.Equal(t, "judge:code-run", TypeCodeRun)
+	assert.Equal(t, "code-run", CodeRunQueueName)
+	assert.NotEqual(t, QueueName, CodeRunQueueName, "online runs must use an isolated queue")
+
+	task := newCodeRunTask(9)
+	assert.Equal(t, TypeCodeRun, task.Type())
+	var payload CodeRunPayload
+	require.NoError(t, json.Unmarshal(task.Payload(), &payload))
+	assert.Equal(t, int64(9), payload.CodeRunID)
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(task.Payload(), &raw))
+	assert.Equal(t, map[string]any{"codeRunId": float64(9)}, raw)
+}

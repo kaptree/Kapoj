@@ -123,11 +123,30 @@ func run() error {
 	}
 	slog.Info("kapoj judge started", "queue", queue.QueueName, "concurrency", cfg.Concurrency)
 
+	// Online code runs use their own worker pool on an isolated queue so they
+	// never consume the formal submission concurrency used by contests.
+	codeRunServer := asynq.NewServer(
+		asynq.RedisClientOpt{Addr: cfg.RedisAddr},
+		asynq.Config{
+			Concurrency:     cfg.CodeRunConcurrency,
+			Queues:          map[string]int{queue.CodeRunQueueName: 1},
+			ShutdownTimeout: 2 * time.Minute,
+		},
+	)
+	codeRunMux := asynq.NewServeMux()
+	codeRunMux.HandleFunc(queue.TypeCodeRun, judgeWorker.HandleCodeRun)
+	if err := codeRunServer.Start(codeRunMux); err != nil {
+		server.Shutdown()
+		return err
+	}
+	slog.Info("kapoj code-run worker started", "queue", queue.CodeRunQueueName, "concurrency", cfg.CodeRunConcurrency)
+
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	<-stop.Done()
 	slog.Info("kapoj judge shutting down")
 	stopReconcile()
+	codeRunServer.Shutdown()
 	server.Shutdown()
 	sb.Sweep(context.Background())
 	return nil

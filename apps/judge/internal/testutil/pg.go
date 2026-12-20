@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS problems (
   memory_limit_mb int NOT NULL DEFAULT 256,
   checker_path varchar(255) NOT NULL DEFAULT '',
   answers_json jsonb NOT NULL DEFAULT '[]',
+  samples_json jsonb NOT NULL DEFAULT '[]',
   is_public boolean NOT NULL DEFAULT false,
   submit_count int NOT NULL DEFAULT 0,
   accept_count int NOT NULL DEFAULT 0,
@@ -142,8 +143,30 @@ CREATE TABLE IF NOT EXISTS judge_settings (
 	// Older test databases may predate the objective columns; keep the
 	// CREATE TABLE above as the source of truth for fresh databases.
 	mustExec(t, pool, `ALTER TABLE problems ADD COLUMN IF NOT EXISTS answers_json jsonb NOT NULL DEFAULT '[]'`)
+	mustExec(t, pool, `ALTER TABLE problems ADD COLUMN IF NOT EXISTS samples_json jsonb NOT NULL DEFAULT '[]'`)
 	mustExec(t, pool, `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS answer text NOT NULL DEFAULT ''`)
-	mustExec(t, pool, `TRUNCATE testcase_generation_cases, testcase_generations, submissions, problem_testcases, problems, users, judge_settings RESTART IDENTITY CASCADE`)
+	mustExec(t, pool, `
+CREATE TABLE IF NOT EXISTS code_runs (
+  id bigserial PRIMARY KEY,
+  user_id bigint NOT NULL,
+  problem_id bigint NOT NULL,
+  contest_id bigint,
+  language varchar(20) NOT NULL,
+  mode varchar(20) NOT NULL,
+  source_code text NOT NULL,
+  stdin text NOT NULL DEFAULT '',
+  expected_output text NOT NULL DEFAULT '',
+  status varchar(30) NOT NULL DEFAULT 'pending',
+  result jsonb NOT NULL DEFAULT '{}'::jsonb,
+  error_message text NOT NULL DEFAULT '',
+  time_used_ms bigint NOT NULL DEFAULT 0,
+  cpu_time_ms bigint NOT NULL DEFAULT 0,
+  memory_used_kb bigint NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz
+)`)
+	mustExec(t, pool, `ALTER TABLE code_runs ADD COLUMN IF NOT EXISTS expected_output text NOT NULL DEFAULT ''`)
+	mustExec(t, pool, `TRUNCATE testcase_generation_cases, testcase_generations, code_runs, submissions, problem_testcases, problems, users, judge_settings RESTART IDENTITY CASCADE`)
 	return pool
 }
 
@@ -282,6 +305,26 @@ func InsertObjectiveSubmission(t *testing.T, pool *pgxpool.Pool, userID, problem
 		`INSERT INTO submissions (user_id, problem_id, language, code, answer, status, created_at)
 		 VALUES ($1, $2, 'answer', '', $3, $4, now()) RETURNING id`,
 		userID, problemID, answer, status,
+	).Scan(&id)
+	require.NoError(t, err)
+	return id
+}
+
+// InsertCodeRun creates a pending online run.
+func InsertCodeRun(t *testing.T, pool *pgxpool.Pool, userID, problemID int64, language, mode, code, stdin string) int64 {
+	t.Helper()
+	return InsertCodeRunWithExpected(t, pool, userID, problemID, language, mode, code, stdin, "")
+}
+
+// InsertCodeRunWithExpected creates a pending online run with an expected
+// output for custom-input comparison.
+func InsertCodeRunWithExpected(t *testing.T, pool *pgxpool.Pool, userID, problemID int64, language, mode, code, stdin, expected string) int64 {
+	t.Helper()
+	var id int64
+	err := pool.QueryRow(context.Background(),
+		`INSERT INTO code_runs (user_id, problem_id, language, mode, source_code, stdin, expected_output, status)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending') RETURNING id`,
+		userID, problemID, language, mode, code, stdin, expected,
 	).Scan(&id)
 	require.NoError(t, err)
 	return id

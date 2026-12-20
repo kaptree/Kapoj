@@ -289,6 +289,17 @@ async function downloadPackage() {
             outlined
           />
           <Button
+            v-if="problem?.type !== 'objective'"
+            as="router-link"
+            :to="{
+              path: `/problems/${problem?.id ?? 0}/workspace`,
+              query: contestId ? { contestId: String(contestId) } : {},
+            }"
+            label="在线编写"
+            icon="pi pi-code"
+            data-test="problem-online-ide"
+          />
+          <Button
             as="router-link"
             :to="{
               name: 'problem-submit',
@@ -297,6 +308,8 @@ async function downloadPackage() {
             }"
             :label="problem?.type === 'objective' ? '提交答案' : '提交代码'"
             icon="pi pi-send"
+            :severity="problem?.type === 'objective' ? undefined : 'secondary'"
+            :outlined="problem?.type !== 'objective'"
           />
           <Button
             v-if="canEdit"

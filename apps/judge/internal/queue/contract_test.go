@@ -17,6 +17,20 @@ func TestContractMatchesWebService(t *testing.T) {
 	assert.Equal(t, int64(42), payload.SubmissionID)
 }
 
+func TestCodeRunContractMatchesWebService(t *testing.T) {
+	assert.Equal(t, "judge:code-run", TypeCodeRun)
+	assert.Equal(t, "code-run", CodeRunQueueName)
+	assert.NotEqual(t, QueueName, CodeRunQueueName)
+
+	var payload CodeRunPayload
+	require.NoError(t, json.Unmarshal([]byte(`{"codeRunId":9}`), &payload))
+	assert.Equal(t, int64(9), payload.CodeRunID)
+
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal([]byte(`{"codeRunId":9}`), &raw))
+	assert.Equal(t, map[string]any{"codeRunId": float64(9)}, raw)
+}
+
 func TestTestcaseGenerationContractMatchesWebService(t *testing.T) {
 	assert.Equal(t, "judge:testcase-generation", TypeTestcaseGeneration)
 

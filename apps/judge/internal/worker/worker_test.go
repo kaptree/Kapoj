@@ -67,4 +67,34 @@ func TestWorkerIgnoresMalformedPayload(t *testing.T) {
 	w := New(nil)
 	err := w.Handle(context.Background(), asynq.NewTask(queue.TypeSubmission, []byte("not-json")))
 	assert.NoError(t, err)
+
+	err = w.HandleCodeRun(context.Background(), asynq.NewTask(queue.TypeCodeRun, []byte("not-json")))
+	assert.NoError(t, err)
+}
+
+func TestWorkerCodeRunRetriesThenMarksSystemError(t *testing.T) {
+	pool := testutil.PG(t)
+	repo := db.New(pool)
+	store, err := storage.NewLocal(t.TempDir())
+	require.NoError(t, err)
+
+	user := testutil.InsertUser(t, pool)
+	problem := testutil.InsertProblem(t, pool, "traditional", 1000, 256, "")
+	runID := testutil.InsertCodeRun(t, pool, user, problem, "cpp", "custom", "code", "")
+
+	w := New(pipeline.New(repo, store, failingSandbox{}, nil))
+	err = w.handleCodeRun(context.Background(), runID, 0, 1)
+	require.Error(t, err)
+
+	var status string
+	require.NoError(t, pool.QueryRow(context.Background(),
+		`SELECT status FROM code_runs WHERE id = $1`, runID).Scan(&status))
+	assert.Equal(t, string(model.StatusJudging), status, "first failure leaves the run open for retry")
+
+	require.NoError(t, w.handleCodeRun(context.Background(), runID, 1, 1))
+	var message string
+	require.NoError(t, pool.QueryRow(context.Background(),
+		`SELECT status, error_message FROM code_runs WHERE id = $1`, runID).Scan(&status, &message))
+	assert.Equal(t, string(model.StatusSystemError), status)
+	assert.Contains(t, message, "docker unavailable")
 }

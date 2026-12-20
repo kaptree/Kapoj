@@ -117,3 +117,64 @@ type JudgeCaseResult struct {
 	Message    string `json:"message,omitempty"`
 	Score      int    `json:"score,omitempty"`
 }
+
+// CodeRunMode selects what an online code run executes.
+type CodeRunMode string
+
+const (
+	CodeRunModeCustom CodeRunMode = "custom"
+	CodeRunModeSample CodeRunMode = "sample"
+)
+
+// Sample is the public sample stored in problems.samples_json.
+type Sample struct {
+	Input  string `json:"input"`
+	Output string `json:"output"`
+}
+
+// CodeRunProblem is the public problem metadata an online run may read. It
+// intentionally has no testcase fields: hidden test data is never loaded.
+type CodeRunProblem struct {
+	ID            int64
+	Type          string
+	TimeLimitMS   int
+	MemoryLimitMB int
+	Samples       []Sample
+}
+
+// CodeRun is one row claimed from code_runs for online execution.
+type CodeRun struct {
+	ID             int64
+	UserID         int64
+	ProblemID      int64
+	Language       Language
+	Mode           CodeRunMode
+	Code           string
+	Stdin          string
+	ExpectedOutput string
+	Problem        CodeRunProblem
+}
+
+// CodeRunCaseResult is one sample result persisted in code_runs.result.cases.
+type CodeRunCaseResult struct {
+	Index           int    `json:"index"`
+	Status          Status `json:"status"`
+	TimeMS          int    `json:"timeMs"`
+	CPUTimeMS       int    `json:"cpuMs"`
+	MemoryKB        int    `json:"memoryKb"`
+	Message         string `json:"message,omitempty"`
+	Input           string `json:"input,omitempty"`
+	ExpectedOutput  string `json:"expectedOutput,omitempty"`
+	Output          string `json:"output,omitempty"`
+	Stderr          string `json:"stderr,omitempty"`
+	OutputTruncated bool   `json:"outputTruncated,omitempty"`
+}
+
+// CodeRunResult is persisted as JSON in code_runs.result.
+type CodeRunResult struct {
+	Output          string              `json:"output,omitempty"`
+	Stderr          string              `json:"stderr,omitempty"`
+	Message         string              `json:"message,omitempty"`
+	OutputTruncated bool                `json:"outputTruncated,omitempty"`
+	Cases           []CodeRunCaseResult `json:"cases"`
+}

@@ -40,6 +40,8 @@ var (
 	ErrTooManyPasswordAttempts = newErr(http.StatusTooManyRequests, 42904, "修改密码尝试次数过多，请 5 分钟后再试")
 	ErrTooManyEmailRequests    = newErr(http.StatusTooManyRequests, 42905, "邮件请求过于频繁，请稍后再试")
 	ErrTooManyAgentRequests    = newErr(http.StatusTooManyRequests, 42906, "Agent 请求过于频繁，请稍后再试")
+	ErrTooManyCodeRuns         = newErr(http.StatusTooManyRequests, 42907, "代码运行过于频繁，请稍后再试")
+	ErrCodeRunQueueFull        = newErr(http.StatusTooManyRequests, 42908, "在线运行队列已满，请稍后再试")
 	ErrInternal                = newErr(http.StatusInternalServerError, 50000, "服务器内部错误")
 	ErrBadGateway              = newErr(http.StatusBadGateway, 50200, "AI 服务调用失败")
 	ErrMailSendFailed          = newErr(http.StatusBadGateway, 50201, "邮件发送失败，请稍后重试")

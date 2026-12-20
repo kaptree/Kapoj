@@ -26,6 +26,7 @@ type Config struct {
 	MinIOUseSSL           bool
 	MinIOAutoCreateBucket bool
 	Concurrency           int
+	CodeRunConcurrency    int
 	DockerBin             string
 	Images                map[model.Language]string
 }
@@ -96,6 +97,7 @@ func Load() (*Config, error) {
 		MinIOUseSSL:           envBool("KAPOJ_MINIO_USE_SSL", false),
 		MinIOAutoCreateBucket: envBool("KAPOJ_MINIO_AUTO_CREATE_BUCKET", true),
 		Concurrency:           2,
+		CodeRunConcurrency:    1,
 		DockerBin:             env("KAPOJ_JUDGE_DOCKER", "docker"),
 	}
 	if cfg.MinIOAccessKey == "" {
@@ -125,6 +127,13 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("KAPOJ_JUDGE_CONCURRENCY must be between 1 and 16, got %q", raw)
 		}
 		cfg.Concurrency = n
+	}
+	if raw := os.Getenv("KAPOJ_JUDGE_CODE_RUN_CONCURRENCY"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 4 {
+			return nil, fmt.Errorf("KAPOJ_JUDGE_CODE_RUN_CONCURRENCY must be between 1 and 4, got %q", raw)
+		}
+		cfg.CodeRunConcurrency = n
 	}
 	cfg.Images = map[model.Language]string{
 		model.LanguageC:       env("KAPOJ_JUDGE_CPP_IMAGE", "gcc:14"),

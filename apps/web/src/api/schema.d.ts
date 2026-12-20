@@ -7174,6 +7174,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/problems/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** 当前用户在该题目的在线运行历史（仅本人） */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 0 表示练习运行 */
+                    contestId?: number;
+                    page?: number;
+                    page_size?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 当前用户在该题目的运行历史分页列表 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CodeRunPageResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * 在线运行代码（登录用户）；自定义输入或公开样例，不产生正式提交与统计
+         * @description 仅支持 traditional 题型；special/interactive/objective 返回 40001。 custom 模式执行代码并返回 stdout/stderr/耗时/内存；sample 模式执行 problems.samples_json 中的全部公开样例并逐样例比较。接口不会读取或返回隐藏测试点。 在线运行有独立限流、单用户并发与全局排队长度限制。
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateCodeRunRequest"];
+                };
+            };
+            responses: {
+                /** @description 已入队 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CodeRunCreatedResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                413: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前用户的在线运行历史；只能看到自己的记录 */
+        get: {
+            parameters: {
+                query?: {
+                    problemId?: number;
+                    /** @description 0 表示练习运行 */
+                    contestId?: number;
+                    page?: number;
+                    page_size?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 当前用户的运行历史分页列表 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CodeRunPageResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在线运行实时事件（SSE）；事件数据只含 runId */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description text/event-stream；每行 data 为 {"runId": <id>} */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                503: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** 在线运行详情（仅运行者本人；他人记录返回 40400） */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 运行详情；result 只包含公开样例或用户输入产生的数据 */
+                200: {
+                    headers: {
+                        /** @description 始终为 private, no-store */
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CodeRunDetailResponse"];
+                    };
+                };
+                401: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/submissions": {
         parameters: {
             query?: never;
@@ -12974,6 +13180,105 @@ export interface components {
         SubmissionLanguage: "c" | "cpp" | "python3" | "java" | "go" | "answer";
         /** @enum {string} */
         SubmissionStatus: "pending" | "judging" | "accepted" | "wrong_answer" | "time_limit_exceeded" | "memory_limit_exceeded" | "runtime_error" | "compile_error" | "system_error";
+        /**
+         * @description custom 为自定义输入运行；sample 为公开样例运行
+         * @enum {string}
+         */
+        CodeRunMode: "custom" | "sample";
+        /** @enum {string} */
+        CodeRunStatus: "pending" | "judging" | "accepted" | "wrong_answer" | "time_limit_exceeded" | "memory_limit_exceeded" | "runtime_error" | "compile_error" | "system_error";
+        CreateCodeRunRequest: {
+            /**
+             * Format: int64
+             * @description 可选比赛上下文；必须已报名且比赛进行中（contest.update 可免报名测试）
+             */
+            contestId?: number;
+            /** @description 必须是 c、cpp、python3、java 或 go；不接受 answer */
+            language: components["schemas"]["SubmissionLanguage"];
+            /** @description 按 UTF-8 字节数不超过 64 KiB */
+            code: string;
+            mode: components["schemas"]["CodeRunMode"];
+            /** @description custom 模式的标准输入；sample 模式忽略 */
+            stdin?: string;
+            /** @description custom 模式可选预期输出；非空时与程序 stdout 自动比对，sample 模式忽略 */
+            expectedOutput?: string;
+        };
+        CodeRunCreated: {
+            /** Format: int64 */
+            id: number;
+            status: components["schemas"]["CodeRunStatus"];
+        };
+        CodeRunCase: {
+            /** @description 公开样例编号，从 1 开始 */
+            index: number;
+            status: components["schemas"]["CodeRunStatus"];
+            timeMs: number;
+            cpuMs: number;
+            memoryKb: number;
+            message?: string;
+            /** @description 公开样例输入 */
+            input?: string;
+            /** @description 公开样例期望输出 */
+            expectedOutput?: string;
+            /** @description 实际输出；受输出上限截断 */
+            output?: string;
+            stderr?: string;
+            outputTruncated?: boolean;
+        };
+        CodeRunResult: {
+            /** @description custom 模式标准输出；受输出上限截断 */
+            output?: string;
+            /** @description custom 模式标准错误 */
+            stderr?: string;
+            message?: string;
+            outputTruncated?: boolean;
+            cases: components["schemas"]["CodeRunCase"][];
+        };
+        CodeRunListItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            userId: number;
+            /** Format: int64 */
+            problemId: number;
+            /**
+             * Format: int64
+             * @description 练习运行为 null
+             */
+            contestId: number | null;
+            language: components["schemas"]["SubmissionLanguage"];
+            mode: components["schemas"]["CodeRunMode"];
+            status: components["schemas"]["CodeRunStatus"];
+            timeUsedMs: number;
+            cpuUsedMs: number;
+            memoryUsedKb: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: string | null;
+        };
+        CodeRunDetail: components["schemas"]["CodeRunListItem"] & {
+            sourceCode: string;
+            stdin: string;
+            /** @description custom 模式自定义预期输出；未填写时为空字符串 */
+            expectedOutput: string;
+            /** @description 编译错误或系统错误信息 */
+            errorMessage: string;
+            result: components["schemas"]["CodeRunResult"];
+        };
+        CodeRunCreatedResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["CodeRunCreated"];
+        };
+        CodeRunDetailResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["CodeRunDetail"];
+        };
+        CodeRunPageResponse: components["schemas"]["Envelope"] & {
+            data: {
+                /** Format: int64 */
+                total: number;
+                items: components["schemas"]["CodeRunListItem"][];
+            };
+        };
         CreateSubmissionRequest: {
             /** Format: int64 */
             problemId: number;

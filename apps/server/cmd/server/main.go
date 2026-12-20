@@ -21,6 +21,7 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/ai"
 	"github.com/kaptree/kapoj/apps/server/internal/backup"
 	"github.com/kaptree/kapoj/apps/server/internal/certificate"
+	"github.com/kaptree/kapoj/apps/server/internal/coderun"
 	"github.com/kaptree/kapoj/apps/server/internal/companion"
 	"github.com/kaptree/kapoj/apps/server/internal/config"
 	"github.com/kaptree/kapoj/apps/server/internal/contest"
@@ -237,6 +238,7 @@ func run() error {
 	defer func() { _ = jobsQueue.Close() }()
 	jobsSvc := jobs.NewService(g, jobsQueue)
 	difficulty.RegisterJob(jobsSvc, difficultyRecalc)
+	coderun.RegisterCleanupJob(jobsSvc, coderun.NewCleaner(coderun.NewGormRepository(g)))
 	if err := jobsSvc.Ensure(context.Background()); err != nil {
 		return err
 	}
@@ -333,7 +335,8 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: router.New(router.Deps{
-			DB: g, Redis: rdb, Storage: store, Config: cfg, Enqueuer: queue, Game: gameSvc,
+			DB: g, Redis: rdb, Storage: store, Config: cfg, Enqueuer: queue,
+			CodeRunEnqueuer: queue, Game: gameSvc,
 			Rating: ratingSvc, Activity: activitySvc, Learning: learningSvc, RBAC: rbacSvc,
 			AI: aiSvc, AISettings: aiSettings, AIPlatform: platformSvc, TestcaseGen: testcaseGenSvc, Certificate: certSvc,
 			Mail: mailSvc, Backup: backupSvc, Similarity: similaritySvc,

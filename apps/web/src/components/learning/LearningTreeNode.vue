@@ -5,10 +5,14 @@ import type { LearningPathNodeItem } from '@/api/types'
 import { learningStatusLabel, nodeProgressPercent } from '@/utils/learning'
 import type { LearningTreeLayoutNode } from '@/utils/learningTreeLayout'
 
-const props = defineProps<{
-  layoutNode: LearningTreeLayoutNode
-  selected: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    layoutNode: LearningTreeLayoutNode
+    selected: boolean
+    showLabel?: boolean
+  }>(),
+  { showLabel: true },
+)
 
 const emit = defineEmits<{
   select: [node: LearningPathNodeItem]
@@ -67,7 +71,7 @@ const titleInitial = computed(() => Array.from(props.layoutNode.node.title)[0] ?
         <span>{{ layoutNode.node.problems.length }}</span>
       </span>
     </span>
-    <span class="tree-node__label" aria-hidden="true">
+    <span v-if="showLabel" class="tree-node__label" aria-hidden="true">
       <span class="tree-node__label-title">{{ layoutNode.node.title }}</span>
       <span class="tree-node__label-status">{{ statusLine }}</span>
     </span>

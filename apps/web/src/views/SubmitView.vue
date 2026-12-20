@@ -40,6 +40,7 @@ import {
   SUBMISSION_LANGUAGES,
   type CodeSubmissionLanguage,
 } from '@/utils/submission'
+import { codeDraftKey } from '@/utils/workspace'
 
 // Load the CodeMirror bundle only when the submit page renders, after the
 // problem header and form. The skeleton keeps the editor slot at a fixed size.
@@ -72,6 +73,8 @@ const contestId = computed(() => {
 // cleared. The submit route does not reuse the component across problems.
 const draftProblemId = problemId.value
 const draftContestId = contestId.value
+const draftUserId = Number(auth.user?.id ?? 0) || 0
+const draftScope = draftContestId > 0 ? `contest:${draftContestId}` : 'practice'
 
 const problem = ref<ProblemDetail | null>(null)
 const contest = ref<ContestDetail | null>(null)
@@ -342,8 +345,7 @@ function applyOptimize() {
 }
 
 function storageKey(lang: CodeSubmissionLanguage): string {
-  const scope = draftContestId > 0 ? `contest:${draftContestId}` : 'practice'
-  return `kapoj:code:${scope}:${draftProblemId}:${lang}`
+  return codeDraftKey(draftScope, draftProblemId, lang, draftUserId || undefined)
 }
 
 function loadDraft(lang: CodeSubmissionLanguage) {

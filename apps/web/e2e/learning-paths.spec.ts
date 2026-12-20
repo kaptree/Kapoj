@@ -698,7 +698,7 @@ test.describe.serial('learning path frontend acceptance', () => {
     await expect(selectedNode).toHaveClass(/selected/)
 
     const animationName = await page
-      .locator('.tree-crowns circle.sparkle')
+      .locator('.tree-star-core')
       .first()
       .evaluate((element) => getComputedStyle(element).animationName)
     expect(animationName).toBe('none')

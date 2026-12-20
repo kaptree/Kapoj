@@ -170,6 +170,16 @@ const routes = [
   { path: '/submissions', name: 'submissions', component: { template: '<div />' } },
   { path: '/problems', name: 'problems', component: { template: '<div />' } },
   { path: '/problems/:id', name: 'problem-detail', component: { template: '<div />' } },
+  {
+    path: '/problems/:id/official-solution',
+    name: 'problem-official-solution',
+    component: { template: '<div />' },
+  },
+  {
+    path: '/problems/:id/solutions',
+    name: 'problem-solutions',
+    component: { template: '<div />' },
+  },
   { path: '/contests/:id', name: 'contest-detail', component: { template: '<div />' } },
   { path: '/settings/ai', name: 'ai-settings', component: { template: '<div />' } },
 ]
@@ -619,8 +629,7 @@ describe('SubmitView', () => {
     })
     const { wrapper } = await mountPage()
 
-    expect(wrapper.find('.md-stub').exists()).toBe(false)
-    expect(document.querySelector('.md-stub')).toBeNull()
+    expect(document.querySelector('.p-dialog .md-stub')).toBeNull()
 
     await aiButton(wrapper, 'AI 优化')!.trigger('click')
     await flushPromises()

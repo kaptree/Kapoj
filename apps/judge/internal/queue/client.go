@@ -21,8 +21,20 @@ func (c *Client) Enqueue(ctx context.Context, submissionID int64) error {
 	return err
 }
 
+// EnqueueCodeRun queues one online run on the isolated code-run queue.
+func (c *Client) EnqueueCodeRun(ctx context.Context, runID int64) error {
+	_, err := c.client.EnqueueContext(ctx, newCodeRunTask(runID))
+	return err
+}
+
 func newTask(submissionID int64) *asynq.Task {
 	payload, _ := json.Marshal(Payload{SubmissionID: submissionID})
 	return asynq.NewTask(TypeSubmission, payload,
 		asynq.Queue(QueueName), asynq.MaxRetry(3), asynq.Timeout(10*time.Minute))
+}
+
+func newCodeRunTask(runID int64) *asynq.Task {
+	payload, _ := json.Marshal(CodeRunPayload{CodeRunID: runID})
+	return asynq.NewTask(TypeCodeRun, payload,
+		asynq.Queue(CodeRunQueueName), asynq.MaxRetry(1), asynq.Timeout(3*time.Minute))
 }

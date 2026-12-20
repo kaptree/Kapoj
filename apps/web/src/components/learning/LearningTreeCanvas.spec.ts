@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import type { LearningPathNodeItem, LearningProblemSummary } from '@/api/types'
 import LearningTreeCanvas from './LearningTreeCanvas.vue'
@@ -51,7 +52,7 @@ function mountCanvas(nodes: LearningPathNodeItem[], selectedId: number | null = 
 }
 
 describe('LearningTreeCanvas', () => {
-  it('renders each node in a tree with multiple roots', () => {
+  it('renders each node in a star canvas with multiple roots', () => {
     const firstRoot = node({ id: 1, title: '第一棵树' })
     const child = node({ id: 2, parentId: 1, title: '子节点' })
     firstRoot.children = [child]
@@ -59,7 +60,8 @@ describe('LearningTreeCanvas', () => {
     const { wrapper } = mountCanvas([firstRoot, secondRoot])
 
     expect(wrapper.findAll('.tree-node')).toHaveLength(3)
-    expect(wrapper.find('[aria-label="学习路线树"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="学习路线星形图"]').exists()).toBe(true)
+    expect(wrapper.find('.tree-star-core').exists()).toBe(true)
   })
 
   it('renders links for selected leaf problems and shows each solved state', () => {
@@ -111,6 +113,57 @@ describe('LearningTreeCanvas', () => {
     await wrapper.find('.tree-node').trigger('click')
 
     expect(wrapper.emitted('select')).toEqual([[item]])
+  })
+
+  it('fits the whole graph into the viewport and zooms with wheel + resets', async () => {
+    const widthSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+    const heightSpy = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    let chain = node({ id: 9, title: '深层节点' })
+    for (let id = 8; id >= 1; id -= 1) {
+      chain = node({ id, title: `链 ${id}`, children: [chain] })
+    }
+    const { wrapper } = mountCanvas([chain])
+    try {
+      await nextTick()
+      await nextTick()
+      const viewportEl = wrapper.get('[data-test="tree-viewport"]').element as HTMLElement
+      vi.spyOn(viewportEl, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        top: 0,
+        right: 900,
+        bottom: 600,
+        width: 900,
+        height: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      const stage = wrapper.get('[data-test="tree-stage"]')
+      expect(stage.attributes('style')).toMatch(/scale\(0\.\d+\)/)
+      const initialZoom = wrapper.get('[data-test="tree-zoom-label"]').text()
+
+      viewportEl.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -240,
+          clientX: 450,
+          clientY: 300,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      await nextTick()
+      const zoomed = wrapper.get('[data-test="tree-zoom-label"]').text()
+      expect(parseInt(zoomed, 10)).toBeGreaterThan(parseInt(initialZoom, 10))
+
+      await wrapper.get('[data-test="tree-reset-zoom"]').trigger('click')
+      await nextTick()
+      expect(wrapper.get('[data-test="tree-zoom-label"]').text()).toBe(initialZoom)
+    } finally {
+      widthSpy.mockRestore()
+      heightSpy.mockRestore()
+      wrapper.unmount()
+    }
   })
 
   it('shows a branch problem badge without rendering its own problem leaves', () => {

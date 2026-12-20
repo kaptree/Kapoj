@@ -9,9 +9,11 @@ const props = withDefaults(
     modelValue: string
     language?: string
     height?: string
+    fontSize?: number
+    theme?: 'dark' | 'light'
     readonly?: boolean
   }>(),
-  { language: 'cpp', height: '420px', readonly: false },
+  { language: 'cpp', height: '420px', fontSize: 14, theme: 'dark', readonly: false },
 )
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 
@@ -23,6 +25,8 @@ onMounted(() => {
   editor = createCodeEditor(host.value, {
     value: props.modelValue,
     language: props.language,
+    fontSize: props.fontSize,
+    theme: props.theme,
     readonly: props.readonly,
     onChange: (value) => emit('update:modelValue', value),
   })
@@ -42,6 +46,20 @@ watch(
   },
 )
 
+watch(
+  () => props.fontSize,
+  (fontSize) => {
+    editor?.setFontSize(fontSize)
+  },
+)
+
+watch(
+  () => props.theme,
+  (theme) => {
+    editor?.setTheme(theme)
+  },
+)
+
 onBeforeUnmount(() => {
   editor?.destroy()
   editor = undefined
@@ -58,7 +76,11 @@ function insertAtCursor(text: string) {
   editor?.insertAtCursor(text)
 }
 
-defineExpose({ getCursorByteOffset, insertAtCursor })
+function focus() {
+  editor?.focus()
+}
+
+defineExpose({ getCursorByteOffset, insertAtCursor, focus })
 </script>
 
 <template>

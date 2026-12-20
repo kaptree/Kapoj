@@ -35,6 +35,7 @@ type Config struct {
 	AccessTokenTTL           time.Duration
 	RefreshTokenTTL          time.Duration
 	SubmitCooldown           time.Duration
+	CodeRunCooldown          time.Duration
 	GameConcurrency          int
 	MaxEquippedBadges        int
 	RatingScanInterval       time.Duration
@@ -162,6 +163,7 @@ func Load() (*Config, error) {
 	v.SetDefault("access_token_ttl", "15m")
 	v.SetDefault("refresh_token_ttl", "168h")
 	v.SetDefault("submit_cooldown", "3s")
+	v.SetDefault("code_run_cooldown", "2s")
 	v.SetDefault("game_concurrency", 2)
 	v.SetDefault("max_equipped_badges", 3)
 	v.SetDefault("rating_scan_interval", "60s")
@@ -213,6 +215,7 @@ func Load() (*Config, error) {
 		AccessTokenTTL:             v.GetDuration("access_token_ttl"),
 		RefreshTokenTTL:            v.GetDuration("refresh_token_ttl"),
 		SubmitCooldown:             v.GetDuration("submit_cooldown"),
+		CodeRunCooldown:            v.GetDuration("code_run_cooldown"),
 		GameConcurrency:            v.GetInt("game_concurrency"),
 		MaxEquippedBadges:          v.GetInt("max_equipped_badges"),
 		RatingScanInterval:         v.GetDuration("rating_scan_interval"),
@@ -265,6 +268,9 @@ func Load() (*Config, error) {
 	}
 	if cfg.SubmitCooldown <= 0 {
 		return nil, errors.New("KAPOJ_SUBMIT_COOLDOWN must be a positive duration")
+	}
+	if cfg.CodeRunCooldown <= 0 {
+		return nil, errors.New("KAPOJ_CODE_RUN_COOLDOWN must be a positive duration")
 	}
 	if cfg.GameConcurrency < 1 || cfg.GameConcurrency > 16 {
 		return nil, errors.New("KAPOJ_GAME_CONCURRENCY must be between 1 and 16")

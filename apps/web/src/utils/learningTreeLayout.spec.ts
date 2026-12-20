@@ -12,12 +12,11 @@ import {
   type LearningTreeLayoutNode,
 } from './learningTreeLayout'
 
-// Keep in sync with the leaf box dimensions in learningTreeLayout.ts.
 const LEAF_WIDTH = 128
 const LEAF_HEIGHT = 34
 
-describe('learning tree layout', () => {
-  it('places a parent at the midpoint of its children and colors edges by child status', () => {
+describe('learning star-chain layout', () => {
+  it('places children as radial rays around a single root and colors edges by child status', () => {
     const layout = buildLearningTreeLayout([
       node({
         id: 1,
@@ -33,55 +32,106 @@ describe('learning tree layout', () => {
     const left = layout.nodes.find((n) => n.id === 2)!
     const right = layout.nodes.find((n) => n.id === 3)!
 
-    expect(root.x).toBe((left.x + right.x) / 2)
-    expect(left.x).toBeLessThan(right.x)
-    expect(root.y).toBeGreaterThan(left.y)
+    expect(root.x).toBeCloseTo((left.x + right.x) / 2, 5)
+    expect(Math.abs(left.x - root.x)).toBeGreaterThan(40)
+    expect(Math.abs(right.x - root.x)).toBeGreaterThan(40)
+    expect(left.y).toBeCloseTo(right.y, 5)
     expect(layout.edges.find((e) => e.childId === 2)!.status).toBe('completed')
     expect(layout.edges.find((e) => e.childId === 3)!.status).toBe('locked')
+    for (const item of layout.nodes) expectNodeInside(layout, item)
   })
 
-  it('builds multiple roots without overlap', () => {
+  it('lays out multiple roots as separate star clusters without overlap', () => {
     const layout = buildLearningTreeLayout([
       node({ id: 1, children: [node({ id: 2, parentId: 1 })] }),
       node({ id: 3, children: [node({ id: 4, parentId: 3 })] }),
     ])
 
     expect(layout.roots).toHaveLength(2)
-
     const first = layout.nodes.filter((n) => n.id === 1 || n.id === 2)
     const second = layout.nodes.filter((n) => n.id === 3 || n.id === 4)
 
-    expect(Math.max(...first.map((n) => n.x))).toBeLessThan(Math.min(...second.map((n) => n.x)))
+    expect(Math.hypot(first[0]!.x - second[0]!.x, first[0]!.y - second[0]!.y)).toBeGreaterThan(40)
+    for (const item of layout.nodes) expectNodeInside(layout, item)
+    for (const a of first) {
+      for (const b of second) {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(40)
+      }
+    }
   })
 
-  it('handles depth 8 and assigns smaller node sizes', () => {
+  it('places a depth-8 chain radially outward with smaller node sizes', () => {
     const chain = Array.from({ length: 8 }, (_, index) => index).reduceRight<
       LearningPathNodeItem[]
     >((children, id) => [node({ id, children })], [])
 
     const layout = buildLearningTreeLayout(chain)
+    const root = layout.nodes.find((n) => n.id === 0)!
     const deepest = layout.nodes.find((n) => n.id === 7)!
+    const distances = layout.nodes.map((item) => Math.hypot(item.x - root.x, item.y - root.y))
 
-    expect(layout.height).toBe(
-      DEFAULT_LEARNING_TREE_LAYOUT.paddingTop +
-        7 * DEFAULT_LEARNING_TREE_LAYOUT.levelGap +
-        DEFAULT_LEARNING_TREE_LAYOUT.paddingBottom,
-    )
     expect(deepest.depth).toBe(7)
     expect(deepest.size).toBe(DEFAULT_LEARNING_TREE_LAYOUT.nodeSizeD3Plus)
+    expect(root.size).toBe(DEFAULT_LEARNING_TREE_LAYOUT.nodeSizeRoot)
+    expect(distances[1]!).toBeGreaterThan(0)
+    for (let i = 2; i < distances.length; i += 1) {
+      expect(distances[i]!).toBeGreaterThan(distances[i - 1]!)
+    }
+    const xs = layout.nodes.map((item) => item.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(80)
+    for (const item of layout.nodes) expectNodeInside(layout, item)
   })
 
-  it('builds a cubic branch path', () => {
+  it('spreads sibling branches across distinct angles and is deterministic', () => {
+    const tree = [
+      node({
+        id: 1,
+        children: [
+          node({ id: 2, parentId: 1 }),
+          node({ id: 3, parentId: 1 }),
+          node({ id: 4, parentId: 1 }),
+        ],
+      }),
+    ]
+    const first = buildLearningTreeLayout(tree)
+    const second = buildLearningTreeLayout(tree)
+    const root = first.nodes.find((n) => n.id === 1)!
+    const angles = first.nodes
+      .filter((n) => n.parentId === 1)
+      .map((n) => Math.atan2(n.y - root.y, n.x - root.x))
+
+    expect(new Set(angles.map((angle) => angle.toFixed(2))).size).toBe(3)
+    expect(first.nodes.map((n) => [n.x, n.y])).toEqual(second.nodes.map((n) => [n.x, n.y]))
+  })
+
+  it('builds a cubic branch path between radial nodes', () => {
     const path = buildLearningBranchPath(10, 100, 30, 20)
 
     expect(path.startsWith('M10 100C')).toBe(true)
     expect(path).toContain('30 20')
   })
 
-  it('fit scale clamps to 1 and 0.7', () => {
+  it('fit scale fits the entire canvas without the old 0.7 floor', () => {
+    const scale = computeLearningTreeFitScale(5000, 5000, 800, 600)
+
+    expect(scale).toBeCloseTo(576 / 5000, 5)
+    expect(5000 * scale).toBeLessThanOrEqual(800)
+    expect(5000 * scale).toBeLessThanOrEqual(600)
     expect(computeLearningTreeFitScale(100, 100, 500, 500)).toBe(1)
-    expect(computeLearningTreeFitScale(5000, 5000, 800, 600)).toBe(0.7)
-    expect(computeLearningTreeFitScale(1000, 500, 800, 600)).toBeCloseTo(0.768, 5)
+    expect(computeLearningTreeFitScale(1000, 500, 800, 600)).toBeCloseTo(0.776, 5)
+  })
+
+  it('keeps a large wide tree inside the fitted viewport', () => {
+    const children = Array.from({ length: 61 }, (_, index) =>
+      node({ id: index + 2, parentId: 1, title: `节点 ${index + 2}` }),
+    )
+    const layout = buildLearningTreeLayout([node({ id: 1, title: '根节点', children })])
+
+    expect(layout.nodes).toHaveLength(62)
+    for (const item of layout.nodes) expectNodeInside(layout, item)
+    const scale = computeLearningTreeFitScale(layout.width, layout.height, 900, 640)
+    expect(layout.width * scale).toBeLessThanOrEqual(900)
+    expect(layout.height * scale).toBeLessThanOrEqual(640)
   })
 
   it('leaf placements fall back to the sides near the top edge', () => {
@@ -188,6 +238,16 @@ function layoutNode(overrides: Partial<LearningTreeLayoutNode> = {}): LearningTr
     children: [],
     ...overrides,
   }
+}
+
+function expectNodeInside(
+  layout: ReturnType<typeof buildLearningTreeLayout>,
+  item: LearningTreeLayoutNode,
+): void {
+  expect(item.x - item.size / 2).toBeGreaterThanOrEqual(0)
+  expect(item.x + item.size / 2).toBeLessThanOrEqual(layout.width)
+  expect(item.y - item.size / 2).toBeGreaterThanOrEqual(0)
+  expect(item.y + item.size / 2).toBeLessThanOrEqual(layout.height)
 }
 
 function expectLeafInside(

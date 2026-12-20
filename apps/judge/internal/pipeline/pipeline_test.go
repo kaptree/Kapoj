@@ -23,10 +23,17 @@ import (
 	"github.com/kaptree/kapoj/apps/judge/internal/testutil"
 )
 
-type fakePublisher struct{ ids []int64 }
+type fakePublisher struct {
+	ids    []int64
+	runIDs []int64
+}
 
 func (p *fakePublisher) Publish(_ context.Context, submissionID int64) {
 	p.ids = append(p.ids, submissionID)
+}
+
+func (p *fakePublisher) PublishCodeRun(_ context.Context, runID int64) {
+	p.runIDs = append(p.runIDs, runID)
 }
 
 type fakeGamePublisher struct {

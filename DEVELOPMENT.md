@@ -168,6 +168,8 @@ kapoj/
 | 42902 | 429  | 提交过于频繁                 |
 | 42904 | 429  | 修改密码尝试次数过多         |
 | 42905 | 429  | 邮件请求过于频繁             |
+| 42907 | 429  | 在线运行过于频繁/并发超限    |
+| 42908 | 429  | 在线运行排队已满             |
 | 50000 | 500  | 服务器内部错误               |
 | 50201 | 502  | 邮件发送失败                 |
 | 50300 | 503  | 依赖服务不可用               |
@@ -180,6 +182,7 @@ kapoj/
 - 数据库连接串为空时由 `POSTGRES_*` + `KAPOJ_DB_HOST/PORT` 构造，`KAPOJ_DATABASE_URL` 可显式覆盖；MinIO 访问密钥为空时回退 `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`。
 - `KAPOJ_AI_ENCRYPTION_KEY`/`KAPOJ_MAIL_ENCRYPTION_KEY` 在 `.env` 中配置；旧 `KAPOJ_AI_KEY_FILE`/`KAPOJ_MAIL_KEY_FILE` 仅作为直接运行时的兼容回退（Compose 不再挂载密钥目录）。
 - 后台可编辑的站点品牌、SMTP 服务器、AI Provider 等仍保存在数据库，不属于 `.env`。
+- 在线运行使用独立冷却配置 `KAPOJ_CODE_RUN_COOLDOWN`（默认 2s，Server）与独立 Judge 并发 `KAPOJ_JUDGE_CODE_RUN_CONCURRENCY`（默认 1，范围 1–4）；它们不影响正式提交冷却与 `KAPOJ_JUDGE_CONCURRENCY`。
 - **数据库迁移**：生产使用 `apps/server/migrations/` 的 golang-migrate 版本化 SQL（`schema_migrations` 版本表，SQL 通过 `go:embed` 嵌入 server 二进制）。启动顺序为 migrate up → 数据回填 → RBAC/AI/证书 Seed；迁移失败非 0 退出。旧库无 `schema_migrations` 但四张核心表齐全时自动 stamp baseline 1，部分核心表则拒绝启动。
 - **开发 AutoMigrate**：生产默认关闭 GORM AutoMigrate；仅开发可设置 `KAPOJ_DEV_AUTOMIGRATE=1`。AutoMigrate 与版本化迁移不可同时作为新表/新列来源，新增生产 DDL 必须写入 migrations。
 - 修改 `.env` 中的 AI 加密密钥会使既有 `user_ai_configs`/`user_ai_models`/`ai_platform_models` 密文无法解密；必须先备份并按维护流程处理（后台自动重加密仅在兼容密钥文件模式可用）。修改邮件加密密钥后需在后台重新填写 SMTP 密码。
@@ -386,6 +389,30 @@ submissions (
 | runtime_error         | 运行时错误（RE）                   |
 | compile_error         | 编译错误（CE）                     |
 | system_error          | 评测系统内部错误（SE），可重新评测 |
+
+```sql
+-- 在线代码运行（2026-12-20，迁移 0013_code_runs）：
+code_runs (
+  id, user_id, problem_id, contest_id,       -- contest_id 可空（练习运行）
+  language, mode,                            -- mode: custom | sample
+  source_code, stdin, expected_output,       -- 用户输入与可选自定义预期输出，单独保存供 Judge 读取
+  status,                                    -- 与 submissions 相同的判题状态枚举
+  result jsonb,                              -- custom: {output,stderr,message,outputTruncated,cases:[]}
+                                             -- sample: {cases:[{index,status,timeMs,cpuMs,memoryKb,
+                                             --   message,input,expectedOutput,output,stderr,outputTruncated}]}
+  error_message, time_used_ms, cpu_time_ms, memory_used_kb,
+  created_at, completed_at
+)
+-- 索引：idx_code_runs_user_created(user_id, created_at DESC)、
+--       idx_code_runs_problem_created(problem_id, created_at DESC)、
+--       idx_code_runs_status_created(status, created_at)
+-- 在线运行独立于 submissions：不写 submissions、不增加 submit_count/accept_count、
+-- 不触发成就/金币/Rating/比赛排名，也不读取隐藏测试点文件。
+-- 每日定时任务 code_run.cleanup（30 4 * * * Asia/Shanghai）将超时 pending/judging
+-- 置为 system_error，并删除超过 7 天的终态记录；创建新运行前也会清理当前用户超时记录。
+-- 当前阶段仅支持 traditional 题型；special/interactive 通过 RunSupport 扩展位预留，
+-- 尚未实现 checker 与交互运行协议。
+```
 
 ```sql
 -- 评测与测试数据大小设置（2026-11-21）：
@@ -902,7 +929,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 超时与重试：任务在 Asynq 中设置 10 分钟超时，最多重试 3 次；judge 的 `ShutdownTimeout` 为 2 分钟，进程启动与关闭时都会按实例标签清扫容器。实例标签取 `KAPOJ_JUDGE_INSTANCE`（默认主机名），多实例部署时必须各不相同。
 - 崩溃恢复：judge 启动后及每分钟扫描一次：创建超过 1 分钟仍为 `pending`、或超过 15 分钟仍为 `judging` 的提交会重新入队；`Claim`/`Finish` 的幂等性保证不会重复计数。这同时覆盖“数据库已提交但入队前进程崩溃”和异步队列丢失两种情况。
 - 日志脱敏：GORM 使用 `ParameterizedQueries`，慢查询/错误日志只出现占位符，不包含源代码或密码哈希。
-- 前端提交页：`/problems/:id/submit` 使用 CodeMirror 6（本地语言包、无 CDN），支持 c/cpp/python3/java/go，代码草稿按题目与语言保存在浏览器本地；提交后跳转测评记录。
+- 前端提交页：`/problems/:id/submit` 保留原简单提交页（单个代码编辑框 + 语言选择/AI 工具 + 正式提交；客观题继续使用答案表单）；`/problems/:id/workspace` 为从题目详情「在线编写」进入的 LeetCode 式在线工作台。使用 CodeMirror 6（本地语言包、无 CDN），支持 c/cpp/python3/java/go，草稿按用户、题目/比赛作用域与语言隔离保存在浏览器本地；正式提交仍调用 `POST /submissions` 并跳转测评记录。详见下方「在线代码工作台与在线运行」。
 - 统计：`submit_count` 创建提交时递增；`accept_count` 仅在首次把提交从 `judging` 改为 `accepted` 时递增。
 - 已知限制：M1 不评测交互题；Java 堆上限按题内存减 64 MB（最低 16 MB）；wall timeout 仍作为挂起程序的硬保护，CPU 时间不可用时 TLE 回退墙钟；Docker socket 等价于宿主机 root 权限，生产需独立评测主机或 rootless Docker。传统题的测试点共用运行容器；special judge 的 checker 仍按测试点单独运行（用户程序已批量执行）。cgroup 只读时内存峰值为采样近似值，不是内核 `memory.peak` 的精确值。
 
@@ -937,6 +964,25 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - **仅影响后续**：已有测试数据不会因调低上传限制而被重新校验或删除；已有答案也不会被改写。若管理员把 `max_output_bytes` 降到已有答案大小以下，这些题目的后续评测会因答案读取超限而失败，需要重新调高或重新上传更小的答案。
 - **不受影响**：objective 题在读取设置前直接判定；special judge 的 checker 输出上限仍固定 4 KiB；时间/内存限制、测试点数量、checker 大小、题包 zip/解压上限均未改变。
 - **持久化字段**：`updated_by` 记录最后修改者的用户 ID，`updated_at` 记录 UTC 时间；PUT 与审计在同一事务内，审计失败会回滚设置更新。
+
+**在线代码工作台与在线运行（2026-12-20）**
+
+- **入口与兼容**：题目详情页对非客观题同时提供「在线编写」与「提交代码」：前者进入 `/problems/:id/workspace` LeetCode 式工作台，后者保留 `/problems/:id/submit` 原简单提交页（仅一个代码框 + 语言/AI + 提交）。两个入口都保留 `contestId` 与题目 ID；客观题仍使用原答案表单；正式提交继续调用现有 `POST /api/submissions`，并携带 `contestId`，不改动正式提交 API、统计、成就、Rating 与比赛排名。当前现有 Contest 模型没有语言限制字段，在线运行语言集合与正式提交一致（c/cpp/python3/java/go）。
+- **接口**：
+
+| 方法 | 路径 | 说明 |
+| ---- | ---- | ---- |
+| POST | `/api/problems/:id/runs` | 登录用户创建在线运行；body `{language, code, mode, stdin?, contestId?}`，mode 为 `custom` 或 `sample`；返回 201 `{id, status}` |
+| GET | `/api/runs/:id` | 仅运行者本人可读取详情（含 `sourceCode`、`stdin`、`result`、`errorMessage`）；他人返回 40400；`Cache-Control: private, no-store` |
+| GET | `/api/runs` | 当前用户运行历史分页列表；支持 `problemId`、`contestId`、`page`、`page_size`（上限 50） |
+| GET | `/api/runs/stream` | SSE；Redis 频道 `kapoj:code_runs`，事件只含 `{"runId": id}`，前端收到后回查本人详情 |
+
+- **服务端校验与权限**：创建时依次校验身份、题目访问权限（含比赛进行中/报名/题目归属/题目锁定与隐藏题规则）、语言（拒绝 `answer`）、代码非空且 ≤64 KiB、运行模式、标准输入与可选 `expectedOutput` 各 ≤64 KiB（sample 模式忽略并清空 stdin/expectedOutput）、题目题型（仅 traditional；special/interactive/objective 返回 40001；`RunSupport` 接口为后续 checker/交互协议预留）、sample 模式必须有公开样例；随后执行独立 Redis 冷却（`kapoj:code_run:cool:<userID>`，`KAPOJ_CODE_RUN_COOLDOWN` 默认 2s，超限 42907）、单用户并发上限（默认 1，超限 42907）与全局 pending 排队上限（默认 32，超限 42908）。创建事务使用 PostgreSQL advisory lock 串行化限额检查；新建前会清理当前用户超过 10 分钟 pending / 15 分钟 judging 的卡死记录。入队失败时运行记录标记 `system_error` 并发布事件。
+- **数据与安全**：独立 `code_runs` 表（见 §3.3）；记录来源代码、语言、模式、stdin、状态、结果 JSON、错误信息、耗时/内存与时间戳。Judge 仅读取 `code_runs` 与 `problems` 的公开元数据（`type/time_limit_ms/memory_limit_mb/samples_json`），**从不查询 `problem_testcases` 或隐藏测试数据存储文件**；sample 模式全部公开样例逐一执行并使用现有 `verdict.Compare`，custom 模式只执行用户输入并返回 stdout/stderr/耗时/内存。在线运行不写 `submissions`，不更新题目计数、活跃度、金币/成就/Rating/榜单。
+- **Judge 复用与隔离**：新增 Asynq 任务类型 `judge:code-run`，payload `{"codeRunId": id}`，独立队列 `code-run`（与正式评测 `judge` 队列分开）与独立 worker pool（`KAPOJ_JUDGE_CODE_RUN_CONCURRENCY` 默认 1，范围 1–4），复用现有 `sandbox.Compile` / `Run` / `RunBatch` 与同一套 Docker 沙盒安全参数（无网络、CPU/内存/pids/只读文件系统/tmpfs/超时/输出上限/清理残留进程），不复制 Docker 执行代码。编译失败 `compile_error`；运行错误 `runtime_error`；TLE/MLE/输出超限/样例比对失败沿用现有判定；自定义运行填写 `expected_output` 时使用现有 `verdict.Compare` 与 stdout 比对，不一致判 `wrong_answer`（消息「答案错误」），留空时仅执行并返回输出；基础设施错误由 Asynq 重试，耗尽后 `system_error`，不误判为用户代码错误。在线运行单次输出上限 64 KiB（stderr 4 KiB，编译信息 64 KiB）；公开样例期望输出更大时上限升至期望输出 +1 KiB，最高 256 KiB。
+- **清理任务**：定时任务 `code_run.cleanup`（每日 04:30 Asia/Shanghai，可在后台定时任务中调整/手动执行）失败超时 pending/judging 记录并删除超过 7 天的终态运行记录。
+- **前端工作台（LeetCode 式布局，2026-12-20）**：`WorkspaceView.vue`（路由 `/problems/:id/workspace`）保持单一大组件实现（不拆分子组件），布局参考 LeetCode 题目页：顶部工作台栏包含返回题目/比赛、题目标题、难度/比赛/限制信息与「运行 / 运行样例 / 提交」；桌面端左右分栏，左栏为「题目描述 / 官方题解 / 解题思路 / 提交记录」页签（后三者跳转现有页面）与独立滚动的题面/输入输出/样例/数据范围/提示；右栏上方为 Code 头部（语言选择、AI 工具、设置、全屏）与 CodeMirror 编辑器，下方为可拖拽高度且默认折叠的「测试用例 / 测试结果」面板（独立描边按钮「展开测试用例 / 折叠测试用例」控制）（标准输入、可选预期输出、公开样例快捷填入、运行结果、标准输出/错误、期望/实际输出对比、编译信息、逐样例对比与运行历史弹窗）；自定义运行填写预期输出后自动比对并显示期望输出与实际输出。左右宽度（默认 44%）与右栏测试面板高度（默认 240px）可拖动调整，全屏编辑（Esc 退出）铺满视口并隐藏左栏；移动端（≤900px）提供「题目 / 代码」Tab 切换，测试面板位于代码区下方。运行中状态由 SSE + 轮询兜底刷新。CodeMirror 复用现有 `CodeEditor.vue`，支持语法高亮、自动缩进、行号、括号匹配、代码折叠、查找替换、字体大小（12–24px）、深/浅主题与自动保存开关（设置按用户保存在 localStorage）。运行按钮与正式提交按钮分离；非 traditional 题型禁用在线运行并提示仍可正式提交。
+- **前端草稿**：沿用现有 localStorage 方案，按 `userId` + 练习/比赛作用域 + 题目 + 语言隔离（`kapoj:code:u:<userId>:...`；无用户上下文时保留旧 key 兼容）；用户切换不会读到其他账号草稿。
 
 **Codex 提示词（代码测评沙盒）**
 
@@ -983,6 +1029,9 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 | PUT    | /problems/:id            | 更新题目（管理员）                     |
 | DELETE | /problems/:id            | 删除题目（管理员）；有提交记录时仅下线 |
 | GET    | /problems/:id/statistics | 提交统计                               |
+| POST   | /problems/:id/runs       | 在线运行自定义输入或公开样例（登录；不创建提交） |
+| GET    | /runs/:id                | 在线运行详情（仅本人）                 |
+| GET    | /runs                    | 当前用户在线运行历史（分页）           |
 | GET    | /problems/:id/testcases  | 测试点列表（管理员）                   |
 | POST   | /problems/:id/testcases  | 上传测试点（管理员，multipart）        |
 | PUT    | /problems/:id/testcases/:tid | 修改分数或样例标记（管理员）       |
@@ -1122,7 +1171,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 **实现状态（M2-C）**
 
 - 前端完成比赛列表（公开/我报名的、关键词/赛制/状态筛选、分页、管理员新建/编辑/克隆/删除）、比赛详情（服务端时间校准倒计时、报名、题目入口、公告、榜单）、比赛编辑页（题目整体替换、密码/邀请码留空保留、Markdown 描述）。
-- 比赛提交页接受 `contestId` 查询参数，并在页面显示“比赛提交”、返回比赛链接；草稿按“练习/比赛”作用域隔离。
+- 比赛提交页/在线代码工作台接受 `contestId` 查询参数，并在页面显示“比赛提交”、返回比赛链接；草稿按用户与“练习/比赛”作用域隔离。在线运行带 `contestId` 时同样校验比赛进行中、报名状态与题目归属，正式提交仍走原 `POST /submissions`。
 - 榜单通过 SSE 自动刷新；OI 赛时显示“仅本人成绩”提示。
 - 榜单选手列展示装备称号与徽章（`IdentityShowcase`，小尺寸），空装备不渲染占位；窄屏下选手信息纵向排列，表格可横向滚动。
 - 比赛列表 `mine=true` 仅返回当前登录用户已报名的比赛（含非公开比赛），`registered` 字段用于显示已报名状态；游客使用 `mine=true` 返回 40001。
@@ -1215,7 +1264,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 封面：`POST/DELETE /learning-paths/:id/cover` 与公开 `GET`；外链 `cover_url` 和上传 `cover_key` 并存，展示时上传优先；上传大小上限由后台「外观」设置 `cover_max_bytes` 控制（默认 2 MiB，范围 1–20 MiB），PNG/JPEG/WebP/GIF。
 - 实现差异：付费路线不再要求引用隐藏题，也不再阻止题目被付费路线引用时公开；`problem.LearningGuard.IsProblemInPaidPath` 已移除，付费仅控制路线树访问。公开题在未购买时仍可直接从题库访问。
 - 解锁规则：节点只有在父节点完成后才可挑战；节点完成 = 通过其 `required_count` 道题（默认为节点内全部题目）。根节点默认解锁。进度由服务端根据 AC 计算，不接受客户端上报。
-- 前端用自定义算法之树可视化，移动端切换为纵向树。结构是树而非 DAG，每个节点只有一个父节点。
+- 前端桌面端使用自定义**星形链状图**可视化：根节点位于中心（多根围绕内环），子节点按子树权重沿放射角度扇区向外形成链状分支；所有节点默认完整适配容器、无左右滚动，支持鼠标滚轮以光标为中心缩放、拖动画布平移与重置适配；小比例时隐藏文字标签并在放大后恢复。移动端切换为纵向列表树。结构是树而非 DAG，每个节点只有一个父节点。
 
 **实现状态（M4-2B）**
 
@@ -1230,7 +1279,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 学习路线前端四页已交付，复用 `AppPageHeader`/`AppSurface`/`AppFormField`/`MarkdownView`/`MarkdownEditor` 与 PrimeVue 4 组件，不新增 UI 依赖；权限全部以 `auth.can`/后端返回为准，前端不自行推导。
 - 路由与页面：
   - `/learning-paths`（`LearningPathListView`，公开）：官方/公开自定义路线卡片，筛选「全部/官方/自定义/我创建的」（游客隐藏“我创建的”），登录用户显示“新建路线”；卡片展示标题、作者、`已完成 myCompletedCount / nodeCount 节点`、官方/公开/私有标签；作者或 `learning_path.official.manage` 显示“编辑”入口。
-  - `/learning-paths/:id`（`LearningPathDetailView`，公开）：桌面端使用算法之树与题目叶片，右侧节点卷宗显示描述、节点进度和题目链接；移动端使用纵向树，节点卷宗内联显示；题目摘要 `solved` 表示当前用户是否已通过题目。游客根 `active`、其余 `locked`；私有/下架路线返回 40400 时显示“学习路线不存在或无权查看”。
+  - `/learning-paths/:id`（`LearningPathDetailView`，公开）：桌面端使用星形链状图画布与题目叶片，右侧节点卷宗显示描述、节点进度和题目链接；画布默认 fit 一屏且无横向滚动，支持滚轮缩放、拖动平移、缩放按钮/百分比与重置适配，缩放较小时自动隐藏节点文字标签；移动端使用纵向树，节点卷宗内联显示；题目摘要 `solved` 表示当前用户是否已通过题目。游客根 `active`、其余 `locked`；私有/下架路线返回 40400 时显示“学习路线不存在或无权查看”。
   - `/learning-paths/new`、`/learning-paths/:id/edit`（`LearningPathEditView`，`requiresAuth`）：路线表单（标题/描述/封面外链或上传/公开，官方开关仅创建时且 `learning_path.official.manage` 可见并强制公开；封面预览为方形小圆角）+ 节点 `TreeTable`（添加根/子节点、编辑、删除叶子；有子节点删除禁用）；作者页不显示路线/节点排序；`LearningNodeDialog` 校验标题 1–100、描述 ≤50,000、题目 1–50 去重、`requiredCount` 1–题目数、父节点同路线不可成环；路线页提供「一键隐藏本路线题目」。
   - `/admin/learning-paths`（`AdminLearningPathsView`，`learning_path.official.manage` 可写 / `learning_path.admin.read` 只读）：`DataTable` 管理全部路线（含 `includeInactive`），列标题/类型/可见性/状态/作者/节点数/我的完成/更新时间/操作；`official.manage` 可新建官方、编辑、下架（软删除）/恢复、路线同级上移/下移、打开节点排序弹窗；`admin.read` 只读不显示写按钮。
 - 状态语义：`learningStatusLabel`（`已完成`/`进行中`/`未解锁`）、`learningStatusSeverity`（`success`/`info`/`secondary`）、`nodeProgressPercent`（required≤0 时 0）、`learningPathVisibilityLabel`（`官方`/`公开`/`私有`）集中在 `utils/learning.ts`，列表/树/编辑/管理页复用。
@@ -1297,7 +1346,7 @@ revoked_session:<sessionId> = "1"          TTL=refreshTTL（吊销墓碑，阻�
 - 隐藏题目：公开列表只显示 `problems.is_public=true` 的提交（登录用户额外可看到自己的提交）；他人隐藏题的提交列表/详情需要 `problem.view_hidden`，其他用户返回 40400；`contest_admin` 不因比赛管理权限看到隐藏题。比赛进行中他人提交的代码/成绩/测试点需要 `submission.view_live_contest` 才可查看（本人、赛后恢复）。
 - 昵称为不区分大小写的模糊匹配，按字面量转义 `%`/`_`；非法 status/language/负 id 返回 40001。
 - Web 在创建提交（pending）与入队失败（system_error）、judge 在领取任务（judging）与写入终态后，都会向 Redis 频道 `kapoj:submissions` 发布 submission id；Web 端 SSE 订阅该频道，连接建立时立即发送注释行、每 15 秒 keep-alive，浏览器断线由 EventSource 自动重连。前端在 `onopen` 补拉一次并每 30 秒兜底刷新，避免 Redis/网络短暂中断造成列表长期停留在旧状态。
-- 前端：`/submissions` 记录页（筛选、分页、状态彩色标签、详情抽屉、SSE 自动刷新）；`/problems/:id/submit` 提交页（CodeMirror 6、语言切换、代码改动 500ms 防抖写入本地草稿，存储异常不影响提交）；题目详情页在本人 AC 后显示「解题思路」「解题代码」。
+- 前端：`/submissions` 记录页（筛选、分页、状态彩色标签、详情抽屉、SSE 自动刷新）；`/problems/:id/submit` 保留原简单代码框提交页（CodeMirror 6 + 语言/AI + 正式提交），`/problems/:id/workspace` 提供 LeetCode 式在线工作台（题目描述 + CodeMirror 6、自定义输入/公开样例运行、测试面板、运行历史；代码改动 500ms 防抖写入按用户/作用域/题目/语言隔离的本地草稿，存储异常不影响提交；正式提交后跳转测评记录）；题目详情页在本人 AC 后显示「解题思路」「解题代码」。
 - CodeMirror 6 使用本地打包的语言包，不访问 CDN；提交页路由异步加载编辑器，避免影响首屏体积。
 
 ---
@@ -2271,8 +2320,11 @@ problem/
 | M7     | 客观题（答案题）                       | 题型完整           | ✅   |
 | M8     | 排行榜四榜总览与自动签到               | 成长闭环           | ✅   |
 | M9     | 个人主页成长档案与词云评价             | 用户画像           | ✅   |
+| M10    | 在线代码工作台与独立在线运行（P0–P2）  | HydroOJ 式工作台   | ✅   |
 
 状态图例：✅ 已完成　🚧 进行中　⬜ 未开始。只有模块的验收标准全部满足后才标记 ✅。
+
+M10（2026-12-20）已完成 P0–P2：单组件 LeetCode 式双栏在线工作台（左侧题面页签 + 右侧编辑器/测试面板，左右与高度可拖动，移动端题目/代码 Tab）、CodeMirror 复用与设置、按用户/题目/语言隔离的本地草稿、自定义输入运行、公开样例逐样例比较、运行结果面板、独立限流/并发/队列、运行历史弹窗、比赛上下文适配；按第一阶段范围仅支持 traditional，special/interactive 预留 `RunSupport` 扩展接口并明确拒绝按普通题型执行，checker/交互运行协议留待后续里程碑。
 
 M0–M9 的内部拆分、逐项交付与验证记录见 [`docs/任务清单.md`](docs/任务清单.md)；M5 的 M5-1～M5-8（含头像上传）均已完成。
 

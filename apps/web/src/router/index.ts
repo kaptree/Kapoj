@@ -150,6 +150,12 @@ export const router = createRouter({
           meta: { requiresAuth: true, title: '提交代码' },
         },
         {
+          path: 'problems/:id(\\d+)/workspace',
+          name: 'problem-workspace',
+          component: () => import('@/views/WorkspaceView.vue'),
+          meta: { requiresAuth: true, title: '在线编写' },
+        },
+        {
           path: 'problems/:id(\\d+)/official-solution',
           name: 'problem-official-solution',
           component: () => import('@/views/ProblemOfficialSolutionView.vue'),
