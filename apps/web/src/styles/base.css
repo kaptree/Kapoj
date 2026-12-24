@@ -60,10 +60,94 @@ a:hover {
   font-family: var(--kapoj-font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Dense data tables: keep headers, status tags and action labels on one line.
+   Wide tables scroll inside their container instead of clipping columns. */
+.p-datatable-table-container {
+  overflow-x: auto;
+}
+
+.p-datatable .p-datatable-thead > tr > th {
+  white-space: nowrap;
+}
+
+.p-datatable .p-datatable-tbody > tr > td {
+  vertical-align: middle;
+}
+
+.p-tag {
+  white-space: nowrap;
+}
+
+.p-button-label {
+  white-space: nowrap;
+}
+
+/* Shared paginator: total page report + jump-to-page input on one line. */
+.app-paginator {
+  max-width: 100%;
+}
+
+.app-paginator .p-paginator-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.app-paginator .p-paginator-page,
+.app-paginator .p-paginator-first,
+.app-paginator .p-paginator-prev,
+.app-paginator .p-paginator-next,
+.app-paginator .p-paginator-last {
+  min-width: 2rem;
+  width: 2rem;
+  height: 2rem;
+}
+
+.app-paginator .p-paginator-current {
+  margin: 0 4px;
+  color: var(--kapoj-text-secondary);
+  font-family: var(--kapoj-font-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.app-paginator .p-paginator-content::after {
+  margin-left: 2px;
+  color: var(--kapoj-text-secondary);
+  font-size: 12px;
+  content: '页';
+}
+
+.app-paginator .p-paginator-jtp-input {
+  width: 56px;
+}
+
+.app-paginator .p-paginator-jtp-input .p-inputtext {
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .app-paginator .p-paginator-content {
+    justify-content: center;
+  }
+
+  .app-paginator .p-paginator-current {
+    flex-basis: 100%;
+    margin: 0 0 4px;
+    text-align: center;
   }
 }

@@ -85,7 +85,7 @@ async function load() {
   } catch (e) {
     if (seq !== latest) return
     if (e instanceof ApiError && e.code === 40400) {
-      error.value = '学习路线不存在或无权查看'
+      error.value = '学习路线不存在，或你没有查看权限'
     } else {
       error.value = '加载学习路线失败，请稍后再试'
     }

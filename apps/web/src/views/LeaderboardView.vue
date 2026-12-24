@@ -5,7 +5,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
@@ -669,13 +669,12 @@ watch(activeTab, (key) => {
                     </DataTable>
                   </div>
 
-                  <Paginator
+                  <AppPaginator
                     v-if="tableState(board.key).total > PAGE_SIZE"
                     :rows="PAGE_SIZE"
                     :total-records="tableState(board.key).total"
                     :first="(tableState(board.key).page - 1) * PAGE_SIZE"
                     :page-link-size="5"
-                    template="PrevPageLink PageLinks NextPageLink"
                     class="pager"
                     @page="onPageChange(board.key, $event)"
                   />
@@ -1004,9 +1003,9 @@ watch(activeTab, (key) => {
 .board-card__season {
   margin: auto 0 0;
   padding-top: var(--kapoj-space-2);
-  color: var(--kapoj-text-muted);
+  color: var(--kapoj-text-secondary);
   font-family: var(--kapoj-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   border-top: 1px solid var(--kapoj-border);
 }
 

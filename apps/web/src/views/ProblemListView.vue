@@ -8,7 +8,7 @@ import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 
@@ -378,7 +378,13 @@ async function downloadSelected() {
     </AppPageHeader>
 
     <AppSurface padding="lg" class="problem-surface">
-      <div class="band-row" data-test="difficulty-quick" role="group" aria-label="按难度快捷筛选">
+      <div
+        v-show="filtersOpen"
+        class="band-row"
+        data-test="difficulty-quick"
+        role="group"
+        aria-label="按难度快捷筛选"
+      >
         <button
           v-for="band in DIFFICULTY_BANDS"
           :key="band.value"
@@ -411,51 +417,52 @@ async function downloadSelected() {
             placeholder="搜索标题或标识"
             aria-label="搜索标题或标识"
           />
-          <template v-if="!isMobile || filtersOpen">
-            <InputText
-              v-model="filters.tag"
-              class="filter-tag"
-              fluid
-              placeholder="标签"
-              aria-label="按标签筛选"
-            />
-            <InputNumber
-              v-model="filters.difficultyMin"
-              class="filter-difficulty"
-              fluid
-              :min="1"
-              :max="100"
-              :use-grouping="false"
-              :min-fraction-digits="0"
-              :max-fraction-digits="0"
-              placeholder="最低难度"
-              aria-label="最低难度"
-              data-test="difficulty-min"
-            />
-            <InputNumber
-              v-model="filters.difficultyMax"
-              class="filter-difficulty"
-              fluid
-              :min="1"
-              :max="100"
-              :use-grouping="false"
-              :min-fraction-digits="0"
-              :max-fraction-digits="0"
-              placeholder="最高难度"
-              aria-label="最高难度"
-              data-test="difficulty-max"
-            />
-          </template>
+          <InputText
+            v-show="filtersOpen"
+            v-model="filters.tag"
+            class="filter-tag"
+            fluid
+            placeholder="标签"
+            aria-label="按标签筛选"
+          />
+          <InputNumber
+            v-show="filtersOpen"
+            v-model="filters.difficultyMin"
+            class="filter-difficulty"
+            fluid
+            :min="1"
+            :max="100"
+            :use-grouping="false"
+            :min-fraction-digits="0"
+            :max-fraction-digits="0"
+            placeholder="最低难度"
+            aria-label="最低难度"
+            data-test="difficulty-min"
+          />
+          <InputNumber
+            v-show="filtersOpen"
+            v-model="filters.difficultyMax"
+            class="filter-difficulty"
+            fluid
+            :min="1"
+            :max="100"
+            :use-grouping="false"
+            :min-fraction-digits="0"
+            :max-fraction-digits="0"
+            placeholder="最高难度"
+            aria-label="最高难度"
+            data-test="difficulty-max"
+          />
         </div>
         <div class="filter-actions">
           <Button type="submit" label="搜索" icon="pi pi-search" />
           <Button
-            v-if="isMobile"
             type="button"
             :label="filtersOpen ? '收起筛选' : '更多筛选'"
             :icon="filtersOpen ? 'pi pi-chevron-up' : 'pi pi-filter'"
             severity="secondary"
             text
+            :aria-expanded="filtersOpen"
             @click="filtersOpen = !filtersOpen"
           />
           <Button type="button" label="重置" severity="secondary" text @click="reset" />
@@ -666,13 +673,12 @@ async function downloadSelected() {
         </article>
       </div>
 
-      <Paginator
+      <AppPaginator
         v-if="total > PAGE_SIZE"
         :rows="PAGE_SIZE"
         :total-records="total"
         :first="first"
         :page-link-size="5"
-        template="PrevPageLink PageLinks NextPageLink"
         class="pager"
         @page="onPage"
       />

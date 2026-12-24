@@ -48,6 +48,13 @@ const menuItems = computed<MenuItem[]>(() => {
       },
     },
     {
+      label: '偏好设置',
+      icon: 'pi pi-cog',
+      command: () => {
+        void router.push({ name: 'preferences' })
+      },
+    },
+    {
       label: '编辑资料',
       icon: 'pi pi-user-edit',
       command: () => {

@@ -920,7 +920,7 @@ watch(
 .profile-action--ghost {
   color: var(--profile-primary-text);
   text-decoration: none;
-  background: var(--profile-primary-soft);
+  background: color-mix(in srgb, var(--profile-primary-soft) 78%, var(--profile-surface));
   border: 1px solid color-mix(in srgb, var(--profile-primary) 30%, var(--profile-border));
 }
 

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Tag from 'primevue/tag'
 
 import { listContests } from '@/api/contests'
@@ -147,13 +147,12 @@ function statusSeverity(status: ContestStatus): 'success' | 'warn' | 'info' {
           </RouterLink>
         </div>
 
-        <Paginator
+        <AppPaginator
           v-if="total > 0"
           :rows="PAGE_SIZE"
           :total-records="total"
           :first="first"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="pager"
           @page="onPage"
         />

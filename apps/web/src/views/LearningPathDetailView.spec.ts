@@ -98,6 +98,10 @@ function node(overrides: Partial<LearningPathNodeItem> = {}): LearningPathNodeIt
   }
 }
 
+beforeEach(() => {
+  vi.mocked(getLearningTree).mockReset()
+})
+
 function mountView() {
   return mount(LearningPathDetailView, {
     global: {
@@ -488,12 +492,12 @@ describe('LearningPathDetailView', () => {
 
   it('shows not-found/forbidden error state for a private path', async () => {
     vi.mocked(getLearningTree).mockRejectedValue(
-      new ApiError(404, 40400, '学习路线不存在或无权查看'),
+      new ApiError(404, 40400, '学习路线不存在，或你没有查看权限'),
     )
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('学习路线不存在或无权查看')
+    expect(wrapper.text()).toContain('学习路线不存在，或你没有查看权限')
     expect(wrapper.findComponent(AppErrorState).exists()).toBe(true)
     wrapper.unmount()
   })

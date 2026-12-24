@@ -305,6 +305,38 @@ describe('SubmissionsView', () => {
     wrapper.unmount()
   })
 
+  it('shows dashes for system errors instead of zero time and memory', async () => {
+    vi.mocked(listSubmissions).mockResolvedValue({
+      total: 1,
+      items: [
+        item({
+          status: 'system_error',
+          timeUsedMs: 0,
+          memoryUsedKb: 0,
+          score: 0,
+        }),
+      ],
+    })
+    const { wrapper } = await mountPage()
+
+    expect(wrapper.text()).toContain('系统错误')
+    expect(wrapper.text()).not.toContain('0 ms')
+    expect(wrapper.text()).not.toContain('0 KB')
+    wrapper.unmount()
+  })
+
+  it('shows an all placeholder on the language and status filters', async () => {
+    const { wrapper } = await mountPage()
+
+    const selects = wrapper.findAllComponents(Select)
+    const languageSelect = selects.find((select) => select.props('inputId') === 'filter-language')
+    const statusSelect = selects.find((select) => select.props('inputId') === 'filter-status')
+
+    expect(languageSelect!.props('placeholder')).toBe('全部')
+    expect(statusSelect!.props('placeholder')).toBe('全部')
+    wrapper.unmount()
+  })
+
   it('offers objective answers in the language filter', async () => {
     const { wrapper } = await mountPage()
 

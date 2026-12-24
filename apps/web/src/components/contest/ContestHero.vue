@@ -8,6 +8,15 @@ import ContestStatusTag from '@/components/contest/ContestStatusTag.vue'
 import { contestModeLabel, registerTypeLabel } from '@/utils/contest'
 import { formatDateTime } from '@/utils/format'
 
+const timeZoneLabel = (() => {
+  const offset = -new Date().getTimezoneOffset()
+  const sign = offset >= 0 ? '+' : '-'
+  const abs = Math.abs(offset)
+  const hours = Math.floor(abs / 60)
+  const minutes = abs % 60
+  return `UTC${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : ''}`
+})()
+
 type CountdownPhase = 'upcoming' | 'running' | 'ended'
 
 const props = defineProps<{
@@ -49,9 +58,6 @@ const emit = defineEmits<{
 
       <div class="contest-hero__tags">
         <ContestStatusTag :status="props.contest.status" />
-        <span class="contest-hero__chip contest-hero__chip--mode">
-          {{ contestModeLabel(props.contest.mode) }}
-        </span>
         <span class="contest-hero__chip">{{ registerTypeLabel(props.contest.registerType) }}</span>
         <span class="contest-hero__chip">
           {{ props.contest.isPublic ? '公开比赛' : '非公开比赛' }}
@@ -88,14 +94,20 @@ const emit = defineEmits<{
             <i class="pi pi-calendar" aria-hidden="true" />
             开始时间
           </dt>
-          <dd class="num">{{ formatDateTime(props.contest.startTime) }}</dd>
+          <dd class="num">
+            {{ formatDateTime(props.contest.startTime) }}
+            <span class="contest-fact__tz">{{ timeZoneLabel }}</span>
+          </dd>
         </div>
         <div class="contest-fact">
           <dt>
             <i class="pi pi-calendar-times" aria-hidden="true" />
             结束时间
           </dt>
-          <dd class="num">{{ formatDateTime(props.contest.endTime) }}</dd>
+          <dd class="num">
+            {{ formatDateTime(props.contest.endTime) }}
+            <span class="contest-fact__tz">{{ timeZoneLabel }}</span>
+          </dd>
         </div>
         <div class="contest-fact contest-fact--inline">
           <dt>
@@ -196,6 +208,13 @@ const emit = defineEmits<{
   mask-image: linear-gradient(115deg, transparent 0%, rgb(0 0 0 / 65%) 55%, transparent 100%);
 }
 
+.contest-fact__tz {
+  margin-left: 6px;
+  color: var(--kapoj-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .contest-hero__main,
 .contest-hero__side {
   position: relative;
@@ -264,12 +283,6 @@ const emit = defineEmits<{
   background: var(--kapoj-surface-raised);
   border: 1px solid var(--kapoj-border);
   border-radius: 6px;
-}
-
-.contest-hero__chip--mode {
-  color: var(--kapoj-primary);
-  background: var(--kapoj-primary-soft);
-  border-color: color-mix(in srgb, var(--kapoj-primary) 24%, transparent);
 }
 
 .contest-hero__chip--rated {

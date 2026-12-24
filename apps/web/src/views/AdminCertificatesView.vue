@@ -7,7 +7,7 @@ import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
@@ -467,13 +467,12 @@ onBeforeUnmount(() => {
                 </template>
               </DataTable>
 
-              <Paginator
+              <AppPaginator
                 v-if="certTotal > PAGE_SIZE"
                 :rows="PAGE_SIZE"
                 :total-records="certTotal"
                 :first="(certPage - 1) * PAGE_SIZE"
                 :page-link-size="5"
-                template="PrevPageLink PageLinks NextPageLink"
                 class="review-pager"
                 @page="onCertPage"
               />

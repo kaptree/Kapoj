@@ -102,6 +102,21 @@ describe('ProblemListView', () => {
     expect(wrapper.find('.accept-progress').exists()).toBe(true)
   })
 
+  it('collapses extra filters behind a more filters toggle', async () => {
+    problemsApi.listProblems.mockResolvedValue({ total: 1, items: [problem()] })
+    const { wrapper } = await mountPage()
+
+    const quick = wrapper.find('[data-test="difficulty-quick"]')
+    const minDifficulty = wrapper.findAllComponents(InputNumber)[0]!
+    expect(quick.isVisible()).toBe(false)
+    expect(minDifficulty.isVisible()).toBe(false)
+
+    await button(wrapper, '更多筛选').trigger('click')
+
+    expect(quick.isVisible()).toBe(true)
+    expect(minDifficulty.isVisible()).toBe(true)
+  })
+
   it('keeps the page structure with the quick filter inside the page container', async () => {
     problemsApi.listProblems.mockResolvedValue({ total: 1, items: [problem()] })
     const { wrapper } = await mountPage()

@@ -249,8 +249,14 @@ onMounted(() => {
 
 .admin-dashboard__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--kapoj-space-3);
+}
+
+@media (max-width: 760px) {
+  .admin-dashboard__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .admin-dashboard__card {

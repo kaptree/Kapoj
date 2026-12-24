@@ -67,4 +67,14 @@ export const primeVueLocale = {
   emptySelectionMessage: '未选择项目',
   emptySearchMessage: '无匹配结果',
   emptyMessage: '无可用选项',
+  aria: {
+    firstPageLabel: '第一页',
+    lastPageLabel: '最后一页',
+    nextPageLabel: '下一页',
+    prevPageLabel: '上一页',
+    pageLabel: '页码',
+    jumpToPageInputLabel: '跳转到指定页',
+    rowsPerPageLabel: '每页条数',
+    currentPageReportLabel: '当前页',
+  },
 }

@@ -4,7 +4,7 @@ import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
@@ -575,13 +575,12 @@ onBeforeUnmount(() => {
           </template>
         </DataTable>
 
-        <Paginator
+        <AppPaginator
           v-if="matchesTotal > PAGE_SIZE"
           :rows="PAGE_SIZE"
           :total-records="matchesTotal"
           :first="firstMatch"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="similarity-pager"
           @page="onMatchPage"
         />

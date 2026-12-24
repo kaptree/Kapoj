@@ -49,7 +49,7 @@ export function authGuard(to: GuardTarget, state: AuthState): true | RouteLocati
     guestPermission !== '' &&
     !(state.guestPermissions ?? []).includes(guestPermission)
   ) {
-    return { name: 'forbidden' }
+    return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (permission !== '' && !canPermission(state, permission)) {
     return { name: 'forbidden' }

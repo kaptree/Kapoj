@@ -66,6 +66,12 @@ const PET_ALREADY_LINES = COMPANION_LINES['pet.already']
 const routes = [
   { path: '/', name: 'home', component: { template: '<div />' } },
   { path: '/login', name: 'login', component: { template: '<div />' } },
+  {
+    path: '/problems/new',
+    name: 'problem-create',
+    component: { template: '<div />' },
+    meta: { hideCompanionDock: true },
+  },
   { path: '/contests/:id(\\d+)', name: 'contest-detail', component: { template: '<div />' } },
 ]
 
@@ -126,6 +132,11 @@ describe('CompanionDock', () => {
   it('hides for guests', async () => {
     auth.isLoggedIn = false
     const wrapper = await mountDock()
+    expect(wrapper.find('.companion-dock').exists()).toBe(false)
+  })
+
+  it('hides on routes marked as form-heavy', async () => {
+    const wrapper = await mountDock('/problems/new')
     expect(wrapper.find('.companion-dock').exists()).toBe(false)
   })
 

@@ -169,7 +169,7 @@ async function load() {
     if (seq !== latest) return
     loadError.value =
       e instanceof ApiError && e.code === 40400
-        ? '学习路线不存在或无权查看'
+        ? '学习路线不存在，或你没有查看权限'
         : '加载学习路线失败，请稍后再试'
   } finally {
     if (seq === latest) loading.value = false

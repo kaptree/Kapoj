@@ -58,11 +58,12 @@ describe('authGuard', () => {
     expect(authGuard(route('/x', { roles: ['problem_admin'] }), as([]))).toBe(true)
   })
 
-  it('sends guests to forbidden when the guest permission is missing', () => {
+  it('sends guests to login with a redirect when the guest permission is missing', () => {
     const r = route('/achievements', { guestPermission: GUEST_PERM.growth })
+    const expected = { name: 'login', query: { redirect: '/achievements' } }
 
-    expect(authGuard(r, guest)).toEqual({ name: 'forbidden' })
-    expect(authGuard(r, { ...guest, guestPermissions: [] })).toEqual({ name: 'forbidden' })
+    expect(authGuard(r, guest)).toEqual(expected)
+    expect(authGuard(r, { ...guest, guestPermissions: [] })).toEqual(expected)
   })
 
   it('allows guests holding the guest permission', () => {

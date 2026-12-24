@@ -105,6 +105,7 @@ const visible = computed(
     store.effectiveEnabled &&
     !muted.value &&
     !checking.value &&
+    !route.meta.hideCompanionDock &&
     !AUTH_ROUTES.has(String(route.name)),
 )
 

@@ -249,4 +249,19 @@ describe('CertificateSettingsView', () => {
     wrapper.unmount()
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock')
   })
+
+  it('marks failed certificate images instead of silently leaving a blank slot', async () => {
+    vi.mocked(listMyCertificates).mockResolvedValue({
+      total: 1,
+      items: [certView({ id: 9, status: 'approved' as CertificateStatus })],
+    })
+    vi.mocked(getCertificateImage).mockRejectedValue(new Error('404'))
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('img.cert-thumb').exists()).toBe(false)
+    const placeholder = wrapper.find('[data-test="cert-thumb-error"]')
+    expect(placeholder.exists()).toBe(true)
+    expect(placeholder.attributes('title')).toContain('图片')
+    wrapper.unmount()
+  })
 })

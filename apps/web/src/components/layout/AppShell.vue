@@ -411,6 +411,7 @@ async function showSidebar() {
   width: 100%;
   max-width: var(--kapoj-content-max);
   padding: var(--kapoj-space-5);
+  padding-bottom: calc(var(--kapoj-space-5) + 72px);
   margin: 0 auto;
 }
 

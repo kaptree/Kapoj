@@ -56,6 +56,11 @@ function progressPercent(item: TitleItem): number {
   return Math.min(100, Math.round((current / target) * 100))
 }
 
+function progressCurrent(item: TitleItem): number {
+  const { current, target } = item.progress
+  return target > 0 ? Math.min(current, target) : current
+}
+
 async function load() {
   const seq = ++latest
   loading.value = true
@@ -188,7 +193,7 @@ watch(
           <div class="condition">
             <div class="condition-head">
               <span>{{ conditionText(item) }}</span>
-              <span class="num">{{ item.progress.current }} / {{ item.progress.target }}</span>
+              <span class="num">{{ progressCurrent(item) }} / {{ item.progress.target }}</span>
             </div>
             <ProgressBar
               :value="progressPercent(item)"

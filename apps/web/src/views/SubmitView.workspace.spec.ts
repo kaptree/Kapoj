@@ -11,6 +11,8 @@ import { getProblem } from '@/api/problems'
 import { createSubmission } from '@/api/submissions'
 import type { CodeRunDetail, ProblemDetail } from '@/api/types'
 import { useCompanionStore } from '@/stores/companion'
+import { usePreferencesStore } from '@/stores/preferences'
+import { DEFAULT_CODE_TEMPLATES } from '@/utils/codeTemplates'
 import WorkspaceView from './WorkspaceView.vue'
 
 const toast = vi.hoisted(() => ({ add: vi.fn() }))
@@ -253,6 +255,25 @@ describe('WorkspaceView coding workspace', () => {
     })
     expect(wrapper.find('[data-test="sample-result-1"]').text()).toContain('样例通过')
     wrapper.unmount()
+  })
+
+  it('uses the account default language and custom template for a new draft', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/problems/1/workspace')
+    await router.isReady()
+    const pinia = createPinia()
+    const companion = useCompanionStore(pinia)
+    companion.load()
+    const preferences = usePreferencesStore(pinia)
+    preferences.defaultLanguage = 'go'
+    preferences.templates = { ...DEFAULT_CODE_TEMPLATES, go: 'package main\n// pref\n' }
+    preferences.loaded = true
+    const wrapper = mount(WorkspaceView, { global: { plugins: [router, PrimeVue, pinia] } })
+    await flushPromises()
+
+    const editor = wrapper.findComponent({ name: 'CodeEditor' })
+    expect(editor.props('language')).toBe('go')
+    expect(editor.props('modelValue')).toBe('package main\n// pref\n')
   })
 
   it('loads user-scoped drafts and editor settings', async () => {

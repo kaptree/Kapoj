@@ -5,7 +5,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Tag from 'primevue/tag'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
@@ -846,13 +846,12 @@ curl -s "$BASE/agent/submissions/:submissionId" \
             </Column>
           </DataTable>
 
-          <Paginator
+          <AppPaginator
             v-if="historyTotal > HISTORY_PAGE_SIZE"
             :rows="HISTORY_PAGE_SIZE"
             :total-records="historyTotal"
             :first="historyFirst"
             :page-link-size="5"
-            template="PrevPageLink PageLinks NextPageLink"
             class="history-pager"
             @page="onHistoryPage"
           />

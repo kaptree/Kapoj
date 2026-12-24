@@ -86,7 +86,7 @@ kapOJ 是一个融合 **竞技评测 + 游戏化成长体系 + AI 辅助** 的�
 
 **实现差异（M0）**：`apps/server/go.mod` 要求 Go 1.26，因为最新版 go-redis 与 golang.org/x/* 依赖需要它；仍符合「Go 1.22+」。前端 TypeScript 固定为 5.9，因为 TypeScript 7 不再提供 vue-tsc 与 openapi-typescript 依赖的编译器 API。
 
-**前端 UI 栈（2026-11-08，迁移已完成）**：默认 UI 组件库已切换为 PrimeVue `4.5.5`（`@primeuix/themes 1.2.5`、`primeicons 7.0.0`），并落地暗色优先的科技风 tokens、`AppPageHeader` / `AppSurface` / `AppFormField` 等共享组件、框架无关的 `validation.ts` 与局部中文 PrimeVue locale。现有 UI 任务 UI-00～UI-20 已全部完成迁移，M4-C 新增的排行榜页、`RatingLevelName`、`RatingHistoryCard` 与签到卡片直接使用 PrimeVue 4（UI-30）；旧 UI 组件库依赖、`main.ts` 引导与过渡样式已彻底移除，legacy allowlist 清空。详细 backlog、设计决策与逐项验证见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。下文历史提示词中的旧 UI 方案为初始草案，当前实现以本段与迁移文档为准。
+**前端 UI 栈（2026-11-08，迁移已完成）**：默认 UI 组件库已切换为 PrimeVue `4.5.5`（`@primeuix/themes 1.2.5`、`primeicons 7.0.0`），并落地暗色优先的科技风 tokens、`AppPageHeader` / `AppSurface` / `AppFormField` / `AppPaginator` 等共享组件（2026-12-24 起全站分页统一使用 `AppPaginator`，展示当前/总页数、总条数、首末页与跳页输入）、框架无关的 `validation.ts` 与局部中文 PrimeVue locale。用户偏好（主题、默认编程语言、按语言代码模板）由 `stores/preferences.ts` 与 `/settings/preferences` 页面管理，并通过 `/api/users/me/preferences` 账号同步；右上角用户菜单提供「偏好设置」入口。现有 UI 任务 UI-00～UI-20 已全部完成迁移，M4-C 新增的排行榜页、`RatingLevelName`、`RatingHistoryCard` 与签到卡片直接使用 PrimeVue 4（UI-30）；旧 UI 组件库依赖、`main.ts` 引导与过渡样式已彻底移除，legacy allowlist 清空。详细 backlog、设计决策与逐项验证见 [`docs/primevue-migration.md`](docs/primevue-migration.md)。下文历史提示词中的旧 UI 方案为初始草案，当前实现以本段与迁移文档为准。
 
 ### 2.2 系统架构图
 
@@ -219,6 +219,16 @@ users (
 -- 实现差异（M4-4）：rating_history 增加 period_key（默认 ''，比赛结算恒为空串），新增部分唯一索引
 -- uniq_rating_history_user_period：(user_id, kind, period_key) WHERE period_key <> ''；
 -- kind 扩展为 contest / decay / season_reset，衰减与重置行 contest_id=NULL、rank=0、period_key 非空。
+
+-- 2026-12-24 新增：用户账号同步偏好
+user_preferences (
+  user_id PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  theme,             -- dark / light，默认 dark
+  default_language,  -- c / cpp / python3 / java / go，默认 cpp
+  code_templates,    -- jsonb 对象：语言 -> 模板字符串（仅保存与默认模板不同的项）
+  created_at, updated_at
+)
+-- 单个模板 UTF-8 字节 ≤ 16 KiB，总大小 ≤ 64 KiB；空模板不保存，读取时回退前端内置默认模板。
 
 rating_history (
   id, user_id, contest_id NULL, kind, rank, rating_before, rating_after, period_key, created_at
@@ -771,6 +781,8 @@ agent_rating_history (
 | POST | /auth/password/reset | 消费重置 token，改密并吊销全部会话 |
 | GET  | /users/me          | 当前用户信息                    |
 | PUT  | /users/me          | 更新资料                        |
+| GET  | /users/me/preferences | 当前用户偏好设置（登录；未保存过返回默认值） |
+| PUT  | /users/me/preferences | 更新当前用户偏好设置（登录；完整替换主题、默认语言与代码模板） |
 | POST | /users/me/avatar   | 上传头像（登录；multipart `file`） |
 | DELETE | /users/me/avatar | 移除头像（登录）                 |
 | GET  | /users/:id/avatar  | 读取上传头像（公开）             |
@@ -783,6 +795,8 @@ agent_rating_history (
 | GET  | /admin/users       | 用户分页列表（`user.read`，见 4.7） |
 
 **实现状态（M0 ✅）**：上表接口均已实现，完整定义见 `packages/api/openapi.yaml`。修改密码与会话管理接口自「账号安全」里程碑（2026-11-09）起提供，见下方「实现状态（账号安全）」。
+
+**用户偏好（2026-12-24）**：`GET/PUT /api/users/me/preferences` 读写 `user_preferences`。可选主题 `dark`/`light`，默认编程语言 `c`/`cpp`/`python3`/`java`/`go`，`codeTemplates` 仅保存与内置默认模板不同的项；单模板 ≤ 16 KiB、总计 ≤ 64 KiB，非法值返回 40001。前端偏好页 `/settings/preferences`（登录）可设置主题、默认语言并按语言编辑/恢复默认模板；Header 主题切换与登录态偏好同步到账号。提交页 `/problems/:id/submit` 与在线编写页 `/problems/:id/workspace` 首次打开使用账号默认语言，无本地草稿的语言使用对应模板，已有草稿不被覆盖。
 
 **会话与修改密码的数据结构（Redis）**：
 

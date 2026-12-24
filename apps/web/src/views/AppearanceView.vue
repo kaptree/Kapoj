@@ -5,7 +5,7 @@ import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
 
@@ -431,13 +431,12 @@ watch(
                 </template>
               </Column>
             </DataTable>
-            <Paginator
+            <AppPaginator
               v-if="txTotal > PAGE_SIZE"
               :rows="PAGE_SIZE"
               :total-records="txTotal"
               :first="txFirst"
               :page-link-size="5"
-              template="PrevPageLink PageLinks NextPageLink"
               class="pager"
               @page="onTxPage"
             />

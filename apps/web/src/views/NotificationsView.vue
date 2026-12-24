@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import { useToast } from 'primevue/usetoast'
 
 import { ApiError } from '@/api/http'
@@ -169,13 +169,12 @@ async function markAll() {
           </li>
         </ul>
 
-        <Paginator
+        <AppPaginator
           v-if="total > PAGE_SIZE"
           :rows="PAGE_SIZE"
           :total-records="total"
           :first="first"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="notifications-pager"
           @page="onPage"
         />

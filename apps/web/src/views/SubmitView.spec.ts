@@ -13,6 +13,8 @@ import { getProblem } from '@/api/problems'
 import { createSubmission } from '@/api/submissions'
 import type { AIConfigView, ContestDetail, ProblemDetail } from '@/api/types'
 import { useCompanionStore } from '@/stores/companion'
+import { usePreferencesStore } from '@/stores/preferences'
+import { DEFAULT_CODE_TEMPLATES } from '@/utils/codeTemplates'
 import SubmitView from './SubmitView.vue'
 
 const toast = vi.hoisted(() => ({ add: vi.fn() }))
@@ -293,6 +295,49 @@ describe('SubmitView', () => {
     expect(wrapper.find('[data-test="code-editor-skeleton"]').exists()).toBe(false)
     expect(editor(wrapper).exists()).toBe(true)
     wrapper.unmount()
+  })
+
+  it('uses the account default language and custom template when no draft exists', async () => {
+    const pinia = createPinia()
+    const preferences = usePreferencesStore(pinia)
+    preferences.defaultLanguage = 'python3'
+    preferences.templates = { ...DEFAULT_CODE_TEMPLATES, python3: 'print("pref")\n' }
+    preferences.loaded = true
+
+    const { wrapper } = await mountPage('/problems/1/submit', pinia)
+
+    expect(wrapper.findComponent(Select).props('modelValue')).toBe('python3')
+    expect(editor(wrapper).props('language')).toBe('python')
+    expect(editor(wrapper).props('modelValue')).toBe('print("pref")\n')
+  })
+
+  it('applies preferences that finish loading after the page mounts', async () => {
+    const pinia = createPinia()
+    const preferences = usePreferencesStore(pinia)
+    const { wrapper } = await mountPage('/problems/1/submit', pinia)
+    expect(editor(wrapper).props('language')).toBe('cpp')
+
+    preferences.defaultLanguage = 'python3'
+    preferences.templates = { ...DEFAULT_CODE_TEMPLATES, python3: 'print("late")\n' }
+    preferences.loaded = true
+    await flushPromises()
+
+    expect(wrapper.findComponent(Select).props('modelValue')).toBe('python3')
+    expect(editor(wrapper).props('language')).toBe('python')
+    expect(editor(wrapper).props('modelValue')).toBe('print("late")\n')
+  })
+
+  it('preserves an existing draft over a custom template', async () => {
+    localStorage.setItem('kapoj:code:practice:1:cpp', 'saved draft')
+    const pinia = createPinia()
+    const preferences = usePreferencesStore(pinia)
+    preferences.defaultLanguage = 'cpp'
+    preferences.templates = { ...DEFAULT_CODE_TEMPLATES, cpp: '// custom template' }
+    preferences.loaded = true
+
+    const { wrapper } = await mountPage('/problems/1/submit', pinia)
+
+    expect(editor(wrapper).props('modelValue')).toBe('saved draft')
   })
 
   it('loads language drafts and switches the editor language', async () => {

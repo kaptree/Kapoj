@@ -412,6 +412,7 @@ onMounted(() => {
         </p>
 
         <DataTable
+          v-if="models.length > 0"
           :value="models"
           data-key="id"
           size="small"
@@ -507,23 +508,22 @@ onMounted(() => {
               </div>
             </template>
           </Column>
-          <template #empty>
-            <AppEmptyState
-              icon="pi pi-sparkles"
-              title="暂无 AI 模型"
-              description="新增模型并填写 API Key 后即可使用 AI 功能；第一个模型会自动成为当前模型。"
-            >
-              <template #actions>
-                <Button
-                  label="新增模型"
-                  icon="pi pi-plus"
-                  data-test="add-user-model-empty"
-                  @click="openCreate"
-                />
-              </template>
-            </AppEmptyState>
-          </template>
         </DataTable>
+        <AppEmptyState
+          v-else
+          icon="pi pi-sparkles"
+          title="暂无 AI 模型"
+          description="新增模型并填写 API Key 后即可使用 AI 功能；第一个模型会自动成为当前模型。"
+        >
+          <template #actions>
+            <Button
+              label="新增模型"
+              icon="pi pi-plus"
+              data-test="add-user-model-empty"
+              @click="openCreate"
+            />
+          </template>
+        </AppEmptyState>
       </AppSurface>
 
       <Dialog

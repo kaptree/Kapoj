@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import Avatar from 'primevue/avatar'
 import Dialog from 'primevue/dialog'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import Tabs from 'primevue/tabs'
@@ -141,13 +141,12 @@ function onPage(event: { page: number }) {
           </li>
         </ul>
 
-        <Paginator
+        <AppPaginator
           v-if="total > PAGE_SIZE"
           :rows="PAGE_SIZE"
           :total-records="total"
           :first="first"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="follow-pager"
           @page="onPage"
         />

@@ -7,7 +7,7 @@ import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import ProgressBar from 'primevue/progressbar'
 import Select from 'primevue/select'
 import Tab from 'primevue/tab'
@@ -1118,13 +1118,12 @@ nextScore = clamp(current ± maxStep, 1, 100)</pre>
                   </template>
                 </DataTable>
 
-                <Paginator
+                <AppPaginator
                   v-if="runsTotal > PAGE_SIZE"
                   :rows="PAGE_SIZE"
                   :total-records="runsTotal"
                   :first="(runsPage - 1) * PAGE_SIZE"
                   :page-link-size="5"
-                  template="PrevPageLink PageLinks NextPageLink"
                   class="history-pager"
                   @page="onRunsPage"
                 />

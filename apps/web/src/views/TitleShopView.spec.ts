@@ -192,7 +192,7 @@ describe('TitleShopView', () => {
     expect(wrapper.text()).toContain('100 金币')
     expect(wrapper.text()).toContain('1,000 金币')
     expect(wrapper.text()).toContain('Rating')
-    expect(wrapper.text()).toContain('1700 / 1600')
+    expect(wrapper.text()).toContain('1600 / 1600')
     expect(wrapper.text()).toContain('AC 题目数')
     expect(wrapper.text()).toContain('20 / 100')
     expect(wrapper.text()).toContain('成就：ac_100')
