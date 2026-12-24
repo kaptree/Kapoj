@@ -47,7 +47,9 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { useCompanionStore } from '@/stores/companion'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useTheme } from '@/theme/theme'
+import { DEFAULT_CODE_TEMPLATES } from '@/utils/codeTemplates'
 import { copyText } from '@/utils/clipboard'
 import { formatDateTime } from '@/utils/format'
 import {
@@ -80,6 +82,7 @@ const router = useRouter()
 const toast = useToast()
 const auth = useAuthStore()
 const companion = useCompanionStore()
+const preferences = usePreferencesStore()
 const { isDark } = useTheme()
 const isMobile = useMediaQuery('(max-width: 900px)')
 
@@ -111,7 +114,7 @@ const error = ref('')
 const isObjective = computed(() => problem.value?.type === 'objective')
 const isTraditional = computed(() => problem.value?.type === 'traditional')
 const answer = ref('')
-const language = ref<CodeSubmissionLanguage>('cpp')
+const language = ref<CodeSubmissionLanguage>(preferences.defaultLanguage)
 const drafts = reactive<Record<CodeSubmissionLanguage, string>>({
   c: '',
   cpp: '',
@@ -119,14 +122,6 @@ const drafts = reactive<Record<CodeSubmissionLanguage, string>>({
   java: '',
   go: '',
 })
-
-const templates: Record<CodeSubmissionLanguage, string> = {
-  c: '#include <stdio.h>\n\nint main() {\n    // 在此编写代码\n    return 0;\n}\n',
-  cpp: '#include <iostream>\n\nint main() {\n    // 在此编写代码\n    return 0;\n}\n',
-  python3: '# 在此编写代码\n',
-  java: 'public class Main {\n    public static void main(String[] args) {\n        // 在此编写代码\n    }\n}\n',
-  go: 'package main\n\nimport "fmt"\n\nfunc main() {\n    // 在此编写代码\n    _ = fmt.Print\n}\n',
-}
 
 const typeLabels = {
   traditional: '传统题',
@@ -719,11 +714,50 @@ function storageKey(lang: CodeSubmissionLanguage): string {
 
 function loadDraft(lang: CodeSubmissionLanguage) {
   try {
-    drafts[lang] = localStorage.getItem(storageKey(lang)) ?? templates[lang]
+    drafts[lang] = localStorage.getItem(storageKey(lang)) ?? preferences.templateFor(lang)
   } catch {
-    drafts[lang] = templates[lang]
+    drafts[lang] = preferences.templateFor(lang)
   }
 }
+
+let languageTouched = false
+let applyingDefaultLanguage = false
+
+watch(
+  language,
+  () => {
+    if (!applyingDefaultLanguage) languageTouched = true
+  },
+  { flush: 'sync' },
+)
+
+function applyLoadedPreferences() {
+  for (const lang of SUBMISSION_LANGUAGES) {
+    const template = preferences.templateFor(lang.value)
+    let stored: string | null = null
+    try {
+      stored = localStorage.getItem(storageKey(lang.value))
+    } catch {
+      stored = null
+    }
+    if (stored === null && drafts[lang.value] === DEFAULT_CODE_TEMPLATES[lang.value]) {
+      drafts[lang.value] = template
+    }
+  }
+  if (!languageTouched && preferences.defaultLanguage !== language.value) {
+    applyingDefaultLanguage = true
+    language.value = preferences.defaultLanguage
+    applyingDefaultLanguage = false
+  }
+}
+
+watch(
+  () => preferences.loaded,
+  (loaded) => {
+    if (loaded) applyLoadedPreferences()
+  },
+  { immediate: true },
+)
 
 function saveDraft(lang: CodeSubmissionLanguage, value: string) {
   try {

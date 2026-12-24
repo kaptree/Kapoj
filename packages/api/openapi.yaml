@@ -186,6 +186,35 @@ paths:
               schema: { $ref: '#/components/schemas/MeResponse' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /users/me/preferences:
+    get:
+      summary: 当前用户偏好设置（登录）
+      description: 返回主题、默认编程语言与自定义代码模板；未保存过时返回默认值。
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 当前用户偏好
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPreferencesResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+    put:
+      summary: 更新当前用户偏好设置（登录）
+      description: 完整替换主题、默认编程语言与代码模板；模板单语言不超过 16 KiB，总计不超过 64 KiB。
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPreferencesInput' }
+      responses:
+        '200':
+          description: 更新后的用户偏好
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPreferencesResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
   /users/me/avatar:
     post:
       summary: 上传头像（登录；multipart）
@@ -5568,6 +5597,24 @@ components:
         nickname: { type: string, maxLength: 32 }
         bio: { type: string, maxLength: 200 }
         avatarUrl: { type: string, maxLength: 512 }
+    UserPreferences:
+      type: object
+      required: [theme, defaultLanguage, codeTemplates]
+      properties:
+        theme: { type: string, enum: [dark, light] }
+        defaultLanguage: { type: string, enum: [c, cpp, python3, java, go] }
+        codeTemplates:
+          type: object
+          additionalProperties: { type: string }
+    UserPreferencesInput:
+      type: object
+      required: [theme, defaultLanguage]
+      properties:
+        theme: { type: string, enum: [dark, light] }
+        defaultLanguage: { type: string, enum: [c, cpp, python3, java, go] }
+        codeTemplates:
+          type: object
+          additionalProperties: { type: string }
     TokenPair:
       type: object
       required: [accessToken, refreshToken, sessionId]
@@ -5730,6 +5777,13 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/Me' }
+    UserPreferencesResponse:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/UserPreferences' }
     GuestPermissions:
       type: object
       required: [permissions]

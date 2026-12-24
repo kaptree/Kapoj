@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
@@ -230,7 +230,7 @@ watch(
         </AppSurface>
       </div>
 
-      <Paginator
+      <AppPaginator
         v-if="filtered.length > PAGE_SIZE"
         class="achievement-pagination"
         :rows="PAGE_SIZE"
@@ -394,6 +394,12 @@ watch(
   background: color-mix(in srgb, var(--kapoj-primary) 5%, transparent);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-xs);
+}
+
+.achievement-card:not(.is-unlocked) .achievement-icon {
+  color: var(--kapoj-text-secondary);
+  background: color-mix(in srgb, var(--kapoj-text-secondary) 8%, transparent);
+  border-color: var(--kapoj-border-strong);
 }
 
 .is-unlocked .achievement-icon {

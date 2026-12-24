@@ -7,11 +7,13 @@ import { useToast } from 'primevue/usetoast'
 import { signInActivity } from '@/api/leaderboard'
 import { useAuthStore } from '@/stores/auth'
 import { useCompanionStore } from '@/stores/companion'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useSiteStore } from '@/stores/site'
 
 const auth = useAuthStore()
 const site = useSiteStore()
 const companion = useCompanionStore()
+const preferences = usePreferencesStore()
 const toast = useToast()
 
 // Load once at startup so quiet/disabled preferences also apply on auth and
@@ -68,6 +70,15 @@ onMounted(() => {
 watch(
   () => auth.user?.id,
   () => void autoSignIn(),
+  { immediate: true },
+)
+
+watch(
+  () => (auth.isLoggedIn && auth.user ? auth.user.id : null),
+  (userId) => {
+    if (userId) void preferences.load()
+    else preferences.reset()
+  },
   { immediate: true },
 )
 </script>

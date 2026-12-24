@@ -69,6 +69,7 @@ function avatarLabel(badge: EquippedBadge): string | undefined {
         class="identity-badge__avatar"
         :style="avatarStyle"
         :aria-label="badge.name"
+        :title="badge.name"
         @error="onBadgeError(badge.id)"
       />
     </span>

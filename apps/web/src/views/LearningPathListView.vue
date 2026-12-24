@@ -5,7 +5,7 @@ import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 
@@ -303,13 +303,12 @@ onMounted(load)
           </AppSurface>
         </div>
 
-        <Paginator
+        <AppPaginator
           v-if="total > PAGE_SIZE"
           :rows="PAGE_SIZE"
           :total-records="total"
           :first="(page - 1) * PAGE_SIZE"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="pager"
           @page="onPage"
         />

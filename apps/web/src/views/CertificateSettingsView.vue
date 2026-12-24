@@ -45,6 +45,7 @@ const types = ref<CertificateTypeView[]>([])
 const certs = ref<CertificateView[]>([])
 
 const thumbUrls = ref<Record<number, string>>({})
+const thumbErrors = ref<Record<number, boolean>>({})
 const objectUrls: string[] = []
 
 const dialogOpen = ref(false)
@@ -68,6 +69,7 @@ function revokeAllThumbs() {
   for (const url of objectUrls) URL.revokeObjectURL(url)
   objectUrls.length = 0
   thumbUrls.value = {}
+  thumbErrors.value = {}
 }
 
 function revokeLocalPreview() {
@@ -82,7 +84,7 @@ async function loadImage(cert: CertificateView) {
     thumbUrls.value = { ...thumbUrls.value, [cert.id]: url }
     objectUrls.push(url)
   } catch {
-    // Failed images fall back to the placeholder rendered when no URL is set.
+    thumbErrors.value = { ...thumbErrors.value, [cert.id]: true }
   }
 }
 
@@ -251,6 +253,15 @@ onUnmounted(() => {
               :alt="`${data.type} 证书`"
               class="cert-thumb"
             />
+            <span
+              v-else-if="thumbErrors[data.id]"
+              class="thumb-placeholder is-error"
+              data-test="cert-thumb-error"
+              role="img"
+              aria-label="证书图片不可用"
+              title="证书图片不可用"
+              ><i class="pi pi-exclamation-triangle"
+            /></span>
             <span v-else class="thumb-placeholder" aria-hidden="true"
               ><i class="pi pi-image"
             /></span>
@@ -446,6 +457,11 @@ onUnmounted(() => {
   background: var(--kapoj-bg);
   border: 1px dashed var(--kapoj-border-strong);
   border-radius: var(--kapoj-radius-sm);
+}
+
+.thumb-placeholder.is-error {
+  color: var(--kapoj-danger);
+  border-color: color-mix(in srgb, var(--kapoj-danger) 40%, var(--kapoj-border));
 }
 
 .mono {

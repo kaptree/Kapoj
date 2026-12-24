@@ -306,7 +306,7 @@ onMounted(load)
             <span class="muted">{{ formatDateTime(data.updatedAt) }}</span>
           </template>
         </Column>
-        <Column v-if="canManage" header="操作" style="width: 190px">
+        <Column v-if="canManage" header="操作" style="width: 340px">
           <template #body="{ data }">
             <div class="row-actions">
               <Button
@@ -418,7 +418,7 @@ onMounted(load)
 }
 
 .admin-learning-paths__table :deep(.p-datatable-table) {
-  min-width: 960px;
+  min-width: 1120px;
 }
 
 .admin-learning-paths__table :deep(.p-datatable-thead > tr > th) {
@@ -446,7 +446,7 @@ onMounted(load)
 
 .row-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 2px;
 }

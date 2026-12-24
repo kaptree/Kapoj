@@ -6,7 +6,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 
@@ -41,8 +41,8 @@ interface FilterState {
   problemId: number | null
   contestId: number | null
   userId: number | null
-  language: SubmissionLanguage | '' | null
-  status: SubmissionStatus | '' | null
+  language: SubmissionLanguage | null
+  status: SubmissionStatus | null
   nickname: string
 }
 
@@ -51,8 +51,8 @@ function emptyFilters(): FilterState {
     problemId: null,
     contestId: null,
     userId: null,
-    language: '',
-    status: '',
+    language: null,
+    status: null,
     nickname: '',
   }
 }
@@ -94,8 +94,8 @@ function applyQuery() {
     problemId: numberQuery(route.query.problemId),
     contestId: numberQuery(route.query.contestId),
     userId: numberQuery(route.query.userId),
-    language: (firstValue(route.query.language) as SubmissionLanguage | '') || '',
-    status: (firstValue(route.query.status) as SubmissionStatus | '') || '',
+    language: (firstValue(route.query.language) as SubmissionLanguage | null) || null,
+    status: (firstValue(route.query.status) as SubmissionStatus | null) || null,
     nickname: firstValue(route.query.nickname),
   }
   Object.assign(filters.value, parsed)
@@ -178,6 +178,18 @@ function openSubmission(item: SubmissionListItem) {
 
 function onRowClick(event: { data: SubmissionListItem }) {
   openSubmission(event.data)
+}
+
+function hasMetrics(data: SubmissionListItem): boolean {
+  return data.language !== 'answer' && data.status !== 'system_error'
+}
+
+function timeText(data: SubmissionListItem): string {
+  return hasMetrics(data) ? `${data.timeUsedMs} ms` : '—'
+}
+
+function memoryText(data: SubmissionListItem): string {
+  return hasMetrics(data) ? `${data.memoryUsedKb} KB` : '—'
 }
 
 function scheduleReload() {
@@ -277,6 +289,7 @@ onBeforeUnmount(() => {
                 :options="SUBMISSION_LANGUAGE_FILTERS"
                 option-label="label"
                 option-value="value"
+                placeholder="全部"
                 show-clear
                 fluid
               />
@@ -290,6 +303,7 @@ onBeforeUnmount(() => {
               :options="SUBMISSION_STATUSES"
               option-label="label"
               option-value="value"
+              placeholder="全部"
               show-clear
               fluid
             />
@@ -333,7 +347,7 @@ onBeforeUnmount(() => {
             <span class="num">{{ data.id }}</span>
           </template>
         </Column>
-        <Column header="提交者" style="width: 120px">
+        <Column header="提交者" style="min-width: 180px">
           <template #body="{ data }">
             <div class="user-cell">
               <UserIdentityName
@@ -371,21 +385,17 @@ onBeforeUnmount(() => {
             <AppStatusTag :status="data.status" />
           </template>
         </Column>
-        <Column header="语言" style="width: 75px">
+        <Column header="语言" style="width: 96px">
           <template #body="{ data }">{{ languageLabel(data.language) }}</template>
         </Column>
-        <Column header="耗时" style="width: 75px">
+        <Column header="耗时" style="width: 88px">
           <template #body="{ data }">
-            <span class="num">{{
-              data.language === 'answer' ? '—' : `${data.timeUsedMs} ms`
-            }}</span>
+            <span class="num metric">{{ timeText(data) }}</span>
           </template>
         </Column>
-        <Column header="内存" style="width: 80px">
+        <Column header="内存" style="width: 104px">
           <template #body="{ data }">
-            <span class="num">{{
-              data.language === 'answer' ? '—' : `${data.memoryUsedKb} KB`
-            }}</span>
+            <span class="num metric">{{ memoryText(data) }}</span>
           </template>
         </Column>
         <Column header="得分" style="width: 50px">
@@ -461,13 +471,13 @@ onBeforeUnmount(() => {
             <div>
               <dt>耗时</dt>
               <dd class="num">
-                {{ data.language === 'answer' ? '—' : `${data.timeUsedMs} ms` }}
+                {{ timeText(data) }}
               </dd>
             </div>
             <div>
               <dt>内存</dt>
               <dd class="num">
-                {{ data.language === 'answer' ? '—' : `${data.memoryUsedKb} KB` }}
+                {{ memoryText(data) }}
               </dd>
             </div>
             <div>
@@ -478,13 +488,12 @@ onBeforeUnmount(() => {
         </article>
       </div>
 
-      <Paginator
+      <AppPaginator
         v-if="total > 0"
         :rows="PAGE_SIZE"
         :total-records="total"
         :first="first"
         :page-link-size="5"
-        template="PrevPageLink PageLinks NextPageLink"
         class="pager"
         @page="onPage"
       />
@@ -658,7 +667,7 @@ onBeforeUnmount(() => {
 }
 
 .submissions-table :deep(.p-datatable-table) {
-  min-width: 840px;
+  min-width: 920px;
 }
 
 .submissions-table :deep(.p-datatable-thead > tr > th),
@@ -706,6 +715,10 @@ onBeforeUnmount(() => {
 .problem-link {
   color: var(--kapoj-text);
   font-weight: 600;
+}
+
+.metric {
+  white-space: nowrap;
 }
 
 .problem-link:hover {

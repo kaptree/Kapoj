@@ -29,8 +29,10 @@ onMounted(() => {
       <AppNav :collapsed="collapsed" @navigate="navigate" />
     </template>
     <p v-if="muted" class="companion-focus-chip">专注模式 · 伙伴已静默</p>
-    <CompanionPageNote />
-    <RouterView />
+    <div class="default-page-flow">
+      <CompanionPageNote />
+      <RouterView />
+    </div>
     <template #footer>
       <SiteFooter />
     </template>
@@ -39,6 +41,13 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.default-page-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-4);
+  min-width: 0;
+}
+
 .companion-focus-chip {
   position: fixed;
   top: calc(var(--kapoj-header-height) + 8px);

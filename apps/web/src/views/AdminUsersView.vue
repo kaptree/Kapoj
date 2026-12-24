@@ -7,7 +7,7 @@ import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import MultiSelect from 'primevue/multiselect'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import Textarea from 'primevue/textarea'
@@ -516,13 +516,12 @@ onMounted(() => {
         </template>
       </DataTable>
 
-      <Paginator
+      <AppPaginator
         v-if="total > PAGE_SIZE"
         :rows="PAGE_SIZE"
         :total-records="total"
         :first="(page - 1) * PAGE_SIZE"
         :page-link-size="5"
-        template="PrevPageLink PageLinks NextPageLink"
         class="admin-users__pager"
         @page="onPage"
       />

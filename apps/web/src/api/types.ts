@@ -281,3 +281,6 @@ export type AdminUserImportMapping = Schemas['AdminUserImportMapping']
 export type ProblemImportSettings = Schemas['ProblemImportSettings']
 export type ProblemImportSettingsInput = Schemas['ProblemImportSettingsInput']
 export type ProblemImportLimits = Schemas['ProblemImportLimits']
+
+export type UserPreferences = Schemas['UserPreferences']
+export type UserPreferencesInput = Schemas['UserPreferencesInput']

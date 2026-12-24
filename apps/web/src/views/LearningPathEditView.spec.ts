@@ -399,11 +399,11 @@ describe('LearningPathEditView', () => {
 
   it('shows a not-found error state for a missing path', async () => {
     vi.mocked(getLearningTree).mockRejectedValue(
-      new ApiError(404, 40400, '学习路线不存在或无权查看'),
+      new ApiError(404, 40400, '学习路线不存在，或你没有查看权限'),
     )
     const { wrapper } = await mountPage('/learning-paths/3/edit')
 
-    expect(wrapper.text()).toContain('学习路线不存在或无权查看')
+    expect(wrapper.text()).toContain('学习路线不存在，或你没有查看权限')
     expect(wrapper.findComponent(AppErrorState).exists()).toBe(true)
     wrapper.unmount()
   })

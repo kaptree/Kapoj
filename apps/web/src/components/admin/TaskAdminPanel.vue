@@ -297,7 +297,9 @@ onMounted(load)
           </template>
         </Column>
         <Column header="奖励" style="width: 120px">
-          <template #body="{ data }">金币 {{ formatCoins(data.rewardCoins) }}</template>
+          <template #body="{ data }"
+            ><span class="nowrap">金币 {{ formatCoins(data.rewardCoins) }}</span></template
+          >
         </Column>
         <Column header="题目数" style="width: 90px">
           <template #body="{ data }"
@@ -487,6 +489,10 @@ onMounted(load)
   padding: 8px var(--kapoj-space-3);
   color: var(--kapoj-text-secondary);
   border-color: var(--kapoj-border);
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .time-cell {

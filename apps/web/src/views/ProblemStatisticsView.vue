@@ -5,7 +5,7 @@ import Avatar from 'primevue/avatar'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import ProgressBar from 'primevue/progressbar'
 
 import { ApiError } from '@/api/http'
@@ -432,13 +432,12 @@ watch(
           </Column>
         </DataTable>
 
-        <Paginator
+        <AppPaginator
           v-if="metricTotal > 0"
           :rows="PAGE_SIZE"
           :total-records="metricTotal"
           :first="(page - 1) * PAGE_SIZE"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="pager"
           @page="onPage"
         />

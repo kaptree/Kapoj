@@ -464,6 +464,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 当前用户偏好设置（登录）
+         * @description 返回主题、默认编程语言与自定义代码模板；未保存过时返回默认值。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 当前用户偏好 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserPreferencesResponse"];
+                    };
+                };
+                401: components["responses"]["Error"];
+            };
+        };
+        /**
+         * 更新当前用户偏好设置（登录）
+         * @description 完整替换主题、默认编程语言与代码模板；模板单语言不超过 16 KiB，总计不超过 64 KiB。
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserPreferencesInput"];
+                };
+            };
+            responses: {
+                /** @description 更新后的用户偏好 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserPreferencesResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/avatar": {
         parameters: {
             query?: never;
@@ -12544,6 +12613,24 @@ export interface components {
             bio?: string;
             avatarUrl?: string;
         };
+        UserPreferences: {
+            /** @enum {string} */
+            theme: "dark" | "light";
+            /** @enum {string} */
+            defaultLanguage: "c" | "cpp" | "python3" | "java" | "go";
+            codeTemplates: {
+                [key: string]: string;
+            };
+        };
+        UserPreferencesInput: {
+            /** @enum {string} */
+            theme: "dark" | "light";
+            /** @enum {string} */
+            defaultLanguage: "c" | "cpp" | "python3" | "java" | "go";
+            codeTemplates?: {
+                [key: string]: string;
+            };
+        };
         TokenPair: {
             accessToken: string;
             refreshToken: string;
@@ -12653,6 +12740,9 @@ export interface components {
         };
         MeResponse: components["schemas"]["Envelope"] & {
             data: components["schemas"]["Me"];
+        };
+        UserPreferencesResponse: components["schemas"]["Envelope"] & {
+            data: components["schemas"]["UserPreferences"];
         };
         GuestPermissions: {
             /** @description 游客可用的权限码，按字典序排列；无权限时为空数组 */

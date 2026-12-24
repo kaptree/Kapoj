@@ -18,6 +18,7 @@ declare module 'vue-router' {
     anyPermission?: string[]
     guestOnly?: boolean
     guestPermission?: string
+    hideCompanionDock?: boolean
     title?: string
   }
 }
@@ -78,34 +79,40 @@ export const router = createRouter({
           meta: { guestOnly: true, title: '重置密码' },
         },
         {
+          path: 'settings/preferences',
+          name: 'preferences',
+          component: () => import('@/views/PreferencesView.vue'),
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '偏好设置' },
+        },
+        {
           path: 'settings/profile',
           name: 'profile-edit',
           component: () => import('@/views/ProfileEditView.vue'),
-          meta: { requiresAuth: true, title: '编辑资料' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '编辑资料' },
         },
         {
           path: 'settings/security',
           name: 'security-settings',
           component: () => import('@/views/SecuritySettingsView.vue'),
-          meta: { requiresAuth: true, title: '账号安全' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '账号安全' },
         },
         {
           path: 'settings/ai',
           name: 'ai-settings',
           component: () => import('@/views/AiSettingsView.vue'),
-          meta: { requiresAuth: true, title: 'AI 设置' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: 'AI 设置' },
         },
         {
           path: 'settings/agent',
           name: 'agent-settings',
           component: () => import('@/views/AgentSettingsView.vue'),
-          meta: { requiresAuth: true, title: '我的 Agent' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '我的 Agent' },
         },
         {
           path: 'settings/certificates',
           name: 'certificate-settings',
           component: () => import('@/views/CertificateSettingsView.vue'),
-          meta: { requiresAuth: true, title: '我的证书' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '我的证书' },
         },
         {
           path: 'verify',
@@ -123,19 +130,29 @@ export const router = createRouter({
           path: 'problems',
           name: 'problems',
           component: () => import('@/views/ProblemListView.vue'),
-          meta: { title: '题库' },
+          meta: { hideCompanionDock: true, title: '题库' },
         },
         {
           path: 'problems/new',
           name: 'problem-create',
           component: () => import('@/views/ProblemEditView.vue'),
-          meta: { requiresAuth: true, permission: PERM.problem.create, title: '新建题目' },
+          meta: {
+            requiresAuth: true,
+            permission: PERM.problem.create,
+            hideCompanionDock: true,
+            title: '新建题目',
+          },
         },
         {
           path: 'problems/import',
           name: 'problem-import',
           component: () => import('@/views/ProblemImportView.vue'),
-          meta: { requiresAuth: true, permission: PERM.problem.create, title: '导入题包' },
+          meta: {
+            requiresAuth: true,
+            permission: PERM.problem.create,
+            hideCompanionDock: true,
+            title: '导入题包',
+          },
         },
         {
           path: 'problems/:id(\\d+)',
@@ -147,13 +164,13 @@ export const router = createRouter({
           path: 'problems/:id(\\d+)/submit',
           name: 'problem-submit',
           component: () => import('@/views/SubmitView.vue'),
-          meta: { requiresAuth: true, title: '提交代码' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '提交代码' },
         },
         {
           path: 'problems/:id(\\d+)/workspace',
           name: 'problem-workspace',
           component: () => import('@/views/WorkspaceView.vue'),
-          meta: { requiresAuth: true, title: '在线编写' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '在线编写' },
         },
         {
           path: 'problems/:id(\\d+)/official-solution',
@@ -189,7 +206,7 @@ export const router = createRouter({
           path: 'submissions',
           name: 'submissions',
           component: () => import('@/views/SubmissionsView.vue'),
-          meta: { title: '测评记录' },
+          meta: { hideCompanionDock: true, title: '测评记录' },
         },
         {
           path: 'contests',
@@ -207,7 +224,7 @@ export const router = createRouter({
           path: 'learning-paths/new',
           name: 'learning-path-create',
           component: () => import('@/views/LearningPathEditView.vue'),
-          meta: { requiresAuth: true, title: '新建学习路线' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '新建学习路线' },
         },
         {
           path: 'learning-paths/:id(\\d+)',
@@ -219,13 +236,18 @@ export const router = createRouter({
           path: 'learning-paths/:id(\\d+)/edit',
           name: 'learning-path-edit',
           component: () => import('@/views/LearningPathEditView.vue'),
-          meta: { requiresAuth: true, title: '编辑学习路线' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '编辑学习路线' },
         },
         {
           path: 'contests/new',
           name: 'contest-create',
           component: () => import('@/views/ContestEditView.vue'),
-          meta: { requiresAuth: true, permission: PERM.contest.create, title: '新建比赛' },
+          meta: {
+            requiresAuth: true,
+            permission: PERM.contest.create,
+            hideCompanionDock: true,
+            title: '新建比赛',
+          },
         },
         {
           path: 'contests/:id(\\d+)',
@@ -237,13 +259,23 @@ export const router = createRouter({
           path: 'contests/:id(\\d+)/edit',
           name: 'contest-edit',
           component: () => import('@/views/ContestEditView.vue'),
-          meta: { requiresAuth: true, permission: PERM.contest.update, title: '编辑比赛' },
+          meta: {
+            requiresAuth: true,
+            permission: PERM.contest.update,
+            hideCompanionDock: true,
+            title: '编辑比赛',
+          },
         },
         {
           path: 'problems/:id(\\d+)/edit',
           name: 'problem-edit',
           component: () => import('@/views/ProblemEditView.vue'),
-          meta: { requiresAuth: true, permission: PERM.problem.update, title: '编辑题目' },
+          meta: {
+            requiresAuth: true,
+            permission: PERM.problem.update,
+            hideCompanionDock: true,
+            title: '编辑题目',
+          },
         },
         {
           path: 'problems/:id(\\d+)/testcase-generator',
@@ -252,6 +284,7 @@ export const router = createRouter({
           meta: {
             requiresAuth: true,
             permission: PERM.problem.testcase.manage,
+            hideCompanionDock: true,
             title: 'AI 造数据',
           },
         },
@@ -277,7 +310,7 @@ export const router = createRouter({
           path: 'achievements',
           name: 'achievements',
           component: () => import('@/views/AchievementsView.vue'),
-          meta: { guestPermission: GUEST_PERM.growth, title: '成就' },
+          meta: { guestPermission: GUEST_PERM.growth, hideCompanionDock: true, title: '成就' },
         },
         {
           path: 'tasks',
@@ -301,7 +334,7 @@ export const router = createRouter({
           path: 'appearance',
           name: 'appearance',
           component: () => import('@/views/AppearanceView.vue'),
-          meta: { requiresAuth: true, title: '装扮管理' },
+          meta: { requiresAuth: true, hideCompanionDock: true, title: '装扮管理' },
         },
         {
           path: 'notifications',

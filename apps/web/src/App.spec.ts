@@ -7,6 +7,7 @@ import { ApiError } from '@/api/http'
 import type { Me } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useCompanionStore } from '@/stores/companion'
+import { usePreferencesStore } from '@/stores/preferences'
 
 import App from './App.vue'
 
@@ -30,6 +31,11 @@ const leaderboardApi = vi.hoisted(() => ({
   signInActivity: vi.fn(),
 }))
 
+const preferencesApi = vi.hoisted(() => ({
+  getPreferences: vi.fn(),
+  updatePreferences: vi.fn(),
+}))
+
 const toast = vi.hoisted(() => ({
   add: vi.fn(),
 }))
@@ -38,6 +44,7 @@ vi.mock('@/api/auth', () => authApi)
 vi.mock('@/api/users', () => usersApi)
 vi.mock('@/api/site', () => siteApi)
 vi.mock('@/api/leaderboard', () => leaderboardApi)
+vi.mock('@/api/preferences', () => preferencesApi)
 vi.mock('primevue/usetoast', () => ({
   useToast: () => toast,
 }))
@@ -83,6 +90,13 @@ beforeEach(() => {
   siteApi.getSite.mockReset()
   siteApi.recordSiteVisit.mockReset()
   leaderboardApi.signInActivity.mockReset()
+  preferencesApi.getPreferences.mockReset()
+  preferencesApi.updatePreferences.mockReset()
+  preferencesApi.getPreferences.mockResolvedValue({
+    theme: 'dark',
+    defaultLanguage: 'cpp',
+    codeTemplates: {},
+  })
   toast.add.mockReset()
 
   usersApi.getMe.mockResolvedValue(me)
@@ -240,5 +254,33 @@ describe('App companion preferences', () => {
     const store = useCompanionStore()
     expect(store.enabled).toBe(false)
     expect(store.activityLevel).toBe('quiet')
+  })
+})
+
+describe('App user preferences', () => {
+  it('loads account preferences on session start', async () => {
+    preferencesApi.getPreferences.mockResolvedValue({
+      theme: 'light',
+      defaultLanguage: 'python3',
+      codeTemplates: { python3: 'print(1)\n' },
+    })
+    await mountApp({ user: me })
+    const store = usePreferencesStore()
+    await flushPromises()
+    expect(preferencesApi.getPreferences).toHaveBeenCalledTimes(1)
+    expect(store.defaultLanguage).toBe('python3')
+    expect(store.templateFor('python3')).toBe('print(1)\n')
+  })
+
+  it('clears account code preferences when the session ends', async () => {
+    const { auth } = await mountApp({ user: me })
+    const store = usePreferencesStore()
+    await flushPromises()
+    expect(store.loaded).toBe(true)
+
+    auth.clear()
+    await flushPromises()
+    expect(store.defaultLanguage).toBe('cpp')
+    expect(store.loaded).toBe(false)
   })
 })

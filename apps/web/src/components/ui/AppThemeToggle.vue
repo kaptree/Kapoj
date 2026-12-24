@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import Button from 'primevue/button'
 
-import { useTheme } from '@/theme/theme'
+import { usePreferencesStore } from '@/stores/preferences'
 
-const { isDark, toggleTheme } = useTheme()
+const preferences = usePreferencesStore()
+const isDark = computed(() => preferences.theme === 'dark')
 </script>
 
 <template>
@@ -16,7 +18,7 @@ const { isDark, toggleTheme } = useTheme()
     :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'"
     :aria-pressed="isDark"
     :title="isDark ? '切换到亮色主题' : '切换到暗色主题'"
-    @click="toggleTheme"
+    @click="preferences.toggleTheme()"
   />
 </template>
 

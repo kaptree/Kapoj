@@ -43,6 +43,8 @@ import (
 	"github.com/kaptree/kapoj/apps/server/internal/mail"
 	"github.com/kaptree/kapoj/apps/server/internal/mailapi"
 	"github.com/kaptree/kapoj/apps/server/internal/middleware"
+	"github.com/kaptree/kapoj/apps/server/internal/preferences"
+	"github.com/kaptree/kapoj/apps/server/internal/preferencesapi"
 	"github.com/kaptree/kapoj/apps/server/internal/problem"
 	"github.com/kaptree/kapoj/apps/server/internal/problemapi"
 	"github.com/kaptree/kapoj/apps/server/internal/problemimport"
@@ -192,6 +194,7 @@ func New(d Deps) *gin.Engine {
 	if d.Companion != nil {
 		companionapi.RegisterRoutes(api, d.Companion)
 	}
+	preferencesapi.RegisterRoutes(api, preferences.NewService(preferences.NewGormRepository(d.DB)))
 	if d.Rating != nil {
 		if d.Game != nil {
 			ratingapi.RegisterRoutes(api, d.Rating, ratingapi.Options{IdentityLookup: d.Game})

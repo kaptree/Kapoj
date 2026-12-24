@@ -897,7 +897,9 @@ onMounted(() => {
                       未上传 Logo
                     </span>
                   </div>
-                  <p class="branding__hint">支持 PNG / JPEG / WebP / GIF，不超过 2 MiB。</p>
+                  <p class="branding__hint">
+                    支持 PNG / JPEG / WebP / GIF，不超过 <span class="nowrap">2 MiB</span>。
+                  </p>
                   <div class="branding__actions">
                     <input
                       ref="logoInput"
@@ -949,7 +951,8 @@ onMounted(() => {
                     </span>
                   </div>
                   <p class="branding__hint">
-                    浏览器标签页图标，支持 PNG / JPEG / WebP / GIF，不超过 1 MiB。
+                    浏览器标签页图标，支持 PNG / JPEG / WebP / GIF，不超过
+                    <span class="nowrap">1 MiB</span>。
                   </p>
                   <div class="branding__actions">
                     <input
@@ -2633,5 +2636,9 @@ onMounted(() => {
     flex-direction: column;
     gap: var(--kapoj-space-2);
   }
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 </style>

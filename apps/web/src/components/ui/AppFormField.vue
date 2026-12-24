@@ -65,7 +65,7 @@ const describedby = computed(() => {
 }
 
 .app-field__required {
-  color: var(--kapoj-danger);
+  color: var(--kapoj-text-muted);
 }
 
 .app-field__optional {

@@ -5,7 +5,7 @@ import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import { useToast } from 'primevue/usetoast'
 
 import { createSolutionPost, listSolutionPosts } from '@/api/discussions'
@@ -255,13 +255,12 @@ async function submitPublish() {
           </RouterLink>
         </div>
 
-        <Paginator
+        <AppPaginator
           v-if="total > 0"
           :rows="PAGE_SIZE"
           :total-records="total"
           :first="first"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="pager"
           @page="onPage"
         />

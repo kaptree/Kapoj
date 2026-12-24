@@ -367,9 +367,9 @@ async function savePersonality(patch: {
 }
 
 .companion-settings__toggle[aria-pressed='true'] {
-  color: var(--kapoj-kapo-text);
-  background: var(--kapoj-kapo-soft);
-  border-color: color-mix(in srgb, var(--kapoj-kapo) 45%, var(--kapoj-border));
+  color: var(--kapoj-primary);
+  background: var(--kapoj-primary-soft);
+  border-color: color-mix(in srgb, var(--kapoj-primary) 45%, var(--kapoj-border));
 }
 
 .companion-settings__toggle:disabled {
@@ -399,8 +399,8 @@ async function savePersonality(patch: {
 }
 
 .companion-settings__segment[aria-pressed='true'] {
-  color: var(--kapoj-kapo-text);
-  background: var(--kapoj-kapo-soft);
+  color: var(--kapoj-primary);
+  background: var(--kapoj-primary-soft);
 }
 
 .companion-settings__segment:hover[aria-pressed='false'],
@@ -411,7 +411,7 @@ async function savePersonality(patch: {
 .companion-settings__toggle:focus-visible,
 .companion-settings__segment:focus-visible,
 .companion-settings__reset:focus-visible {
-  outline: 2px solid var(--kapoj-kapo);
+  outline: 2px solid var(--kapoj-primary);
   outline-offset: 1px;
 }
 

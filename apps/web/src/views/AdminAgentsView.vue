@@ -5,7 +5,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import { useConfirm } from 'primevue/useconfirm'
@@ -30,8 +30,10 @@ import { formatDateTime } from '@/utils/format'
 
 const PAGE_SIZE = 20
 
-const STATUS_OPTIONS: Array<{ label: string; value: AgentStatus | '' }> = [
-  { label: '全部状态', value: '' },
+type StatusFilter = AgentStatus | 'all'
+
+const STATUS_OPTIONS: Array<{ label: string; value: StatusFilter }> = [
+  { label: '全部状态', value: 'all' },
   { label: '正常', value: 'active' },
   { label: '已停用', value: 'disabled' },
 ]
@@ -46,7 +48,7 @@ const loading = ref(false)
 const error = ref('')
 const actingId = ref<number | null>(null)
 
-const statusFilter = ref<AgentStatus | ''>('')
+const statusFilter = ref<StatusFilter>('all')
 const modelInput = ref('')
 const appliedModel = ref('')
 
@@ -71,7 +73,7 @@ async function load() {
   error.value = ''
 
   const query: ListAdminAgentsQuery = { page: page.value, pageSize: PAGE_SIZE }
-  if (statusFilter.value) query.status = statusFilter.value
+  if (statusFilter.value !== 'all') query.status = statusFilter.value
   const model = appliedModel.value.trim()
   if (model) query.model = model
 
@@ -90,7 +92,7 @@ async function load() {
   }
 }
 
-function onStatusChange(value: AgentStatus | '') {
+function onStatusChange(value: StatusFilter) {
   statusFilter.value = value
   page.value = 1
   void load()
@@ -103,7 +105,7 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  statusFilter.value = ''
+  statusFilter.value = 'all'
   modelInput.value = ''
   appliedModel.value = ''
   page.value = 1
@@ -465,13 +467,12 @@ onMounted(() => {
           </DataTable>
         </div>
 
-        <Paginator
+        <AppPaginator
           v-if="total > PAGE_SIZE"
           :rows="PAGE_SIZE"
           :total-records="total"
           :first="first"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="pager"
           @page="onPage"
         />
@@ -569,13 +570,12 @@ onMounted(() => {
             </template>
           </DataTable>
 
-          <Paginator
+          <AppPaginator
             v-if="submissionsTotal > PAGE_SIZE"
             :rows="PAGE_SIZE"
             :total-records="submissionsTotal"
             :first="submissionsFirst"
             :page-link-size="5"
-            template="PrevPageLink PageLinks NextPageLink"
             class="pager"
             @page="onSubmissionsPage"
           />

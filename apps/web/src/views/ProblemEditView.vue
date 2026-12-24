@@ -9,7 +9,7 @@ import InputChips from 'primevue/inputchips'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import SelectButton from 'primevue/selectbutton'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
@@ -503,6 +503,7 @@ function formatPercent(value: number) {
               <template #default="{ id }">
                 <SelectButton
                   v-model="form.type"
+                  class="type-selector"
                   :options="TYPE_OPTIONS"
                   option-label="label"
                   option-value="value"
@@ -804,13 +805,12 @@ function formatPercent(value: number) {
             />
           </template>
         </DataTable>
-        <Paginator
+        <AppPaginator
           v-if="historyTotal > HISTORY_PAGE_SIZE"
           :rows="HISTORY_PAGE_SIZE"
           :total-records="historyTotal"
           :first="(historyPage - 1) * HISTORY_PAGE_SIZE"
           :page-link-size="5"
-          template="PrevPageLink PageLinks NextPageLink"
           class="history-pager"
           @page="onHistoryPage"
         />
@@ -841,6 +841,21 @@ function formatPercent(value: number) {
 
 .grid-full {
   grid-column: 1 / -1;
+}
+
+.type-selector {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.type-selector :deep(.p-togglebutton) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.type-selector :deep(.p-togglebutton-label) {
+  white-space: nowrap;
 }
 
 .unit-row,

@@ -5,7 +5,7 @@ import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
@@ -611,13 +611,12 @@ watch(
         </AppEmptyState>
       </div>
 
-      <Paginator
+      <AppPaginator
         v-if="total > 0"
         :rows="PAGE_SIZE"
         :total-records="total"
         :first="first"
         :page-link-size="5"
-        template="PrevPageLink PageLinks NextPageLink"
         class="pager"
         @page="onPage"
       />

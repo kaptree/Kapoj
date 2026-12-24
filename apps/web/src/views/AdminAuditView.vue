@@ -6,7 +6,7 @@ import DataTable from 'primevue/datatable'
 import DatePicker from 'primevue/datepicker'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
-import Paginator from 'primevue/paginator'
+import AppPaginator from '@/components/ui/AppPaginator.vue'
 import Select from 'primevue/select'
 
 import { listAdminAudit } from '@/api/admin'
@@ -225,13 +225,12 @@ onMounted(() => {
         </template>
       </DataTable>
 
-      <Paginator
+      <AppPaginator
         v-if="!error && total > PAGE_SIZE"
         :rows="PAGE_SIZE"
         :total-records="total"
         :first="(page - 1) * PAGE_SIZE"
         :page-link-size="5"
-        template="PrevPageLink PageLinks NextPageLink"
         class="admin-audit__pager"
         @page="onPage"
       />
@@ -256,27 +255,36 @@ onMounted(() => {
 
 .filter-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--kapoj-space-3);
 }
 
 .filter-fields {
-  display: flex;
-  flex: 1 1 420px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--kapoj-space-2);
 }
 
 .filter-fields > * {
-  flex: 1 1 180px;
   min-width: 0;
 }
 
 .filter-actions {
   display: flex;
+  justify-content: flex-end;
   gap: var(--kapoj-space-2);
+}
+
+@media (max-width: 560px) {
+  .filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .admin-audit__table {

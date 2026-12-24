@@ -40,6 +40,7 @@ const routes = [
   { path: '/settings/profile', name: 'profile-edit', component: { template: '<div />' } },
   { path: '/settings/security', name: 'security-settings', component: { template: '<div />' } },
   { path: '/settings/ai', name: 'ai-settings', component: { template: '<div />' } },
+  { path: '/settings/preferences', name: 'preferences', component: { template: '<div />' } },
   { path: '/settings/agent', name: 'agent-settings', component: { template: '<div />' } },
   {
     path: '/settings/certificates',
@@ -119,6 +120,21 @@ describe('UserMenu', () => {
 
     const model = wrapper.findComponent(Menu).props('model') as MenuItem[]
     expect(model.map((item) => item.label)).not.toContain('管理后台')
+  })
+
+  it('shows the 偏好设置 menu item for logged-in users and navigates to it', async () => {
+    auth.isLoggedIn = true
+    auth.user = loggedInUser()
+    const { wrapper, router } = await mountMenu()
+
+    const model = wrapper.findComponent(Menu).props('model') as MenuItem[]
+    const preferencesItem = model.find((item) => item.label === '偏好设置')
+    expect(preferencesItem).toBeDefined()
+    expect(preferencesItem?.icon).toBe('pi pi-cog')
+
+    preferencesItem?.command?.({} as never)
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('preferences')
   })
 
   it('shows the AI 设置 menu item for logged-in users and navigates to it', async () => {
