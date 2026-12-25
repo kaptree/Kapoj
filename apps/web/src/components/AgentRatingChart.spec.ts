@@ -75,6 +75,65 @@ describe('AgentRatingChart', () => {
     expect(Number(points[0]!.split(',')[1])).toBeGreaterThan(Number(points[2]!.split(',')[1]))
   })
 
+  it('labels both axes with rating ticks and dates', async () => {
+    mockHistory.mockResolvedValue(
+      page([
+        row({ id: 3, ratingAfter: 1620, createdAt: '2026-01-03T00:00:00Z' }),
+        row({ id: 2, ratingAfter: 1500, createdAt: '2026-01-02T00:00:00Z' }),
+        row({ id: 1, ratingAfter: 1400, createdAt: '2026-01-01T00:00:00Z' }),
+      ]),
+    )
+    const wrapper = await mountChart()
+
+    const yTicks = wrapper.findAll('.rating-chart__grid text').map((t) => Number(t.text()))
+    expect(yTicks[0]).toBeLessThanOrEqual(1400)
+    expect(yTicks[yTicks.length - 1]).toBeGreaterThanOrEqual(1620)
+    expect(yTicks).toEqual([...yTicks].sort((a, b) => a - b))
+
+    const xLabels = wrapper
+      .findAll('.rating-chart__xaxis text')
+      .map((t) => t.text())
+      .filter((text) => /^\d{2}-\d{2} /.test(text))
+    expect(xLabels[0]).toMatch(/^01-01 \d{2}:\d{2}$/)
+    expect(xLabels[xLabels.length - 1]).toMatch(/^01-03 \d{2}:\d{2}$/)
+    expect(wrapper.text()).toContain('Rating')
+  })
+
+  it('shows a tooltip with rating, change and date for the hovered point', async () => {
+    mockHistory.mockResolvedValue(
+      page([
+        row({ id: 2, ratingAfter: 1512, delta: 12, createdAt: '2026-01-02T00:00:00Z' }),
+        row({ id: 1, ratingAfter: 1500, delta: 0, createdAt: '2026-01-01T00:00:00Z' }),
+      ]),
+    )
+    const wrapper = await mountChart()
+    const svg = wrapper.find('svg')
+    Object.defineProperty(svg.element, 'getBoundingClientRect', {
+      value: () => ({
+        left: 0,
+        top: 0,
+        width: svg.attributes('width') ? Number(svg.attributes('width')) : 720,
+        right: 0,
+        bottom: 0,
+        height: 280,
+        x: 0,
+        y: 0,
+        toJSON() {},
+      }),
+    })
+
+    svg.element.dispatchEvent(new MouseEvent('pointermove', { clientX: 10_000, bubbles: true }))
+    await flushPromises()
+
+    const tooltip = wrapper.find('[data-test="agent-chart-tooltip"]')
+    expect(tooltip.exists()).toBe(true)
+    expect(tooltip.text()).toContain('1512')
+    expect(tooltip.text()).toContain('+12')
+
+    await svg.trigger('pointerleave')
+    expect(wrapper.find('[data-test="agent-chart-tooltip"]').exists()).toBe(false)
+  })
+
   it('shows an empty state when there are no rating changes', async () => {
     const wrapper = await mountChart()
 
