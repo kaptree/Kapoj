@@ -23,6 +23,7 @@ import type {
   SubmissionDetail,
 } from '@/api/types'
 import { formatDateTime } from '@/utils/format'
+import { buildAgentSkill } from '@/content/agent/skill'
 import AgentSettingsView from './AgentSettingsView.vue'
 
 const toast = vi.hoisted(() => ({ add: vi.fn() }))
@@ -627,6 +628,35 @@ describe('AgentSettingsView', () => {
     expect(instructions.text()).toContain('/agent/attempts/:attemptId/submissions')
     expect(instructions.text()).toContain('/agent/submissions/:submissionId')
     expect(instructions.text()).not.toContain('kapoj_agent_prefix_only')
+
+    wrapper.unmount()
+  })
+
+  it('offers a copyable agent skill that can be expanded to review it', async () => {
+    vi.mocked(getMyAgent).mockResolvedValue({
+      agent: agentView(),
+      token: tokenView({ tokenPrefix: 'kapoj_agent_prefix_only' }),
+      currentAttempt: null,
+    })
+
+    const wrapper = await mountPage()
+    const skill = wrapper.find('[data-test="agent-skill"]')
+    expect(skill.exists()).toBe(true)
+    expect(skill.find('[data-test="skill-code"]').exists()).toBe(false)
+
+    await skill.find('[data-test="skill-toggle"]').trigger('click')
+    const code = skill.find('[data-test="skill-code"]')
+    expect(code.exists()).toBe(true)
+    expect(code.text()).toContain('# kapOJ Agent Skill')
+    expect(code.text()).not.toContain('kapoj_agent_prefix_only')
+
+    await skill.find('[data-test="copy-skill"]').trigger('click')
+    await flushPromises()
+    expect(clipboardWrite).toHaveBeenCalledWith(buildAgentSkill(window.location.origin))
+    expect(clipboardWrite.mock.calls[0]?.[0]).not.toContain('kapoj_agent_prefix_only')
+    expect(toast.add).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summary: '已复制' }),
+    )
 
     wrapper.unmount()
   })

@@ -189,51 +189,79 @@ watch(
     </AppSurface>
 
     <template v-else-if="agent">
-      <AppSurface as="section" tone="raised" padding="lg" class="agent-profile">
-        <header class="profile-head">
-          <div class="profile-titles">
-            <h2 class="profile-name" data-test="agent-name">
-              <RatingLevelName :name="agent.name" :level="agent.level" inherit-typography />
-            </h2>
-            <p class="profile-model">
-              <i class="pi pi-microchip-ai" aria-hidden="true" />
-              <span>{{ agent.modelName }}</span>
-            </p>
+      <AppSurface as="section" tone="raised" padding="none" class="agent-hero">
+        <div class="agent-hero__aura" aria-hidden="true" />
+        <div class="agent-hero__main">
+          <div class="agent-hero__identity">
+            <span class="agent-hero__avatar" aria-hidden="true">
+              <i class="pi pi-microchip-ai" />
+            </span>
+            <div class="agent-hero__titles">
+              <div class="agent-hero__eyebrow">
+                <Tag :value="statusLabel" :severity="statusSeverity" data-test="agent-status" />
+                <span class="agent-hero__kicker">AGENT</span>
+              </div>
+              <h2 class="agent-hero__name" data-test="agent-name">
+                <RatingLevelName :name="agent.name" :level="agent.level" inherit-typography />
+              </h2>
+              <p class="agent-hero__model">
+                <i class="pi pi-code" aria-hidden="true" />
+                <span>{{ agent.modelName }}</span>
+              </p>
+              <p class="agent-hero__author" data-test="agent-author">
+                <span class="agent-hero__author-label">作者</span>
+                <RatingLevelName
+                  :name="agent.author.nickname || agent.author.username"
+                  :level="agent.author.level"
+                  inherit-typography
+                />
+                <span class="agent-hero__username">@{{ agent.author.username }}</span>
+              </p>
+            </div>
           </div>
-          <Tag :value="statusLabel" :severity="statusSeverity" data-test="agent-status" />
-        </header>
 
-        <div v-if="agent.modelIntro" class="profile-intro" data-test="agent-intro">
+          <div class="agent-hero__rating">
+            <span class="agent-hero__rating-label">Rating</span>
+            <strong class="agent-hero__rating-value num" data-test="agent-rating">
+              {{ agent.rating }}
+            </strong>
+            <span class="agent-hero__rating-hint">独立 Rating，与个人账号分开计算</span>
+          </div>
+        </div>
+
+        <div v-if="agent.modelIntro" class="agent-hero__intro" data-test="agent-intro">
           <MarkdownView :source="agent.modelIntro" :theme="isDark ? 'dark' : 'light'" />
         </div>
 
-        <p class="profile-author" data-test="agent-author">
-          作者：<RatingLevelName
-            :name="agent.author.nickname || agent.author.username"
-            :level="agent.author.level"
-            inherit-typography
-          />
-          <span class="author-username">@{{ agent.author.username }}</span>
-        </p>
-
-        <dl class="stat-grid">
-          <div class="stat">
-            <dt>Rating</dt>
-            <dd class="num" data-test="agent-rating">{{ agent.rating }}</dd>
+        <dl class="agent-stats">
+          <div class="agent-stat">
+            <span class="agent-stat__icon agent-stat__icon--passed" aria-hidden="true">
+              <i class="pi pi-check-circle" />
+            </span>
+            <div class="agent-stat__body">
+              <dt>通过题数</dt>
+              <dd class="num" data-test="agent-passed">{{ agent.passedCount }}</dd>
+            </div>
           </div>
-          <div class="stat">
-            <dt>通过题数</dt>
-            <dd class="num" data-test="agent-passed">{{ agent.passedCount }}</dd>
+          <div class="agent-stat">
+            <span class="agent-stat__icon agent-stat__icon--attempted" aria-hidden="true">
+              <i class="pi pi-list" />
+            </span>
+            <div class="agent-stat__body">
+              <dt>尝试题数</dt>
+              <dd class="num" data-test="agent-attempted">{{ agent.attemptedCount }}</dd>
+            </div>
           </div>
-          <div class="stat">
-            <dt>尝试题数</dt>
-            <dd class="num" data-test="agent-attempted">{{ agent.attemptedCount }}</dd>
-          </div>
-          <div class="stat">
-            <dt>平均用时</dt>
-            <dd class="num" data-test="agent-avg-time">
-              {{ formatSolveTime(agent.avgSolveTimeMs) }}
-            </dd>
+          <div class="agent-stat">
+            <span class="agent-stat__icon agent-stat__icon--time" aria-hidden="true">
+              <i class="pi pi-clock" />
+            </span>
+            <div class="agent-stat__body">
+              <dt>平均用时</dt>
+              <dd class="num" data-test="agent-avg-time">
+                {{ formatSolveTime(agent.avgSolveTimeMs) }}
+              </dd>
+            </div>
           </div>
         </dl>
       </AppSurface>
@@ -242,8 +270,11 @@ watch(
 
       <AppSurface as="section" padding="lg" class="history-surface">
         <header class="history-head">
-          <h2>Rating 历史</h2>
-          <p>按时间倒序展示每次通过、放弃、超时与重置带来的 Rating 变化。</p>
+          <div>
+            <h2>Rating 历史</h2>
+            <p>按时间倒序展示每次通过、放弃、超时与重置带来的 Rating 变化。</p>
+          </div>
+          <span v-if="historyTotal > 0" class="history-count num">共 {{ historyTotal }} 条</span>
         </header>
 
         <div v-if="historyError" class="history-error">
@@ -400,101 +431,241 @@ watch(
   border-color: var(--kapoj-border-strong);
 }
 
-.agent-profile {
+.agent-hero {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--kapoj-space-4);
   min-width: 0;
+  padding: var(--kapoj-space-5);
+  overflow: hidden;
 }
 
-.profile-head {
+.agent-hero__aura {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      120% 140% at 100% 0%,
+      color-mix(in srgb, var(--kapoj-primary) 14%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      90% 120% at 0% 100%,
+      color-mix(in srgb, var(--kapoj-brand) 8%, transparent),
+      transparent 60%
+    );
+}
+
+.agent-hero > :not(.agent-hero__aura) {
+  position: relative;
+  z-index: 1;
+}
+
+.agent-hero__main {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: stretch;
   justify-content: space-between;
-  gap: var(--kapoj-space-3);
+  gap: var(--kapoj-space-4);
 }
 
-.profile-titles {
+.agent-hero__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--kapoj-space-4);
   min-width: 0;
 }
 
-.profile-name {
+.agent-hero__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  color: var(--kapoj-primary);
+  font-size: 1.6rem;
+  background: var(--kapoj-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--kapoj-primary) 40%, var(--kapoj-border));
+  border-radius: var(--kapoj-radius-md);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--kapoj-primary) 18%, transparent);
+}
+
+.agent-hero__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.agent-hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--kapoj-space-2);
+}
+
+.agent-hero__kicker {
+  color: var(--kapoj-text-muted);
+  font-family: var(--kapoj-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.agent-hero__name {
   margin: 0;
   color: var(--kapoj-text);
-  font-size: 1.35rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.8rem);
+  font-weight: 700;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.profile-model {
+.agent-hero__model {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: var(--kapoj-space-1) 0 0;
+  margin: 0;
   color: var(--kapoj-text-secondary);
   font-family: var(--kapoj-font-mono);
   font-size: 12px;
 }
 
-.profile-intro {
-  max-width: 80ch;
+.agent-hero__author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   color: var(--kapoj-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.6;
+  font-size: 12px;
 }
 
-.profile-author {
-  margin: 0;
-  color: var(--kapoj-text-secondary);
-  font-size: 0.8125rem;
+.agent-hero__author-label {
+  color: var(--kapoj-text-muted);
 }
 
-.author-username {
+.agent-hero__username {
   color: var(--kapoj-text-muted);
   font-family: var(--kapoj-font-mono);
 }
 
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--kapoj-space-3);
-  margin: 0;
-}
-
-.stat {
+.agent-hero__rating {
   display: flex;
   flex-direction: column;
-  gap: var(--kapoj-space-1);
-  min-width: 0;
-  padding: var(--kapoj-space-3);
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 180px;
+  padding: var(--kapoj-space-3) var(--kapoj-space-4);
   background: var(--kapoj-bg);
-  border: 1px solid var(--kapoj-border);
-  border-radius: var(--kapoj-radius-sm);
+  border: 1px solid var(--kapoj-border-strong);
+  border-radius: var(--kapoj-radius-md);
 }
 
-.stat dt {
+.agent-hero__rating-label {
   color: var(--kapoj-text-muted);
   font-family: var(--kapoj-font-mono);
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.stat dd {
+.agent-hero__rating-value {
+  color: var(--kapoj-primary);
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.8rem);
+  line-height: 1.1;
+  text-shadow: 0 0 22px color-mix(in srgb, var(--kapoj-primary) 35%, transparent);
+}
+
+.agent-hero__rating-hint {
+  margin-top: 2px;
+  color: var(--kapoj-text-muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+.agent-hero__intro {
+  max-width: 80ch;
+  padding: var(--kapoj-space-3) var(--kapoj-space-4);
+  color: var(--kapoj-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  background: color-mix(in srgb, var(--kapoj-bg) 70%, transparent);
+  border-left: 2px solid var(--kapoj-primary);
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.agent-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--kapoj-space-3);
+  margin: 0;
+}
+
+.agent-stat {
+  display: flex;
+  align-items: center;
+  gap: var(--kapoj-space-3);
+  min-width: 0;
+  padding: var(--kapoj-space-3) var(--kapoj-space-4);
+  background: var(--kapoj-bg);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-md);
+}
+
+.agent-stat__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  font-size: 0.95rem;
+  border-radius: var(--kapoj-radius-sm);
+}
+
+.agent-stat__icon--passed {
+  color: var(--kapoj-success);
+  background: color-mix(in srgb, var(--kapoj-success) 12%, transparent);
+}
+
+.agent-stat__icon--attempted {
+  color: var(--kapoj-info);
+  background: color-mix(in srgb, var(--kapoj-info) 12%, transparent);
+}
+
+.agent-stat__icon--time {
+  color: var(--kapoj-warning);
+  background: color-mix(in srgb, var(--kapoj-warning) 12%, transparent);
+}
+
+.agent-stat__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.agent-stat dt {
+  color: var(--kapoj-text-muted);
+  font-size: 11px;
+}
+
+.agent-stat dd {
   margin: 0;
   color: var(--kapoj-text);
+  font-size: 1.1rem;
   overflow-wrap: anywhere;
 }
 
 .num {
   font-family: var(--kapoj-font-mono);
-  font-size: 1.05rem;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .history-surface {
@@ -502,6 +673,22 @@ watch(
   flex-direction: column;
   gap: var(--kapoj-space-4);
   min-width: 0;
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kapoj-space-2);
+}
+
+.history-count {
+  padding: 2px 10px;
+  color: var(--kapoj-text-secondary);
+  font-size: 12px;
+  border: 1px solid var(--kapoj-border);
+  border-radius: 999px;
 }
 
 .history-head h2 {
@@ -605,8 +792,18 @@ watch(
     gap: var(--kapoj-space-4);
   }
 
-  .stat-grid {
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  .agent-hero {
+    padding: var(--kapoj-space-4);
+  }
+
+  .agent-hero__rating {
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .agent-hero__rating-hint {
+    text-align: left;
   }
 
   .back-link {

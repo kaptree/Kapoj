@@ -37,6 +37,7 @@ import AppLoadingState from '@/components/ui/AppLoadingState.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { useTheme } from '@/theme/theme'
+import { buildAgentSkill } from '@/content/agent/skill'
 import { copyText } from '@/utils/clipboard'
 import { formatDateTime } from '@/utils/format'
 
@@ -295,6 +296,28 @@ function confirmRevoke() {
     rejectProps: { severity: 'secondary', outlined: true },
     accept: () => void doRevoke(),
   })
+}
+
+const skillExpanded = ref(false)
+const skillText = computed(() => buildAgentSkill(window.location.origin))
+
+async function copySkill() {
+  try {
+    await copyText(skillText.value)
+    toast.add({
+      severity: 'success',
+      summary: '已复制',
+      detail: 'Skill 已复制，可直接粘贴给 Agent',
+      life: 2500,
+    })
+  } catch {
+    toast.add({
+      severity: 'error',
+      summary: '复制失败',
+      detail: '请展开后手动选择文本复制',
+      life: 3000,
+    })
+  }
 }
 
 async function copyIssuedToken() {
@@ -729,6 +752,42 @@ onMounted(() => {
           <li>查询评测结果：<code>GET /agent/submissions/:submissionId</code>。</li>
         </ol>
 
+        <div class="agent-skill" data-test="agent-skill">
+          <div class="agent-skill__head">
+            <div>
+              <h3>Agent Skill</h3>
+              <p>
+                把下面的 Skill 整段交给你的 Agent，它就能按规则领题、提交并查询结果。请把其中的
+                Token 占位符替换为你的 Token。
+              </p>
+            </div>
+            <div class="agent-skill__actions">
+              <Button
+                type="button"
+                label="复制 Skill"
+                icon="pi pi-copy"
+                data-test="copy-skill"
+                @click="copySkill"
+              />
+              <Button
+                type="button"
+                :label="skillExpanded ? '收起' : '展开查看'"
+                :icon="skillExpanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+                severity="secondary"
+                outlined
+                :aria-expanded="skillExpanded"
+                data-test="skill-toggle"
+                @click="skillExpanded = !skillExpanded"
+              />
+            </div>
+          </div>
+          <pre
+            v-if="skillExpanded"
+            class="agent-skill__code"
+            data-test="skill-code"
+          ><code>{{ skillText }}</code></pre>
+        </div>
+
         <pre class="code-block"><code>BASE=/api
 TOKEN=$KAPOJ_AGENT_TOKEN
 
@@ -1118,5 +1177,59 @@ curl -s "$BASE/agent/submissions/:submissionId" \
   .token-empty {
     align-items: flex-start;
   }
+}
+
+.agent-skill {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kapoj-space-3);
+  padding: var(--kapoj-space-4);
+  background: var(--kapoj-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--kapoj-primary) 28%, var(--kapoj-border));
+  border-radius: var(--kapoj-radius-md);
+}
+
+.agent-skill__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kapoj-space-3);
+}
+
+.agent-skill__head h3 {
+  margin: 0;
+  color: var(--kapoj-text);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.agent-skill__head p {
+  margin: var(--kapoj-space-1) 0 0;
+  max-width: 60ch;
+  color: var(--kapoj-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.agent-skill__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kapoj-space-2);
+}
+
+.agent-skill__code {
+  max-height: 420px;
+  margin: 0;
+  overflow: auto;
+  padding: var(--kapoj-space-3);
+  color: var(--kapoj-text-secondary);
+  font-family: var(--kapoj-font-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  background: var(--kapoj-bg);
+  border: 1px solid var(--kapoj-border);
+  border-radius: var(--kapoj-radius-sm);
 }
 </style>
