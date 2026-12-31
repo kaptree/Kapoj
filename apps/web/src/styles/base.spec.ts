@@ -23,3 +23,14 @@ describe('component state feedback', () => {
     expect(preset).toMatch(/card:\s*\{\s*root:\s*\{[^}]*shadow:\s*'var\(--kapoj-shadow-sm\)'/s)
   })
 })
+
+describe('reduced motion', () => {
+  it('removes press movement and transitions for users who prefer reduced motion', () => {
+    expect(baseCss).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*\.p-button:active:not\(:disabled\)\s*\{[^}]*transform:\s*none;/s,
+    )
+    expect(baseCss).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*transition-duration:\s*0\.01ms/s,
+    )
+  })
+})

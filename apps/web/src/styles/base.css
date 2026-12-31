@@ -67,6 +67,20 @@ a:hover {
   html {
     scroll-behavior: auto;
   }
+
+  .p-button,
+  .p-tabs,
+  .p-datatable,
+  .p-paginator,
+  .p-message,
+  .p-toast-message,
+  .p-menu {
+    transition-duration: 0.01ms;
+  }
+
+  .p-button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* Dense data tables: keep headers, status tags and action labels on one line.
