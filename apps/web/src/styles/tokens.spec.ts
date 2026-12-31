@@ -43,3 +43,12 @@ describe('visual upgrade tokens', () => {
     }
   })
 })
+
+describe('indigo primary tokens', () => {
+  it('uses the indigo primary in dark and light themes without the old teal', () => {
+    expect(tokens).toContain('--kapoj-primary: #5b8cff;')
+    expect(tokens).toContain('--kapoj-primary: #2563eb;')
+    expect(tokens).not.toContain('#35cfe0')
+    expect(tokens).not.toContain('#0797a6')
+  })
+})

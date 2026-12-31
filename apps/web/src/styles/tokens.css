@@ -16,12 +16,12 @@
   --kapoj-surface-hover: #1b2740;
   --kapoj-border: rgb(148 163 184 / 12%);
   --kapoj-border-strong: rgb(148 163 184 / 24%);
-  --kapoj-border-focus: rgb(53 207 224 / 55%);
+  --kapoj-border-focus: rgb(91 140 255 / 55%);
 
   /* Background decoration (brand aura + dot grid) */
   --kapoj-aura-primary: radial-gradient(
     120% 90% at 100% 0%,
-    rgb(53 207 224 / 10%),
+    rgb(91 140 255 / 10%),
     transparent 62%
   );
   --kapoj-aura-kapo: radial-gradient(90% 70% at 0% 100%, rgb(226 58 78 / 7%), transparent 58%);
@@ -34,14 +34,14 @@
   --kapoj-text-inverted: #04121a;
 
   /* Brand and semantic colors */
-  --kapoj-brand: #35cfe0;
-  --kapoj-primary: #35cfe0;
-  --kapoj-primary-strong: #7ce8f1;
-  --kapoj-primary-soft: rgb(53 207 224 / 12%);
+  --kapoj-brand: #5b8cff;
+  --kapoj-primary: #5b8cff;
+  --kapoj-primary-strong: #a3bfff;
+  --kapoj-primary-soft: rgb(91 140 255 / 12%);
   --kapoj-success: #34d399;
   --kapoj-warning: #fbbf24;
   --kapoj-danger: #f87171;
-  --kapoj-info: #38bdf8;
+  --kapoj-info: #22d3ee;
   --kapoj-special: #a78bfa;
   --kapoj-re: #f472b6;
   --kapoj-se: #fb7185;
@@ -62,11 +62,11 @@
   --kapoj-tree-trunk: #754c2e;
   --kapoj-tree-branch: #507b62;
   --kapoj-tree-branch-done: #34d399;
-  --kapoj-tree-branch-active: #35cfe0;
+  --kapoj-tree-branch-active: #5b8cff;
   --kapoj-tree-branch-locked: #64748b;
   --kapoj-tree-foliage: rgb(52 211 153 / 11%);
   --kapoj-tree-grid: rgb(148 163 184 / 6%);
-  --kapoj-tree-glow: rgb(53 207 224 / 16%);
+  --kapoj-tree-glow: rgb(91 140 255 / 16%);
 
   /* Judge status colors */
   --kapoj-status-ac: var(--kapoj-success);
@@ -108,8 +108,8 @@
   --kapoj-shadow-sm: 0 1px 2px rgb(0 0 0 / 35%);
   --kapoj-shadow-md: 0 12px 32px rgb(0 0 0 / 30%);
   --kapoj-shadow-lg: 0 24px 56px rgb(0 0 0 / 45%);
-  --kapoj-shadow-hover: 0 18px 42px rgb(0 0 0 / 38%), 0 0 0 1px rgb(53 207 224 / 8%);
-  --kapoj-glow-primary: 0 0 0 1px rgb(53 207 224 / 25%), 0 0 24px rgb(53 207 224 / 12%);
+  --kapoj-shadow-hover: 0 18px 42px rgb(0 0 0 / 38%), 0 0 0 1px rgb(91 140 255 / 8%);
+  --kapoj-glow-primary: 0 0 0 1px rgb(91 140 255 / 25%), 0 0 24px rgb(91 140 255 / 12%);
   --kapoj-grid-line: rgb(148 163 184 / 4%);
   --kapoj-transition: 180ms ease-out;
   --kapoj-transition-slow: 240ms ease-out;
@@ -130,13 +130,13 @@
   --kapoj-bg-elevated: #ffffff;
   --kapoj-surface: #ffffff;
   --kapoj-surface-raised: #f8fafc;
-  --kapoj-surface-hover: #eaf7f8;
+  --kapoj-surface-hover: #eff6ff;
   --kapoj-border: #dfe7ef;
   --kapoj-border-strong: #c7d5e2;
-  --kapoj-border-focus: rgb(7 151 166 / 48%);
+  --kapoj-border-focus: rgb(37 99 235 / 48%);
 
   /* Background decoration (brand aura + dot grid) */
-  --kapoj-aura-primary: radial-gradient(120% 90% at 100% 0%, rgb(7 151 166 / 5%), transparent 62%);
+  --kapoj-aura-primary: radial-gradient(120% 90% at 100% 0%, rgb(37 99 235 / 5%), transparent 62%);
   --kapoj-aura-kapo: radial-gradient(90% 70% at 0% 100%, rgb(200 30 54 / 3%), transparent 58%);
   --kapoj-grid-dot: rgb(23 43 77 / 4%);
 
@@ -145,14 +145,14 @@
   --kapoj-text-muted: #7c8da3;
   --kapoj-text-inverted: #ffffff;
 
-  --kapoj-brand: #0797a6;
-  --kapoj-primary: #0797a6;
-  --kapoj-primary-strong: #05636d;
-  --kapoj-primary-soft: #eaf7f8;
+  --kapoj-brand: #2563eb;
+  --kapoj-primary: #2563eb;
+  --kapoj-primary-strong: #1e40af;
+  --kapoj-primary-soft: #eff6ff;
   --kapoj-success: #1f8a5b;
   --kapoj-warning: #b7791f;
   --kapoj-danger: #c2413b;
-  --kapoj-info: #2563a8;
+  --kapoj-info: #0e7490;
   --kapoj-special: #6d5bd0;
   --kapoj-re: #b83280;
   --kapoj-se: #b91c1c;
@@ -171,11 +171,11 @@
   --kapoj-tree-trunk: #9b6b42;
   --kapoj-tree-branch: #57916e;
   --kapoj-tree-branch-done: #1f8a5b;
-  --kapoj-tree-branch-active: #0797a6;
+  --kapoj-tree-branch-active: #2563eb;
   --kapoj-tree-branch-locked: #94a3b8;
   --kapoj-tree-foliage: rgb(31 138 91 / 10%);
   --kapoj-tree-grid: rgb(23 43 77 / 4%);
-  --kapoj-tree-glow: rgb(7 151 166 / 12%);
+  --kapoj-tree-glow: rgb(37 99 235 / 12%);
 
   --kapoj-difficulty-1: #047857;
   --kapoj-difficulty-2: #0e7490;
@@ -188,7 +188,7 @@
   --kapoj-shadow-md: 0 12px 32px rgb(23 43 77 / 10%);
   --kapoj-shadow-lg: 0 18px 44px rgb(23 43 77 / 12%);
   --kapoj-shadow-hover: 0 14px 32px rgb(23 43 77 / 10%), 0 2px 6px rgb(23 43 77 / 5%);
-  --kapoj-glow-primary: 0 0 0 1px rgb(7 151 166 / 18%), 0 0 0 6px rgb(7 151 166 / 4%);
+  --kapoj-glow-primary: 0 0 0 1px rgb(37 99 235 / 18%), 0 0 0 6px rgb(37 99 235 / 4%);
   --kapoj-grid-line: rgb(23 43 77 / 3.5%);
   --kapoj-radius-xl: 16px;
 }

@@ -4,7 +4,7 @@ import Aura from '@primeuix/themes/aura'
 /**
  * kapOJ's PrimeVue preset.
  *
- * The palette follows the dark-first tech design system: teal-cyan for brand
+ * The palette follows the dark-first tech design system: indigo-blue for brand
  * and interaction, slate surfaces, 8–12 px radii and a visible focus ring. The
  * matching CSS custom properties live in `src/styles/tokens.css`; keep both
  * files in sync when a design token changes.
@@ -12,17 +12,17 @@ import Aura from '@primeuix/themes/aura'
 export const KapojPreset = definePreset(Aura, {
   semantic: {
     primary: {
-      50: '#edfcfd',
-      100: '#d2f5f8',
-      200: '#a5ebf1',
-      300: '#6fdfe9',
-      400: '#35cfe0',
-      500: '#0797a6',
-      600: '#078a97',
-      700: '#096f7b',
-      800: '#0b5a64',
-      900: '#0d4b54',
-      950: '#032f36',
+      50: '#eff6ff',
+      100: '#dbeafe',
+      200: '#bfdbfe',
+      300: '#93c5fd',
+      400: '#5b8cff',
+      500: '#4a7cf0',
+      600: '#3b6fe8',
+      700: '#2563eb',
+      800: '#1e4fc0',
+      900: '#1e40af',
+      950: '#172f7a',
     },
     focusRing: {
       width: '2px',
