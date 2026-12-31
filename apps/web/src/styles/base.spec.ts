@@ -10,3 +10,16 @@ describe('global CSS utilities', () => {
     )
   })
 })
+
+describe('component state feedback', () => {
+  it('gives buttons a subtle press feedback that is disabled-aware', () => {
+    expect(baseCss).toMatch(
+      /\.p-button:active:not\(:disabled\)\s*\{[^}]*transform:\s*translateY\(1px\);/s,
+    )
+  })
+
+  it('uses the theme shadow token for card elevation so light mode is not heavy', () => {
+    const preset = readFileSync('src/theme/preset.ts', 'utf8')
+    expect(preset).toMatch(/card:\s*\{\s*root:\s*\{[^}]*shadow:\s*'var\(--kapoj-shadow-sm\)'/s)
+  })
+})

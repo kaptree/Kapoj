@@ -91,6 +91,10 @@ a:hover {
   white-space: nowrap;
 }
 
+.p-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 /* Shared paginator: total page report + jump-to-page input on one line. */
 .app-paginator {
   max-width: 100%;

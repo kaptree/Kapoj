@@ -103,7 +103,7 @@ export const KapojPreset = definePreset(Aura, {
     card: {
       root: {
         borderRadius: '12px',
-        shadow: '0 1px 2px rgb(0 0 0 / 35%)',
+        shadow: 'var(--kapoj-shadow-sm)',
       },
       body: {
         padding: '1.25rem',
