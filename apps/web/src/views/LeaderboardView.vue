@@ -92,7 +92,7 @@ const boardDefs: BoardDef[] = [
     label: 'Rating 榜',
     english: 'RATING · TOP 10',
     icon: 'pi pi-star',
-    accent: '#22d3ee',
+    accent: 'var(--kapoj-primary)',
     unit: 'Rating',
     emptyTitle: '暂无 Rating 排行',
     emptyDescription: '参与并完成 Rated 比赛后即可登上 Rating 榜。',
@@ -102,7 +102,7 @@ const boardDefs: BoardDef[] = [
     label: '活跃榜',
     english: 'ACTIVITY · TOP 10',
     icon: 'pi pi-bolt',
-    accent: '#34d399',
+    accent: 'var(--kapoj-success)',
     unit: '活跃度',
     emptyTitle: '暂无活跃度排行',
     emptyDescription: '提交代码、参加比赛或完成每日签到即可获得活跃度。',
@@ -112,7 +112,7 @@ const boardDefs: BoardDef[] = [
     label: '富豪榜',
     english: 'WEALTH · TOP 10',
     icon: 'pi pi-wallet',
-    accent: '#fbbf24',
+    accent: 'var(--kapoj-warning)',
     unit: '金币',
     emptyTitle: '暂无富豪排行',
     emptyDescription: '通过签到、成就和任务积累金币，即可登上富豪榜。',
@@ -122,7 +122,7 @@ const boardDefs: BoardDef[] = [
     label: '贡献榜',
     english: 'CONTRIBUTION · TOP 10',
     icon: 'pi pi-heart',
-    accent: '#a78bfa',
+    accent: 'var(--kapoj-special)',
     unit: '贡献分',
     emptyTitle: '暂无贡献排行',
     emptyDescription: '创建或克隆比赛、题解被点赞即可获得贡献分。',
@@ -138,7 +138,7 @@ const rulesSections: RulesSection[] = [
   {
     key: 'rating',
     label: 'Rating 榜',
-    accent: '#22d3ee',
+    accent: 'var(--kapoj-primary)',
     icon: 'pi pi-star',
     formula: [
       { label: '期望得分', expr: 'E = Σ 1 / (1 + 10^((Rⱼ − Rᵢ) / 400))' },
@@ -155,7 +155,7 @@ const rulesSections: RulesSection[] = [
   {
     key: 'activity',
     label: '活跃榜',
-    accent: '#34d399',
+    accent: 'var(--kapoj-success)',
     icon: 'pi pi-bolt',
     items: [
       '提交代码 +2，每日上限 40。',
@@ -169,7 +169,7 @@ const rulesSections: RulesSection[] = [
   {
     key: 'wealth',
     label: '富豪榜',
-    accent: '#fbbf24',
+    accent: 'var(--kapoj-warning)',
     icon: 'pi pi-wallet',
     items: [
       '按当前金币余额排名，而不是历史累计获得。',
@@ -181,7 +181,7 @@ const rulesSections: RulesSection[] = [
   {
     key: 'contribution',
     label: '贡献榜',
-    accent: '#a78bfa',
+    accent: 'var(--kapoj-special)',
     icon: 'pi pi-heart',
     items: [
       '创建或克隆比赛 +20。',
