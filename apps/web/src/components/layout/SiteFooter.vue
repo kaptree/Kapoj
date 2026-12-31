@@ -133,7 +133,13 @@ const hasLegal = computed(() =>
   gap: 8px 14px;
   align-items: center;
   padding: 9px 12px;
-  background: linear-gradient(135deg, rgb(53 207 224 / 5%), transparent 58%), var(--kapoj-surface);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--kapoj-primary) 5%, transparent),
+      transparent 58%
+    ),
+    var(--kapoj-surface);
   border: 1px solid var(--kapoj-border);
   border-radius: var(--kapoj-radius-lg);
 }

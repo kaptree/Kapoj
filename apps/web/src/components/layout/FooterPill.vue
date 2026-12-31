@@ -74,7 +74,7 @@ withDefaults(
   text-decoration: none;
   background: var(--kapoj-surface-hover);
   border-color: color-mix(in srgb, var(--kapoj-brand) 42%, var(--kapoj-border));
-  box-shadow: 0 4px 16px rgb(53 207 224 / 10%);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--kapoj-primary) 10%, transparent);
   transform: translateY(-1px);
 }
 

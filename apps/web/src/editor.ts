@@ -63,18 +63,18 @@ function lightTheme(): Extension {
   return EditorView.theme(
     {
       '&': { color: '#172b4d', backgroundColor: '#ffffff' },
-      '.cm-content': { caretColor: '#0797a6' },
+      '.cm-content': { caretColor: '#2563eb' },
       '.cm-gutters': {
         color: '#7c8da3',
         backgroundColor: '#f8fafc',
         borderRight: '1px solid #dfe7ef',
       },
       '.cm-activeLine': { backgroundColor: '#f1f5f9' },
-      '.cm-activeLineGutter': { backgroundColor: '#eaf7f8' },
+      '.cm-activeLineGutter': { backgroundColor: '#eff6ff' },
       '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
-        backgroundColor: '#cdeef2',
+        backgroundColor: '#bfdbfe',
       },
-      '.cm-matchingBracket': { backgroundColor: '#d2f5f8', outline: '1px solid #0797a6' },
+      '.cm-matchingBracket': { backgroundColor: '#dbeafe', outline: '1px solid #2563eb' },
     },
     { dark: false },
   )

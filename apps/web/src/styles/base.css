@@ -63,23 +63,23 @@ a:hover {
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+/* Subtle press feedback; reduced motion below cancels it. */
+/* Subtle press feedback; reduced motion below cancels it. */
+.p-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
 
-  .p-button,
-  .p-tabs,
-  .p-datatable,
-  .p-paginator,
-  .p-message,
-  .p-toast-message,
-  .p-menu {
-    transition-duration: 0.01ms;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 
   .p-button:active:not(:disabled) {
-    transform: none;
+    transform: none !important;
   }
 }
 
@@ -103,10 +103,6 @@ a:hover {
 
 .p-button-label {
   white-space: nowrap;
-}
-
-.p-button:active:not(:disabled) {
-  transform: translateY(1px);
 }
 
 /* Shared paginator: total page report + jump-to-page input on one line. */

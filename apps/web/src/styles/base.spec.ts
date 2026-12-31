@@ -25,12 +25,19 @@ describe('component state feedback', () => {
 })
 
 describe('reduced motion', () => {
-  it('removes press movement and transitions for users who prefer reduced motion', () => {
+  it('neutralises transitions and animations on every element, overriding runtime PrimeVue rules', () => {
     expect(baseCss).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*\.p-button:active:not\(:disabled\)\s*\{[^}]*transform:\s*none;/s,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*,\s*\*::before,\s*\*::after\s*\{[^}]*animation-duration:\s*0\.01ms\s*!important;[^}]*transition-duration:\s*0\.01ms\s*!important;/s,
     )
+  })
+
+  it('cancels the button press shift under reduced motion, after the press rule so it wins', () => {
+    const press = baseCss.indexOf('.p-button:active:not(:disabled)')
+    const media = baseCss.indexOf('@media (prefers-reduced-motion: reduce)')
+    expect(press).toBeGreaterThan(-1)
+    expect(media).toBeGreaterThan(press)
     expect(baseCss).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*transition-duration:\s*0\.01ms/s,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*transform:\s*none\s*!important;/s,
     )
   })
 })
