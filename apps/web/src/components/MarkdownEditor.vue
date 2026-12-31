@@ -55,23 +55,25 @@ async function uploadImages(files: File[], callback: (urls: string[]) => void) {
 </script>
 
 <template>
-  <p v-if="imageError" class="markdown-editor__error" role="alert">{{ imageError }}</p>
-  <MdEditor
-    :id="id"
-    v-model="model"
-    :sanitize="sanitizeHtml"
-    :transform-img-url="resolveAssetUrl"
-    :toolbars-exclude="toolbarsExclude"
-    :style="{ height }"
-    :theme="theme"
-    :no-upload-img="!problemId"
-    :on-upload-img="uploadImages"
-    language="zh-CN"
-    no-mermaid
-    no-echarts
-    no-prettier
-    no-img-zoom-in
-  />
+  <div class="markdown-editor">
+    <p v-if="imageError" class="markdown-editor__error" role="alert">{{ imageError }}</p>
+    <MdEditor
+      :id="id"
+      v-model="model"
+      :sanitize="sanitizeHtml"
+      :transform-img-url="resolveAssetUrl"
+      :toolbars-exclude="toolbarsExclude"
+      :style="{ height }"
+      :theme="theme"
+      :no-upload-img="!problemId"
+      :on-upload-img="uploadImages"
+      language="zh-CN"
+      no-mermaid
+      no-echarts
+      no-prettier
+      no-img-zoom-in
+    />
+  </div>
 </template>
 
 <style scoped>
