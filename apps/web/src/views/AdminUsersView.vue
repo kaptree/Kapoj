@@ -710,6 +710,7 @@ onMounted(() => {
   padding: 8px var(--kapoj-space-3);
   color: var(--kapoj-text-secondary);
   border-color: var(--kapoj-border);
+  white-space: nowrap;
 }
 
 .identity {
@@ -732,10 +733,16 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.role-tags,
-.row-actions {
+.role-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kapoj-space-1);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--kapoj-space-1);
 }
