@@ -3,6 +3,7 @@ import PrimeVue from 'primevue/config'
 import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
 import Paginator from 'primevue/paginator'
+import MultiSelect from 'primevue/multiselect'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -299,6 +300,26 @@ describe('ProblemListView', () => {
       includeHidden: false,
       pageSize: 20,
     })
+  })
+
+  it('searches by several tags from the more-filters panel', async () => {
+    problemsApi.listProblemTags.mockResolvedValue([
+      { tag: 'dp', count: 4 },
+      { tag: 'graph', count: 2 },
+    ])
+    problemsApi.listProblems.mockResolvedValue({ total: 0, items: [] })
+    const { wrapper, router } = await mountPage()
+    await flushPromises()
+
+    wrapper.findComponent(MultiSelect).vm.$emit('update:modelValue', ['dp', 'graph'])
+    await nextTick()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ tags: 'dp,graph' })
+    expect(problemsApi.listProblems).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tags: ['dp', 'graph'] }),
+    )
   })
 
   it('problem.create shows create; problem.view_hidden shows hidden toggle', async () => {
