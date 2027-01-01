@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import InputChips from 'primevue/inputchips'
+import AppTagInput from '@/components/ui/AppTagInput.vue'
 import InputNumber from 'primevue/inputnumber'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
@@ -191,7 +191,7 @@ describe('ProblemEditView', () => {
     expect((wrapper.find('input[name="source"]').element as HTMLInputElement).value).toBe('luogu')
 
     expect(wrapper.findComponent(SelectButton).props('modelValue')).toBe('traditional')
-    expect(wrapper.findComponent(InputChips).props('modelValue')).toEqual(['math', 'beginner'])
+    expect(wrapper.findComponent(AppTagInput).props('modelValue')).toEqual(['math', 'beginner'])
     expect(wrapper.findAllComponents(InputNumber).map((n) => n.props('modelValue'))).toEqual([
       62, 2000, 512,
     ])
@@ -367,13 +367,11 @@ describe('ProblemEditView', () => {
     wrapper.unmount()
   })
 
-  it('caps tags at ten via InputChips', async () => {
+  it('caps tags at ten via AppTagInput', async () => {
     const { wrapper } = await mountView('/problems/1/edit')
 
-    const chips = wrapper.findComponent(InputChips)
-    expect(chips.props('max')).toBe(10)
-    expect(chips.props('allowDuplicate')).toBe(false)
-    expect(chips.props('addOnBlur')).toBe(true)
+    const tags = wrapper.findComponent(AppTagInput)
+    expect(tags.props('max')).toBe(10)
     wrapper.unmount()
   })
 

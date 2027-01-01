@@ -5,7 +5,6 @@ import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
-import InputChips from 'primevue/inputchips'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
@@ -41,6 +40,7 @@ import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppFormField from '@/components/ui/AppFormField.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
+import AppTagInput from '@/components/ui/AppTagInput.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { useTheme } from '@/theme/theme'
@@ -639,12 +639,10 @@ function formatPercent(value: number) {
 
             <AppFormField label="标签">
               <template #default="{ id }">
-                <InputChips
+                <AppTagInput
                   v-model="form.tags"
                   :input-id="id"
                   :max="10"
-                  :allow-duplicate="false"
-                  add-on-blur
                   placeholder="输入后回车添加，最多 10 个"
                 />
               </template>
