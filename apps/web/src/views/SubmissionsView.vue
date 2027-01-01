@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
             <span class="num">{{ data.id }}</span>
           </template>
         </Column>
-        <Column header="提交者" style="min-width: 180px">
+        <Column header="提交者" style="min-width: 240px">
           <template #body="{ data }">
             <div class="user-cell">
               <UserIdentityName
@@ -696,14 +696,10 @@ onBeforeUnmount(() => {
 
 .user-cell {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
   min-width: 0;
-}
-
-.agent-tag {
-  margin-top: 2px;
 }
 
 .agent-name {
