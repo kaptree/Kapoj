@@ -180,6 +180,7 @@ const emit = defineEmits<{
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.85fr);
+  align-items: center;
   gap: 24px;
   padding: 24px 26px;
   overflow: hidden;
