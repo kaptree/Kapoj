@@ -592,3 +592,54 @@ func TestListDifficultyRangeAndExactScore(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, total)
 }
+
+func TestListFiltersRequireAllTags(t *testing.T) {
+	repo, _ := setup(t)
+	ctx := context.Background()
+
+	a := newProblem("dp-graph")
+	a.Title, a.Tags, a.IsPublic = "DP Graph", []string{"dp", "graph"}, true
+	b := newProblem("dp-only")
+	b.Title, b.Tags, b.IsPublic = "DP Only", []string{"dp"}, true
+	c := newProblem("graph-hidden")
+	c.Title, c.Tags, c.IsPublic = "Graph Hidden", []string{"dp", "graph"}, false
+	for _, p := range []*problem.Problem{a, b, c} {
+		mustCreate(t, repo, p)
+	}
+
+	list := func(f problem.Filter) []string {
+		items, _, err := repo.List(ctx, f, 0, 50)
+		require.NoError(t, err)
+		return slugs(items)
+	}
+
+	assert.Equal(t, []string{"dp-graph"}, list(problem.Filter{Tags: []string{"dp", "graph"}}), "AND semantics")
+	assert.Equal(t, []string{"dp-graph", "dp-only"}, list(problem.Filter{Tags: []string{"dp"}}))
+	assert.Empty(t, list(problem.Filter{Tags: []string{"dp", "missing"}}))
+	assert.Equal(t, []string{"dp-graph", "graph-hidden"},
+		list(problem.Filter{Tags: []string{"dp", "graph"}, IncludeHidden: true}))
+}
+
+func TestTagCounts(t *testing.T) {
+	repo, _ := setup(t)
+	ctx := context.Background()
+
+	a := newProblem("t-a")
+	a.Tags, a.IsPublic = []string{"dp", "graph"}, true
+	b := newProblem("t-b")
+	b.Tags, b.IsPublic = []string{"dp"}, true
+	c := newProblem("t-c")
+	c.Tags, c.IsPublic = []string{"math"}, false
+	for _, p := range []*problem.Problem{a, b, c} {
+		mustCreate(t, repo, p)
+	}
+
+	counts, err := repo.TagCounts(ctx, problem.Filter{})
+	require.NoError(t, err)
+	assert.Equal(t, []problem.TagCount{{Tag: "dp", Count: 2}, {Tag: "graph", Count: 1}}, counts,
+		"hidden problems are not counted, sorted by count desc then tag asc")
+
+	hidden, err := repo.TagCounts(ctx, problem.Filter{IncludeHidden: true})
+	require.NoError(t, err)
+	assert.Equal(t, []problem.TagCount{{Tag: "dp", Count: 2}, {Tag: "graph", Count: 1}, {Tag: "math", Count: 1}}, hidden)
+}

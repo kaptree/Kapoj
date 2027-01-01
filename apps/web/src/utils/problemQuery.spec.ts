@@ -6,7 +6,7 @@ describe('parseProblemQuery', () => {
   it('returns defaults for an empty query', () => {
     expect(parseProblemQuery({})).toEqual({
       keyword: '',
-      tag: '',
+      tags: [],
       difficultyMin: null,
       difficultyMax: null,
       scope: '',
@@ -18,7 +18,7 @@ describe('parseProblemQuery', () => {
     expect(
       parseProblemQuery({
         keyword: 'sum',
-        tag: 'math',
+        tags: 'math,graph',
         difficultyMin: '40',
         difficultyMax: '80',
         scope: 'mine',
@@ -26,7 +26,7 @@ describe('parseProblemQuery', () => {
       }),
     ).toEqual({
       keyword: 'sum',
-      tag: 'math',
+      tags: ['math', 'graph'],
       difficultyMin: 40,
       difficultyMax: 80,
       scope: 'mine',
@@ -117,9 +117,9 @@ describe('parseProblemQuery', () => {
   })
 
   it('ignores null and non-string values', () => {
-    expect(parseProblemQuery({ keyword: null, tag: 5, difficultyMin: null })).toEqual({
+    expect(parseProblemQuery({ keyword: null, tags: 5, difficultyMin: null })).toEqual({
       keyword: '',
-      tag: '',
+      tags: [],
       difficultyMin: null,
       difficultyMax: null,
       scope: '',
@@ -133,7 +133,7 @@ describe('toRouteQuery', () => {
     expect(
       toRouteQuery({
         keyword: '',
-        tag: '',
+        tags: [],
         difficultyMin: null,
         difficultyMax: null,
         scope: '',
@@ -146,7 +146,7 @@ describe('toRouteQuery', () => {
     expect(
       toRouteQuery({
         keyword: 'sum',
-        tag: 'math',
+        tags: ['math'],
         difficultyMin: 40,
         difficultyMax: 80,
         scope: 'all',
@@ -154,7 +154,7 @@ describe('toRouteQuery', () => {
       }),
     ).toEqual({
       keyword: 'sum',
-      tag: 'math',
+      tags: 'math',
       difficultyMin: '40',
       difficultyMax: '80',
       scope: 'all',
@@ -163,7 +163,7 @@ describe('toRouteQuery', () => {
   })
 
   it('writes reversed ranges in ascending order', () => {
-    const base = { keyword: '', tag: '', scope: '' as const, page: 1 }
+    const base = { keyword: '', tags: [], scope: '' as const, page: 1 }
     expect(toRouteQuery({ ...base, difficultyMin: 80, difficultyMax: 40 })).toEqual({
       difficultyMin: '40',
       difficultyMax: '80',
@@ -171,7 +171,7 @@ describe('toRouteQuery', () => {
   })
 
   it('omits a cleared range even when it arrives as undefined or empty', () => {
-    const base = { keyword: '', tag: '', scope: '' as const, page: 1 }
+    const base = { keyword: '', tags: [], scope: '' as const, page: 1 }
     expect(
       toRouteQuery({
         ...base,
@@ -191,12 +191,32 @@ describe('toRouteQuery', () => {
   it('round-trips through parse', () => {
     const q = {
       keyword: 'a b',
-      tag: '图论',
+      tags: ['图论'],
       difficultyMin: 40,
       difficultyMax: 80,
       scope: 'mine' as const,
       page: 7,
     }
     expect(parseProblemQuery(toRouteQuery(q))).toEqual(q)
+  })
+})
+
+describe('tag filters', () => {
+  it('reads the legacy single tag as one tag', () => {
+    expect(parseProblemQuery({ tag: 'math' })).toMatchObject({ tags: ['math'] })
+  })
+
+  it('drops blanks and duplicates and caps the list', () => {
+    const many = Array.from({ length: 12 }, (_, i) => `t${i}`).join(',')
+    const parsed = parseProblemQuery({ tags: ` dp, ,dp,${many}` })
+    expect(parsed.tags).toHaveLength(10)
+    expect(parsed.tags[0]).toBe('dp')
+    expect(new Set(parsed.tags).size).toBe(10)
+  })
+
+  it('writes tags as a comma list', () => {
+    expect(toRouteQuery({ ...parseProblemQuery({}), tags: ['dp', 'graph'] })).toEqual({
+      tags: 'dp,graph',
+    })
   })
 })

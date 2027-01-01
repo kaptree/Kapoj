@@ -2,7 +2,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
 import Paginator from 'primevue/paginator'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
@@ -18,6 +17,7 @@ const problemsApi = vi.hoisted(() => ({
   listProblems: vi.fn(),
   bulkProblemAction: vi.fn(),
   exportProblems: vi.fn(),
+  listProblemTags: vi.fn(),
 }))
 
 const auth = vi.hoisted(() => ({
@@ -28,6 +28,7 @@ vi.mock('@/api/problems', () => ({
   listProblems: problemsApi.listProblems,
   bulkProblemAction: problemsApi.bulkProblemAction,
   exportProblems: problemsApi.exportProblems,
+  listProblemTags: problemsApi.listProblemTags,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -75,6 +76,8 @@ beforeEach(() => {
   problemsApi.listProblems.mockReset()
   problemsApi.bulkProblemAction.mockReset()
   problemsApi.exportProblems.mockReset()
+  problemsApi.listProblemTags.mockReset()
+  problemsApi.listProblemTags.mockResolvedValue([])
 })
 
 async function selectRows(wrapper: ReturnType<typeof mount>, rows: ProblemListItem[]) {
@@ -134,7 +137,7 @@ describe('ProblemListView', () => {
 
     expect(problemsApi.listProblems).toHaveBeenCalledWith({
       keyword: 'sum',
-      tag: 'math',
+      tags: ['math'],
       difficultyMin: 40,
       difficultyMax: 80,
       scope: 'public',
@@ -159,7 +162,7 @@ describe('ProblemListView', () => {
 
     expect(problemsApi.listProblems).toHaveBeenCalledWith({
       keyword: '',
-      tag: '',
+      tags: [],
       difficultyMin: 3,
       difficultyMax: 3,
       scope: 'public',
@@ -174,12 +177,10 @@ describe('ProblemListView', () => {
   it('trims filters and resets the page when searching', async () => {
     problemsApi.listProblems.mockResolvedValue({ total: 0, items: [] })
     const { wrapper, router } = await mountPage()
-    const inputs = wrapper.findAllComponents(InputText)
     const numbers = wrapper.findAllComponents(InputNumber)
     expect(numbers).toHaveLength(2)
 
-    await inputs[0]!.setValue('  sum  ')
-    await inputs[1]!.setValue(' math ')
+    await wrapper.find('input[aria-label="搜索标题或标识"]').setValue('  sum  ')
     numbers[0]!.vm.$emit('update:modelValue', 40)
     numbers[1]!.vm.$emit('update:modelValue', 80)
     await nextTick()
@@ -188,13 +189,12 @@ describe('ProblemListView', () => {
 
     expect(router.currentRoute.value.query).toEqual({
       keyword: 'sum',
-      tag: 'math',
       difficultyMin: '40',
       difficultyMax: '80',
     })
     expect(problemsApi.listProblems).toHaveBeenLastCalledWith({
       keyword: 'sum',
-      tag: 'math',
+      tags: [],
       difficultyMin: 40,
       difficultyMax: 80,
       scope: 'public',
@@ -221,7 +221,7 @@ describe('ProblemListView', () => {
     })
     expect(problemsApi.listProblems).toHaveBeenLastCalledWith({
       keyword: '',
-      tag: '',
+      tags: [],
       difficultyMin: 40,
       difficultyMax: 80,
       scope: 'public',
@@ -267,7 +267,7 @@ describe('ProblemListView', () => {
     expect(router.currentRoute.value.query).toEqual({})
     expect(problemsApi.listProblems).toHaveBeenLastCalledWith({
       keyword: '',
-      tag: '',
+      tags: [],
       difficultyMin: null,
       difficultyMax: null,
       scope: 'public',
@@ -283,15 +283,15 @@ describe('ProblemListView', () => {
 
     await wrapper.find('.tag-chip').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.query).toEqual({ tag: 'math' })
+    expect(router.currentRoute.value.query).toEqual({ tags: 'math' })
 
     wrapper.findComponent(Paginator).vm.$emit('page', { page: 1 })
     await flushPromises()
 
-    expect(router.currentRoute.value.query).toEqual({ tag: 'math', page: '2' })
+    expect(router.currentRoute.value.query).toEqual({ tags: 'math', page: '2' })
     expect(problemsApi.listProblems).toHaveBeenLastCalledWith({
       keyword: '',
-      tag: 'math',
+      tags: ['math'],
       difficultyMin: null,
       difficultyMax: null,
       scope: 'public',
@@ -318,7 +318,7 @@ describe('ProblemListView', () => {
 
     expect(problemsApi.listProblems).toHaveBeenLastCalledWith({
       keyword: '',
-      tag: '',
+      tags: [],
       difficultyMin: null,
       difficultyMax: null,
       scope: 'mine',

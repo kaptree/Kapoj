@@ -1,8 +1,11 @@
 export type ProblemScope = 'public' | 'mine' | 'all'
 
+/** The API ANDs at most this many tag filters. */
+export const MAX_TAG_FILTERS = 10
+
 export interface ProblemQuery {
   keyword: string
-  tag: string
+  tags: string[]
   difficultyMin: number | null
   difficultyMax: number | null
   scope: ProblemScope | ''
@@ -30,6 +33,17 @@ function validDifficulty(n: number | null): number | null {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 100 ? n : null
 }
 
+/** Reads `tags=a,b` and the legacy single `tag`, dropping blanks and duplicates. */
+function tagList(q: Record<string, unknown>): string[] {
+  const raw = [first(q.tags), first(q.tag)].join(',')
+  const out: string[] = []
+  for (const part of raw.split(',')) {
+    const t = part.trim()
+    if (t && !out.includes(t)) out.push(t)
+  }
+  return out.slice(0, MAX_TAG_FILTERS)
+}
+
 function ascendingRange(min: number | null, max: number | null): [number | null, number | null] {
   return min !== null && max !== null && min > max ? [max, min] : [min, max]
 }
@@ -51,7 +65,7 @@ export function parseProblemQuery(q: Record<string, unknown>): ProblemQuery {
     rawScope === 'public' || rawScope === 'mine' || rawScope === 'all' ? rawScope : ''
   return {
     keyword: first(q.keyword),
-    tag: first(q.tag),
+    tags: tagList(q),
     difficultyMin,
     difficultyMax,
     scope,
@@ -67,7 +81,7 @@ export function toRouteQuery(q: ProblemQuery): Record<string, string> {
     validDifficulty(q.difficultyMax),
   )
   if (q.keyword) out.keyword = q.keyword
-  if (q.tag) out.tag = q.tag
+  if (q.tags.length) out.tags = q.tags.join(',')
   if (difficultyMin !== null) out.difficultyMin = String(difficultyMin)
   if (difficultyMax !== null) out.difficultyMax = String(difficultyMax)
   if (q.scope) out.scope = q.scope

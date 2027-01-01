@@ -31,6 +31,7 @@ import type {
 export interface ListProblemsQuery {
   keyword?: string
   tag?: string
+  tags?: string[]
   difficulty?: number | null
   difficultyMin?: number | null
   difficultyMax?: number | null
@@ -45,6 +46,7 @@ export const listProblems = (q: ListProblemsQuery = {}) =>
     params: {
       keyword: q.keyword || undefined,
       tag: q.tag || undefined,
+      tags: q.tags?.length ? q.tags.join(',') : undefined,
       difficulty: q.difficulty ?? undefined,
       difficultyMin: q.difficultyMin ?? undefined,
       difficultyMax: q.difficultyMax ?? undefined,
@@ -52,6 +54,21 @@ export const listProblems = (q: ListProblemsQuery = {}) =>
       includeHidden: q.includeHidden ? 'true' : undefined,
       page: q.page,
       page_size: q.pageSize,
+    },
+  })
+
+export interface ProblemTagCount {
+  tag: string
+  count: number
+}
+
+export const listProblemTags = (
+  q: { scope?: 'public' | 'mine' | 'all'; includeHidden?: boolean } = {},
+) =>
+  http.get<ProblemTagCount[]>('/problems/tags', {
+    params: {
+      scope: q.scope,
+      includeHidden: q.includeHidden ? 'true' : undefined,
     },
   })
 

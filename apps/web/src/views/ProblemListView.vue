@@ -13,18 +13,30 @@ import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 
 import { ApiError } from '@/api/http'
-import { bulkProblemAction, exportProblems, listProblems } from '@/api/problems'
+import {
+  bulkProblemAction,
+  exportProblems,
+  listProblems,
+  listProblemTags,
+  type ProblemTagCount,
+} from '@/api/problems'
 import type { BulkProblemResult, ProblemListItem } from '@/api/types'
 import AppDifficultyTag from '@/components/ui/AppDifficultyTag.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppErrorState from '@/components/ui/AppErrorState.vue'
 import AppLoadingState from '@/components/ui/AppLoadingState.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
+import ProblemTagFacet from '@/components/problem/ProblemTagFacet.vue'
 import AppSurface from '@/components/ui/AppSurface.vue'
 import { PERM } from '@/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { parseProblemQuery, toRouteQuery, type ProblemScope } from '@/utils/problemQuery'
+import {
+  MAX_TAG_FILTERS,
+  parseProblemQuery,
+  toRouteQuery,
+  type ProblemScope,
+} from '@/utils/problemQuery'
 import { DIFFICULTY_BANDS, difficultyBand, type DifficultyBand } from '@/utils/difficulty'
 
 const PAGE_SIZE = 20
@@ -63,11 +75,12 @@ const scopeOptions = computed(() => {
 
 const filters = ref({
   keyword: '',
-  tag: '',
   difficultyMin: null as number | null,
   difficultyMax: null as number | null,
 })
 const showHidden = ref(true)
+const tagCounts = ref<ProblemTagCount[]>([])
+const tagsLoading = ref(false)
 const items = ref<ProblemListItem[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -166,7 +179,6 @@ watch(
   () => {
     const q = query.value
     filters.value.keyword = q.keyword
-    filters.value.tag = q.tag
     filters.value.difficultyMin = q.difficultyMin
     filters.value.difficultyMax = q.difficultyMax
     void load()
@@ -174,6 +186,30 @@ watch(
   { immediate: true },
 )
 watch(showHidden, () => void load())
+
+let latestTags = 0
+
+async function loadTags() {
+  const seq = ++latestTags
+  tagsLoading.value = true
+  try {
+    const counts = await listProblemTags({
+      scope: scope.value,
+      includeHidden: scope.value !== 'public' && showHidden.value,
+    })
+    if (seq === latestTags) tagCounts.value = counts
+  } catch {
+    if (seq === latestTags) tagCounts.value = []
+  } finally {
+    if (seq === latestTags) tagsLoading.value = false
+  }
+}
+
+watch(
+  () => [scope.value, showHidden.value] as const,
+  () => void loadTags(),
+  { immediate: true },
+)
 
 function go(next: Partial<ReturnType<typeof parseProblemQuery>>) {
   void router.push({ name: 'problems', query: toRouteQuery({ ...query.value, ...next }) })
@@ -187,6 +223,15 @@ function integerDifficulty(value: number | null): number | null {
   return rounded >= 1 && rounded <= 100 ? rounded : null
 }
 
+function setTags(next: string[]) {
+  go({ tags: next.slice(0, MAX_TAG_FILTERS), page: 1 })
+}
+
+function toggleTag(tag: string) {
+  const selected = query.value.tags
+  setTags(selected.includes(tag) ? selected.filter((t) => t !== tag) : [...selected, tag])
+}
+
 function search() {
   let difficultyMin = integerDifficulty(filters.value.difficultyMin)
   let difficultyMax = integerDifficulty(filters.value.difficultyMax)
@@ -195,7 +240,7 @@ function search() {
   }
   go({
     keyword: filters.value.keyword.trim(),
-    tag: filters.value.tag.trim(),
+    tags: query.value.tags,
     difficultyMin,
     difficultyMax,
     page: 1,
@@ -203,7 +248,7 @@ function search() {
 }
 
 function reset() {
-  go({ keyword: '', tag: '', difficultyMin: null, difficultyMax: null, page: 1 })
+  go({ keyword: '', tags: [], difficultyMin: null, difficultyMax: null, page: 1 })
 }
 
 function onPage(event: { page: number }) {
@@ -377,234 +422,299 @@ async function downloadSelected() {
       </template>
     </AppPageHeader>
 
-    <AppSurface padding="none" class="problem-surface">
-      <div class="problem-toolbar">
-        <div
-          v-show="filtersOpen"
-          class="band-row"
-          data-test="difficulty-quick"
-          role="group"
-          aria-label="按难度快捷筛选"
-        >
-          <button
-            v-for="band in DIFFICULTY_BANDS"
-            :key="band.value"
-            type="button"
-            class="band-chip"
-            :class="{ 'is-active': activeBand === band.value }"
-            :style="{ '--band-color': `var(--kapoj-difficulty-${band.value})` }"
-            :aria-pressed="activeBand === band.value"
-            @click="quickBand(band)"
+    <div class="problem-layout">
+      <ProblemTagFacet
+        :tags="tagCounts"
+        :selected="query.tags"
+        :loading="tagsLoading"
+        @update:selected="setTags"
+      />
+      <AppSurface padding="none" class="problem-surface">
+        <div class="problem-toolbar">
+          <div
+            v-show="filtersOpen"
+            class="band-row"
+            data-test="difficulty-quick"
+            role="group"
+            aria-label="按难度快捷筛选"
           >
-            {{ band.label }}
-          </button>
+            <button
+              v-for="band in DIFFICULTY_BANDS"
+              :key="band.value"
+              type="button"
+              class="band-chip"
+              :class="{ 'is-active': activeBand === band.value }"
+              :style="{ '--band-color': `var(--kapoj-difficulty-${band.value})` }"
+              :aria-pressed="activeBand === band.value"
+              @click="quickBand(band)"
+            >
+              {{ band.label }}
+            </button>
+          </div>
+
+          <form class="filter-bar" role="search" @submit.prevent="search">
+            <div class="filter-fields">
+              <Select
+                v-if="canManageOwn"
+                v-model="scopeModel"
+                :options="scopeOptions"
+                option-label="label"
+                option-value="value"
+                aria-label="题库范围"
+                data-test="problem-scope"
+              />
+              <InputText
+                v-model="filters.keyword"
+                class="filter-keyword"
+                fluid
+                placeholder="搜索标题或标识"
+                aria-label="搜索标题或标识"
+              />
+              <InputNumber
+                v-show="filtersOpen"
+                v-model="filters.difficultyMin"
+                class="filter-difficulty"
+                fluid
+                :min="1"
+                :max="100"
+                :use-grouping="false"
+                :min-fraction-digits="0"
+                :max-fraction-digits="0"
+                placeholder="最低难度"
+                aria-label="最低难度"
+                data-test="difficulty-min"
+              />
+              <InputNumber
+                v-show="filtersOpen"
+                v-model="filters.difficultyMax"
+                class="filter-difficulty"
+                fluid
+                :min="1"
+                :max="100"
+                :use-grouping="false"
+                :min-fraction-digits="0"
+                :max-fraction-digits="0"
+                placeholder="最高难度"
+                aria-label="最高难度"
+                data-test="difficulty-max"
+              />
+            </div>
+            <div class="filter-actions">
+              <Button type="submit" label="搜索" icon="pi pi-search" />
+              <Button
+                type="button"
+                :label="filtersOpen ? '收起筛选' : '更多筛选'"
+                :icon="filtersOpen ? 'pi pi-chevron-up' : 'pi pi-filter'"
+                severity="secondary"
+                text
+                :aria-expanded="filtersOpen"
+                @click="filtersOpen = !filtersOpen"
+              />
+              <Button type="button" label="重置" severity="secondary" text @click="reset" />
+            </div>
+            <div v-if="canManageOwn && scope !== 'public'" class="filter-admin">
+              <ToggleSwitch v-model="showHidden" input-id="show-hidden" />
+              <label for="show-hidden">显示未公开</label>
+            </div>
+          </form>
         </div>
 
-        <form class="filter-bar" role="search" @submit.prevent="search">
-          <div class="filter-fields">
-            <Select
-              v-if="canManageOwn"
-              v-model="scopeModel"
-              :options="scopeOptions"
-              option-label="label"
-              option-value="value"
-              aria-label="题库范围"
-              data-test="problem-scope"
-            />
-            <InputText
-              v-model="filters.keyword"
-              class="filter-keyword"
-              fluid
-              placeholder="搜索标题或标识"
-              aria-label="搜索标题或标识"
-            />
-            <InputText
-              v-show="filtersOpen"
-              v-model="filters.tag"
-              class="filter-tag"
-              fluid
-              placeholder="标签"
-              aria-label="按标签筛选"
-            />
-            <InputNumber
-              v-show="filtersOpen"
-              v-model="filters.difficultyMin"
-              class="filter-difficulty"
-              fluid
-              :min="1"
-              :max="100"
-              :use-grouping="false"
-              :min-fraction-digits="0"
-              :max-fraction-digits="0"
-              placeholder="最低难度"
-              aria-label="最低难度"
-              data-test="difficulty-min"
-            />
-            <InputNumber
-              v-show="filtersOpen"
-              v-model="filters.difficultyMax"
-              class="filter-difficulty"
-              fluid
-              :min="1"
-              :max="100"
-              :use-grouping="false"
-              :min-fraction-digits="0"
-              :max-fraction-digits="0"
-              placeholder="最高难度"
-              aria-label="最高难度"
-              data-test="difficulty-max"
-            />
-          </div>
-          <div class="filter-actions">
-            <Button type="submit" label="搜索" icon="pi pi-search" />
+        <div class="problem-body">
+          <div v-if="bulkMode" class="bulk-bar" data-test="bulk-bar">
+            <span class="bulk-count">已选 {{ selectedIds.length }} 道</span>
             <Button
-              type="button"
-              :label="filtersOpen ? '收起筛选' : '更多筛选'"
-              :icon="filtersOpen ? 'pi pi-chevron-up' : 'pi pi-filter'"
+              label="公开"
+              icon="pi pi-eye"
+              size="small"
+              :disabled="!selectedIds.length || bulkBusy"
+              @click="askBulk('publish')"
+            />
+            <Button
+              label="隐藏"
+              icon="pi pi-eye-slash"
+              size="small"
+              severity="secondary"
+              outlined
+              :disabled="!selectedIds.length || bulkBusy"
+              @click="askBulk('hide')"
+            />
+            <Button
+              label="删除"
+              icon="pi pi-trash"
+              size="small"
+              severity="danger"
+              outlined
+              :disabled="!selectedIds.length || bulkBusy"
+              @click="askBulk('delete')"
+            />
+            <Button
+              label="下载"
+              icon="pi pi-download"
+              size="small"
+              severity="secondary"
+              outlined
+              :disabled="!selectedIds.length || bulkBusy"
+              @click="downloadSelected"
+            />
+            <Button
+              label="取消"
+              size="small"
               severity="secondary"
               text
-              :aria-expanded="filtersOpen"
-              @click="filtersOpen = !filtersOpen"
+              :disabled="bulkBusy"
+              class="bulk-cancel"
+              @click="exitBulkMode"
             />
-            <Button type="button" label="重置" severity="secondary" text @click="reset" />
           </div>
-          <div v-if="canManageOwn && scope !== 'public'" class="filter-admin">
-            <ToggleSwitch v-model="showHidden" input-id="show-hidden" />
-            <label for="show-hidden">显示未公开</label>
-          </div>
-        </form>
-      </div>
 
-      <div class="problem-body">
-        <div v-if="bulkMode" class="bulk-bar" data-test="bulk-bar">
-          <span class="bulk-count">已选 {{ selectedIds.length }} 道</span>
-          <Button
-            label="公开"
-            icon="pi pi-eye"
-            size="small"
-            :disabled="!selectedIds.length || bulkBusy"
-            @click="askBulk('publish')"
-          />
-          <Button
-            label="隐藏"
-            icon="pi pi-eye-slash"
-            size="small"
-            severity="secondary"
-            outlined
-            :disabled="!selectedIds.length || bulkBusy"
-            @click="askBulk('hide')"
-          />
-          <Button
-            label="删除"
-            icon="pi pi-trash"
-            size="small"
-            severity="danger"
-            outlined
-            :disabled="!selectedIds.length || bulkBusy"
-            @click="askBulk('delete')"
-          />
-          <Button
-            label="下载"
-            icon="pi pi-download"
-            size="small"
-            severity="secondary"
-            outlined
-            :disabled="!selectedIds.length || bulkBusy"
-            @click="downloadSelected"
-          />
-          <Button
-            label="取消"
-            size="small"
-            severity="secondary"
-            text
-            :disabled="bulkBusy"
-            class="bulk-cancel"
-            @click="exitBulkMode"
-          />
-        </div>
+          <Message v-if="bulkError" severity="error" :closable="false">{{ bulkError }}</Message>
+          <Message
+            v-if="bulkResults.length"
+            :severity="bulkFailures.length ? 'warn' : 'success'"
+            :closable="false"
+          >
+            <div>{{ bulkSummary }}</div>
+            <ul v-if="bulkNotes.length" class="bulk-notes">
+              <li v-for="item in bulkNotes" :key="item.id">#{{ item.id }}：{{ item.message }}</li>
+            </ul>
+            <ul v-if="bulkFailures.length" class="bulk-failures">
+              <li v-for="item in bulkFailures" :key="item.id">#{{ item.id }}：{{ item.error }}</li>
+            </ul>
+          </Message>
 
-        <Message v-if="bulkError" severity="error" :closable="false">{{ bulkError }}</Message>
-        <Message
-          v-if="bulkResults.length"
-          :severity="bulkFailures.length ? 'warn' : 'success'"
-          :closable="false"
-        >
-          <div>{{ bulkSummary }}</div>
-          <ul v-if="bulkNotes.length" class="bulk-notes">
-            <li v-for="item in bulkNotes" :key="item.id">#{{ item.id }}：{{ item.message }}</li>
-          </ul>
-          <ul v-if="bulkFailures.length" class="bulk-failures">
-            <li v-for="item in bulkFailures" :key="item.id">#{{ item.id }}：{{ item.error }}</li>
-          </ul>
-        </Message>
+          <AppErrorState v-if="error" :description="error" class="page-error" @retry="load" />
 
-        <AppErrorState v-if="error" :description="error" class="page-error" @retry="load" />
-
-        <AppLoadingState v-if="loading && items.length === 0" label="正在加载题目" />
-        <DataTable
-          v-else-if="(!error || items.length > 0) && !isMobile"
-          :selection="selectedRows"
-          :value="items"
-          :loading="loading"
-          :selection-mode="bulkMode ? 'multiple' : undefined"
-          data-key="id"
-          size="small"
-          row-hover
-          responsive-layout="scroll"
-          class="problem-table"
-          @row-select="onRowSelect"
-          @row-unselect="onRowUnselect"
-          @row-select-all="onRowSelectAll"
-          @row-unselect-all="onRowUnselectAll"
-        >
-          <Column v-if="bulkMode" selection-mode="multiple" header-style="width: 3rem" />
-          <Column header="编号" style="width: 64px">
-            <template #body="{ data }">
-              <span
-                class="num problem-id"
-                :style="{ '--band-color': bandColor(difficultyBand(data.difficulty)) }"
+          <AppLoadingState v-if="loading && items.length === 0" label="正在加载题目" />
+          <DataTable
+            v-else-if="(!error || items.length > 0) && !isMobile"
+            :selection="selectedRows"
+            :value="items"
+            :loading="loading"
+            :selection-mode="bulkMode ? 'multiple' : undefined"
+            data-key="id"
+            size="small"
+            row-hover
+            responsive-layout="scroll"
+            class="problem-table"
+            @row-select="onRowSelect"
+            @row-unselect="onRowUnselect"
+            @row-select-all="onRowSelectAll"
+            @row-unselect-all="onRowUnselectAll"
+          >
+            <Column v-if="bulkMode" selection-mode="multiple" header-style="width: 3rem" />
+            <Column header="编号" style="width: 64px">
+              <template #body="{ data }">
+                <span
+                  class="num problem-id"
+                  :style="{ '--band-color': bandColor(difficultyBand(data.difficulty)) }"
+                >
+                  {{ data.id }}
+                </span>
+              </template>
+            </Column>
+            <Column header="题目" style="min-width: 190px">
+              <template #body="{ data }">
+                <RouterLink
+                  :to="{ name: 'problem-detail', params: { id: data.id } }"
+                  class="problem-link"
+                >
+                  {{ data.title }}
+                </RouterLink>
+                <span v-if="!data.isPublic" class="private-tag">未公开</span>
+              </template>
+            </Column>
+            <Column header="难度" style="width: 84px">
+              <template #body="{ data }">
+                <AppDifficultyTag :difficulty="data.difficulty" />
+              </template>
+            </Column>
+            <Column header="标签" style="min-width: 120px">
+              <template #body="{ data }">
+                <div class="tag-list">
+                  <button
+                    v-for="t in data.tags"
+                    :key="t"
+                    type="button"
+                    class="tag-chip"
+                    :class="{ 'is-active': query.tags.includes(t) }"
+                    :aria-pressed="query.tags.includes(t)"
+                    @click="toggleTag(t)"
+                  >
+                    {{ t }}
+                  </button>
+                </div>
+              </template>
+            </Column>
+            <Column header="通过 / 提交" style="width: 140px">
+              <template #body="{ data }">
+                <span class="accept-cell">
+                  <span class="num">{{ data.acceptCount }} / {{ data.submitCount }}</span>
+                  <span class="rate">（{{ rate(data) }}）</span>
+                </span>
+                <span
+                  class="accept-progress"
+                  role="progressbar"
+                  :aria-valuenow="acceptPercent(data)"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  :aria-label="`通过率 ${rate(data)}`"
+                >
+                  <span :style="{ width: `${acceptPercent(data)}%` }" />
+                </span>
+              </template>
+            </Column>
+            <template #empty>
+              <AppEmptyState
+                icon="pi pi-search"
+                title="没有找到符合条件的题目"
+                description="调整筛选条件，或清空搜索后重试。"
               >
-                {{ data.id }}
-              </span>
+                <template #actions>
+                  <Button label="重置筛选" severity="secondary" outlined @click="reset" />
+                </template>
+              </AppEmptyState>
             </template>
-          </Column>
-          <Column header="题目" style="min-width: 190px">
-            <template #body="{ data }">
+          </DataTable>
+
+          <div
+            v-else-if="!error || items.length > 0"
+            class="problem-card-list"
+            aria-label="题目列表"
+          >
+            <article v-for="data in items" :key="data.id" class="problem-card">
+              <div class="problem-card__head">
+                <span
+                  class="num problem-id"
+                  :style="{ '--band-color': bandColor(difficultyBand(data.difficulty)) }"
+                >
+                  #{{ data.id }}
+                </span>
+                <AppDifficultyTag :difficulty="data.difficulty" />
+                <span v-if="!data.isPublic" class="private-tag">未公开</span>
+              </div>
               <RouterLink
                 :to="{ name: 'problem-detail', params: { id: data.id } }"
-                class="problem-link"
+                class="problem-card__title"
               >
                 {{ data.title }}
               </RouterLink>
-              <span v-if="!data.isPublic" class="private-tag">未公开</span>
-            </template>
-          </Column>
-          <Column header="难度" style="width: 84px">
-            <template #body="{ data }">
-              <AppDifficultyTag :difficulty="data.difficulty" />
-            </template>
-          </Column>
-          <Column header="标签" style="min-width: 120px">
-            <template #body="{ data }">
-              <div class="tag-list">
+              <div v-if="data.tags.length" class="tag-list">
                 <button
                   v-for="t in data.tags"
                   :key="t"
                   type="button"
                   class="tag-chip"
-                  @click="go({ tag: t, page: 1 })"
+                  :class="{ 'is-active': query.tags.includes(t) }"
+                  :aria-pressed="query.tags.includes(t)"
+                  @click="toggleTag(t)"
                 >
                   {{ t }}
                 </button>
               </div>
-            </template>
-          </Column>
-          <Column header="通过 / 提交" style="width: 140px">
-            <template #body="{ data }">
-              <span class="accept-cell">
-                <span class="num">{{ data.acceptCount }} / {{ data.submitCount }}</span>
-                <span class="rate">（{{ rate(data) }}）</span>
-              </span>
+              <p class="problem-card__meta">
+                通过 <span class="num">{{ data.acceptCount }}</span> / {{ data.submitCount }} ·
+                {{ rate(data) }}
+              </p>
               <span
                 class="accept-progress"
                 role="progressbar"
@@ -615,78 +725,21 @@ async function downloadSelected() {
               >
                 <span :style="{ width: `${acceptPercent(data)}%` }" />
               </span>
-            </template>
-          </Column>
-          <template #empty>
-            <AppEmptyState
-              icon="pi pi-search"
-              title="没有找到符合条件的题目"
-              description="调整筛选条件，或清空搜索后重试。"
-            >
-              <template #actions>
-                <Button label="重置筛选" severity="secondary" outlined @click="reset" />
-              </template>
-            </AppEmptyState>
-          </template>
-        </DataTable>
+            </article>
+          </div>
 
-        <div v-else-if="!error || items.length > 0" class="problem-card-list" aria-label="题目列表">
-          <article v-for="data in items" :key="data.id" class="problem-card">
-            <div class="problem-card__head">
-              <span
-                class="num problem-id"
-                :style="{ '--band-color': bandColor(difficultyBand(data.difficulty)) }"
-              >
-                #{{ data.id }}
-              </span>
-              <AppDifficultyTag :difficulty="data.difficulty" />
-              <span v-if="!data.isPublic" class="private-tag">未公开</span>
-            </div>
-            <RouterLink
-              :to="{ name: 'problem-detail', params: { id: data.id } }"
-              class="problem-card__title"
-            >
-              {{ data.title }}
-            </RouterLink>
-            <div v-if="data.tags.length" class="tag-list">
-              <button
-                v-for="t in data.tags"
-                :key="t"
-                type="button"
-                class="tag-chip"
-                @click="go({ tag: t, page: 1 })"
-              >
-                {{ t }}
-              </button>
-            </div>
-            <p class="problem-card__meta">
-              通过 <span class="num">{{ data.acceptCount }}</span> / {{ data.submitCount }} ·
-              {{ rate(data) }}
-            </p>
-            <span
-              class="accept-progress"
-              role="progressbar"
-              :aria-valuenow="acceptPercent(data)"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              :aria-label="`通过率 ${rate(data)}`"
-            >
-              <span :style="{ width: `${acceptPercent(data)}%` }" />
-            </span>
-          </article>
+          <AppPaginator
+            v-if="total > PAGE_SIZE"
+            :rows="PAGE_SIZE"
+            :total-records="total"
+            :first="first"
+            :page-link-size="5"
+            class="pager"
+            @page="onPage"
+          />
         </div>
-
-        <AppPaginator
-          v-if="total > PAGE_SIZE"
-          :rows="PAGE_SIZE"
-          :total-records="total"
-          :first="first"
-          :page-link-size="5"
-          class="pager"
-          @page="onPage"
-        />
-      </div>
-    </AppSurface>
+      </AppSurface>
+    </div>
 
     <Dialog
       v-model:visible="bulkConfirmOpen"
@@ -722,6 +775,23 @@ async function downloadSelected() {
   flex-direction: column;
   gap: var(--kapoj-space-5);
   max-width: var(--kapoj-content-max);
+}
+
+.problem-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--kapoj-space-4);
+  align-items: start;
+}
+
+.problem-layout > .problem-surface {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .problem-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .problem-surface {
@@ -859,10 +929,6 @@ async function downloadSelected() {
 
 .filter-keyword {
   flex: 1.6 1 180px;
-}
-
-.filter-tag {
-  flex: 1 1 140px;
 }
 
 .filter-difficulty {
@@ -1026,6 +1092,12 @@ async function downloadSelected() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--kapoj-space-1);
+}
+
+.tag-chip.is-active {
+  color: var(--kapoj-primary);
+  border-color: color-mix(in srgb, var(--kapoj-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--kapoj-primary) 12%, transparent);
 }
 
 .tag-chip {

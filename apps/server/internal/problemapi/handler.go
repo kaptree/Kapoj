@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -125,6 +126,7 @@ func RegisterRoutes(
 	}
 
 	api.GET("/problems", load, h.list)
+	api.GET("/problems/tags", load, h.tagCounts)
 	api.GET("/problems/:id", load, h.get)
 	api.GET("/problems/:id/statistics", load, h.statistics)
 	api.GET("/problems/:id/submission-stats", load, h.submissionStats)
@@ -338,7 +340,11 @@ func pathID(c *gin.Context, name string) (int64, bool) {
 	return id, true
 }
 
-func (h *handler) list(c *gin.Context) {
+// parseListQuery reads the list filters and scope shared by the problem list
+// and its tag facets. On failure it has already written the response.
+const maxFilterTags = 10
+
+func parseListQuery(c *gin.Context) (problem.ListQuery, bool) {
 	v := viewer(c)
 	q := problem.ListQuery{
 		Keyword:       c.Query("keyword"),
@@ -355,11 +361,11 @@ func (h *handler) list(c *gin.Context) {
 		claims, ok := middleware.CurrentClaims(c)
 		if !ok || claims.UserID <= 0 {
 			httpx.Fail(c, httpx.ErrUnauthorized)
-			return
+			return problem.ListQuery{}, false
 		}
 		if !v.CanManageOwn && !v.CanManageAll {
 			httpx.Fail(c, httpx.ErrForbidden)
-			return
+			return problem.ListQuery{}, false
 		}
 		q.OwnerID = claims.UserID
 		// The management view defaults to showing the author's hidden drafts.
@@ -369,18 +375,18 @@ func (h *handler) list(c *gin.Context) {
 	case "all":
 		if !v.CanManageAll {
 			httpx.Fail(c, httpx.ErrForbidden)
-			return
+			return problem.ListQuery{}, false
 		}
 		q.IncludeHidden = true
 	default:
 		httpx.Fail(c, httpx.ErrValidation("scope 必须是 public、mine 或 all"))
-		return
+		return problem.ListQuery{}, false
 	}
 	if d := c.Query("difficulty"); d != "" {
 		n, err := strconv.Atoi(d)
 		if err != nil {
 			httpx.Fail(c, httpx.ErrValidation("difficulty 必须是整数"))
-			return
+			return problem.ListQuery{}, false
 		}
 		q.Difficulty = n
 	}
@@ -388,7 +394,7 @@ func (h *handler) list(c *gin.Context) {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 100 {
 			httpx.Fail(c, httpx.ErrValidation("difficultyMin 必须是 1–100 的整数"))
-			return
+			return problem.ListQuery{}, false
 		}
 		q.DifficultyMin = n
 	}
@@ -396,12 +402,36 @@ func (h *handler) list(c *gin.Context) {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 100 {
 			httpx.Fail(c, httpx.ErrValidation("difficultyMax 必须是 1–100 的整数"))
-			return
+			return problem.ListQuery{}, false
 		}
 		q.DifficultyMax = n
 	}
 	if q.DifficultyMin > 0 && q.DifficultyMax > 0 && q.DifficultyMin > q.DifficultyMax {
 		httpx.Fail(c, httpx.ErrValidation("difficultyMin 不能大于 difficultyMax"))
+		return problem.ListQuery{}, false
+	}
+	if raw := c.Query("tags"); raw != "" {
+		seen := map[string]bool{}
+		for _, t := range strings.Split(raw, ",") {
+			t = strings.TrimSpace(t)
+			if t == "" || seen[t] {
+				continue
+			}
+			seen[t] = true
+			q.Tags = append(q.Tags, t)
+		}
+		if len(q.Tags) > maxFilterTags {
+			httpx.Fail(c, httpx.ErrValidation("标签筛选最多 10 个"))
+			return problem.ListQuery{}, false
+		}
+	}
+	return q, true
+}
+
+func (h *handler) list(c *gin.Context) {
+	v := viewer(c)
+	q, ok := parseListQuery(c)
+	if !ok {
 		return
 	}
 	page, size := httpx.ParsePage(c.Request.URL.RawQuery)
@@ -411,6 +441,21 @@ func (h *handler) list(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, result)
+}
+
+func (h *handler) tagCounts(c *gin.Context) {
+	q, ok := parseListQuery(c)
+	if !ok {
+		return
+	}
+	q.Keyword, q.Tag, q.Tags = "", "", nil
+	q.Difficulty, q.DifficultyMin, q.DifficultyMax = 0, 0, 0
+	counts, err := h.svc.TagCounts(c.Request.Context(), viewer(c), q)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, counts)
 }
 
 func (h *handler) get(c *gin.Context) {

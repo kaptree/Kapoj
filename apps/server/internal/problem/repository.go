@@ -29,6 +29,7 @@ var (
 type Filter struct {
 	Keyword       string
 	Tag           string
+	Tags          []string
 	Difficulty    int
 	DifficultyMin int
 	DifficultyMax int
@@ -36,6 +37,12 @@ type Filter struct {
 	IncludeLocked bool
 	OwnerID       int64
 	Now           time.Time
+}
+
+// TagCount is one tag and how many visible problems carry it.
+type TagCount struct {
+	Tag   string `gorm:"column:tag" json:"tag"`
+	Count int64  `gorm:"column:n" json:"count"`
 }
 
 type DeleteResult struct {
@@ -54,6 +61,9 @@ type Repository interface {
 	FindByID(ctx context.Context, id int64) (*Problem, error)
 	FindBySlug(ctx context.Context, slug string) (*Problem, error)
 	List(ctx context.Context, f Filter, offset, limit int) ([]Problem, int64, error)
+	// TagCounts returns every tag used by problems visible under f, with the
+	// number of such problems, most used first.
+	TagCounts(ctx context.Context, f Filter) ([]TagCount, error)
 	// Update writes only the editable columns, never the checker path,
 	// counters or creator.
 	Update(ctx context.Context, p *Problem) error
@@ -198,8 +208,9 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-func (r *gormRepository) List(ctx context.Context, f Filter, offset, limit int) ([]Problem, int64, error) {
-	q := r.db.WithContext(ctx).Model(&Problem{})
+// applyVisibility narrows q to the problems f is allowed to see. List and
+// TagCounts share it so the tag facets never count problems the list hides.
+func (r *gormRepository) applyVisibility(q *gorm.DB, f Filter) *gorm.DB {
 	if !f.IncludeHidden {
 		q = q.Where("is_public = ?", true)
 	}
@@ -217,13 +228,34 @@ func (r *gormRepository) List(ctx context.Context, f Filter, offset, limit int) 
 			WHERE cp.problem_id = problems.id AND c.end_time > ?
 		)`, now)
 	}
+	return q
+}
+
+func (r *gormRepository) TagCounts(ctx context.Context, f Filter) ([]TagCount, error) {
+	visible := r.applyVisibility(r.db.WithContext(ctx).Model(&Problem{}).Select("tags_json"), f)
+	var rows []TagCount
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT t.tag, COUNT(*) AS n
+		FROM (?) AS p, jsonb_array_elements_text(p.tags_json) AS t(tag)
+		GROUP BY t.tag
+		ORDER BY n DESC, t.tag ASC
+		LIMIT 200`, visible).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (r *gormRepository) List(ctx context.Context, f Filter, offset, limit int) ([]Problem, int64, error) {
+	q := r.applyVisibility(r.db.WithContext(ctx).Model(&Problem{}), f)
 	if kw := strings.TrimSpace(f.Keyword); kw != "" {
 		pat := "%" + escapeLike(kw) + "%"
 		q = q.Where(`(title ILIKE ? ESCAPE '\' OR slug ILIKE ? ESCAPE '\')`, pat, pat)
 	}
-	if f.Tag != "" {
-		tag, _ := json.Marshal([]string{f.Tag})
-		q = q.Where("tags_json @> ?::jsonb", string(tag))
+	if tags := allTags(f); len(tags) > 0 {
+		// One containment check for all tags keeps the GIN index in use.
+		raw, _ := json.Marshal(tags)
+		q = q.Where("tags_json @> ?::jsonb", string(raw))
 	}
 	if f.Difficulty != 0 {
 		q = q.Where("difficulty = ?", f.Difficulty)
@@ -743,4 +775,20 @@ func mapErr(err error) error {
 		}
 	}
 	return err
+}
+
+// allTags merges the legacy single Tag with Tags, dropping blanks and
+// duplicates so every listed tag must be present on a matching problem.
+func allTags(f Filter) []string {
+	seen := make(map[string]bool, len(f.Tags)+1)
+	out := make([]string, 0, len(f.Tags)+1)
+	for _, t := range append([]string{f.Tag}, f.Tags...) {
+		t = strings.TrimSpace(t)
+		if t == "" || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
 }

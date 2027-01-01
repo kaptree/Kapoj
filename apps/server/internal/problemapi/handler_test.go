@@ -541,6 +541,32 @@ func TestListFiltersAndPagination(t *testing.T) {
 	assert.EqualValues(t, 40001, resp["code"])
 }
 
+func TestListFiltersRequireAllTagsAndCountTags(t *testing.T) {
+	f := newFx(t)
+	f.publish("alpha", map[string]any{"tags": []string{"dp", "graph"}})
+	f.publish("beta", map[string]any{"tags": []string{"dp"}})
+	f.publish("gamma", map[string]any{"tags": []string{"math"}})
+
+	_, resp := f.do(http.MethodGet, "/api/problems?tags=dp,graph", "", nil)
+	assert.Equal(t, []string{"alpha"}, slugsOf(resp), "tags are ANDed")
+	_, resp = f.do(http.MethodGet, "/api/problems?tags=dp,%20dp,", "", nil)
+	assert.Equal(t, []string{"alpha", "beta"}, slugsOf(resp), "blank and duplicate tags are ignored")
+	_, resp = f.do(http.MethodGet, "/api/problems?tags=dp&tag=graph", "", nil)
+	assert.Equal(t, []string{"alpha"}, slugsOf(resp), "legacy tag merges with tags")
+
+	w, resp := f.do(http.MethodGet, "/api/problems?tags=a,b,c,d,e,f,g,h,i,j,k", "", nil)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.EqualValues(t, 40001, resp["code"])
+
+	w, resp = f.do(http.MethodGet, "/api/problems/tags", "", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	got := resp["data"].([]any)
+	require.Len(t, got, 3)
+	first := got[0].(map[string]any)
+	assert.Equal(t, "dp", first["tag"])
+	assert.EqualValues(t, 2, first["count"])
+}
+
 func TestHiddenProblemLooksNonexistent(t *testing.T) {
 	f := newFx(t)
 	id := f.create(body("secret"))

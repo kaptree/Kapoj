@@ -49,6 +49,7 @@ type Viewer struct {
 type ListQuery struct {
 	Keyword       string
 	Tag           string
+	Tags          []string
 	Difficulty    int
 	DifficultyMin int
 	DifficultyMax int
@@ -397,11 +398,11 @@ func (s *Service) Author(ctx context.Context, userID int64) (*AuthorSummary, err
 	return s.repo.FindAuthor(ctx, userID)
 }
 
-func (s *Service) List(ctx context.Context, v Viewer, q ListQuery, page, size int) (httpx.Page[ListItem], error) {
-	page = min(max(page, 1), maxListPage)
-
-	ownerID := q.OwnerID
-	includeHidden := q.IncludeHidden && (v.CanViewHidden || v.CanManageAll)
+// listScope resolves which problems a viewer may see for q. List and
+// TagCounts share it so the tag facets never count problems the list hides.
+func listScope(v Viewer, q ListQuery) (ownerID int64, includeHidden bool) {
+	ownerID = q.OwnerID
+	includeHidden = q.IncludeHidden && (v.CanViewHidden || v.CanManageAll)
 	if ownerID > 0 {
 		// The mine scope is explicitly scoped by the handler; ownership is
 		// checked there. Hidden own problems are included when requested.
@@ -412,9 +413,23 @@ func (s *Service) List(ctx context.Context, v Viewer, q ListQuery, page, size in
 		ownerID = v.UserID
 		includeHidden = true
 	}
+	return ownerID, includeHidden
+}
 
+func (s *Service) TagCounts(ctx context.Context, v Viewer, q ListQuery) ([]TagCount, error) {
+	ownerID, includeHidden := listScope(v, q)
+	return s.repo.TagCounts(ctx, Filter{
+		OwnerID: ownerID, IncludeHidden: includeHidden,
+		IncludeLocked: v.CanViewLocked, Now: time.Now(),
+	})
+}
+
+func (s *Service) List(ctx context.Context, v Viewer, q ListQuery, page, size int) (httpx.Page[ListItem], error) {
+	page = min(max(page, 1), maxListPage)
+
+	ownerID, includeHidden := listScope(v, q)
 	items, total, err := s.repo.List(ctx, Filter{
-		Keyword: q.Keyword, Tag: q.Tag, Difficulty: q.Difficulty,
+		Keyword: q.Keyword, Tag: q.Tag, Tags: q.Tags, Difficulty: q.Difficulty,
 		DifficultyMin: q.DifficultyMin, DifficultyMax: q.DifficultyMax,
 		IncludeHidden: includeHidden, OwnerID: ownerID,
 		IncludeLocked: v.CanViewLocked, Now: time.Now(),
